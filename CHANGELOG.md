@@ -207,6 +207,14 @@
 
 ### Verified
 
+- **双引擎 parity 门现行性(Phase 230)**:全量矩阵门
+  (`tests/test_parity_full_matrix.py`,`dom_engine="off"`,manifest 193 例中
+  182 例可比)在现行树首跑 **4 passed / 970s、零分歧**——该门自 Phase 222 建成后
+  首次运行,覆盖其后的 Phase 225(双引擎共享静态层的 sanitizer/TT 分级)。
+  DOM 切片门(`test_engine_parity_gate.py`,dom auto)复跑 4 passed / 253s,
+  且**两次历史事故的变异反证**(摘 async 的 content-type 降置信、摘 concat 重试)
+  各自复红——门仍然会响。OPTIMIZATION 2.1 以此闭合。
+
 - **真实靶复测(OWASP Juice Shop 20.2.0,同一目标版本、同一命令)**:
   `dev/_js_out/findings_p210b_discover.json` —— `-u <origin> -c --discover --headless`
   给出 **1 条** finding:`dom_dynamic` high/high **browser-executed**(`#/track-result?id=xss`),

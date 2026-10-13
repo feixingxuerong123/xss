@@ -399,6 +399,18 @@ high/high **browser-executed**(`#/track-result?id=`,与 sync 命中的 `#/search
 门:`tests/test_phase209_spa_route_delivery.py` 现按 **双引擎** 参数化
 (阳性 + safe 孪生 × sync/async),变异对照(摘掉 `_crawl_spa` 的 merge)必红。
 
+**本条闭合(Phase 230,2026-10-13)**:系统性 parity 门的形态早已建成
+(Phase 203 的 DOM 切片 + Phase 222 的全量矩阵),缺的是**现行性**——
+全量门(`test_parity_full_matrix.py`,`dom_engine="off"`,182 例可比)自 Phase 222
+建成后从未在现行树上跑过,而这期间 Phase 225 改了双引擎共享的静态层
+(sanitizer/TT 分级)、Phase 226 改了 DOM 双档(只走 DOM 切片门)。本轮补齐:
+- 全量门现行树首跑:**4 passed / 970s,182 例可比零分歧**(`_p230_parity.log`);
+- DOM 切片门(12 端点 + **两次历史事故的变异反证**:摘 async 的 content-type
+  降置信 / concat 重试各必红)现行树复跑:**4 passed / 253s**;
+- 两条门的分工不变:全量门管"静态/反射层的对等"(dom off),DOM 切片门管
+  "浏览器产出物的对等"(dom auto,Phase 226 的双档变更后第一时间复跑过)。
+门要"出事才补"的形态到此为止:**2.1 闭合**。剩余 backlog 只剩 1.0(需网络)。
+
 **仍然开放的更大一支(Phase 222 已闭合)**:async 爬到的**非** fragment 端点
 仍只跑反射层(`async_scanner_crawl.py` 的 link 循环与 mined 循环都只调
 `_scan_reflected`),而 sync 对每个爬到的端点跑全套 page tasks(L3/L6 DOM +

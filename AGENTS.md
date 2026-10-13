@@ -2878,3 +2878,34 @@ AST 实测:**该方法现在只有 171 行**(Phase 191 记账的 683 是 2026-10
 `test_passive_proxy` + 两个 mitm 邻居 **62 passed / 1 skipped**;pyflakes 净;
 全量套件 199/199 files green in 3469s, failures: none (19 skipped across 4 files: 6 pre-existing environment skips [test_dom_engine_probe_urls 4 / test_parity_full_matrix 1 / test_passive_mitm 1] + 13 in test_verify_carriers_live.py, whose loopback gate fired in that window -- the file passes 21/21 standalone afterwards)。OPTIMIZATION:3.6.6 残留关闭、1.3/2.3/1.4 记账为已完成/
 前提过期。
+
+## Phase 230:2.1 闭合 —— parity 门的现行性补齐(全量门建成后首次上现行树)
+
+### 1. 先读题:2.1 早就不"是去重代码"
+
+原文假设(把纯判定逻辑下沉为共享纯函数)**已被 2026-10-05 的实测推翻**:sync 81 /
+async 50 个 ≥6 行函数,同名仅 4 个,完全一致仅 1 个——两边各自演化,没什么可抽的。
+历史两次事故(177 concat 重试、178c content-type 降置信)不是"复制代码忘了同步",
+是"一边有分支、另一边没有"。真正的正题因此改成:**把 parity 从"出一次事故补一条"
+变成系统性的门**——门在 Phase 203(DOM 切片 + 双变异反证)与 Phase 222(全量矩阵)
+陆续建成。
+
+### 2. 本轮发现并补上的缺口:门的**现行性**
+
+两条门的分工:全量门(`test_parity_full_matrix.py`,`dom_engine="off"`,182 例可比)
+管静态/反射层对等;DOM 切片门(`test_engine_parity_gate.py`,dom auto)管浏览器产出物
+对等。Phase 226 的双档变更后 DOM 切片门复跑过(4 passed/253s),但**全量门自
+Phase 222 建成后从未在现行树上跑过**——而这期间 Phase 225 改了双引擎共享的静态层
+(sanitizer/TT 分级),正是全量门的照看范围。本轮:
+
+- 全量门现行树首跑(`XSSENTINEL_PARITY_FULL=1`):**4 passed / 970s,
+  182 例可比零分歧**;
+- DOM 切片门复跑:4 passed / 253s,**含两次历史事故的变异反证**(摘 async 的
+  content-type 降置信、摘 concat 重试,各自必红)——"门必须还会响"验明。
+
+### 3. 记账
+
+OPTIMIZATION 2.1 **闭合**。至此 OPTIMIZATION 的中/低优先级里,**只剩 1.0
+(第三方对照集,需换网络/换机器)未动**;1.2/1.3/2.3/3.6.6/3.6.8/7 等均已闭合。
+"门要出事才补"的形态到此为止——剩下的动作是每次改判定语义后**重跑对应那条门**
+(这正是 Phase 226/228 的做法:改完立刻复跑)。
