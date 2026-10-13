@@ -54,6 +54,16 @@
 
 ### Fixed
 
+- **被动代理:未超限 body 的慢速读也钉死 handler(Phase 229,227 的残留)**:
+  `_read_body` 的未超限 Content-Length 读同样只有字节前提——声明 1MB 却只吐
+  100 字节的 trickler 曾让 handler **永久**阻塞在 `rfile.read(length)`
+  (200 路径上的同一 DoS 形状;修复前实测永不响应)。现套上同一
+  `_BODY_DRAIN_DEADLINE_S`:超时 ⇒ **408 Request Timeout** + close
+  (nginx 的 client_body_timeout 形状——body 没超限,超的是客户端的耐心),
+  半截 body 绝不转发,`finally` 恢复阻塞模式。与 Phase 227 的 413 路径按
+  `_body_read_timed_out`/`_body_too_large` 两个 flag 解耦(chunked 超时仍
+  走 413);定向反证:只禁用未超限路径 ⇒ 仅 408 用例红。
+
 - **被动代理:慢速大 body 钉死 handler 线程(DoS 形状,Phase 227)**:drain 循环
   (Phase 74 加的"发 413 前先读净未读数据")与 `_read_chunked_body` 都只有**字节**
   上限、没有**时间**上限——声明 10MB 却只吐几字节的 trickler、或不把 chunk 写完的

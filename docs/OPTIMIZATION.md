@@ -158,7 +158,12 @@ findings_count 与拆分前完全一致,请求数 7415 → 7415。
 矩阵是另一件事,合并前应手动跑一次 nightly。
 
 **遗留(拆分之后才看得清的两件事)**:
-- `_probe_param` 单方法 683 行 —— 拆它属于**改逻辑**,要单独一轮并配全量矩阵。
+- ~~`_probe_param` 单方法 683 行 —— 拆它属于**改逻辑**,要单独一轮并配全量矩阵。~~
+  **前提已过期(Phase 229 核实)**:2026-10-13 AST 实测 `async_scanner._probe_param`
+  为 **171 行**(Phase 191 记账的 683 是旧测,其后各 phase 已把它削薄);
+  当前 core 里超过 250 行的方法只有 6 个,最大的是 `_init_script`(488 行,
+  但那是单块 JS 字符串模板,不是可拆的 Python 逻辑)。按"先验前提再动手"
+  的规矩,1.4 不作为拆分轮次;真要动它,先重新测量并重新论证。
 - 双引擎判定逻辑去重(见 2.1)不受本次拆分影响,仍是下一次的正题。
 
 **常置规矩(不因本次完成而失效)**:一次提交只做一件事 —— 要么搬代码(纯移动,
@@ -536,6 +541,11 @@ JS config line(那本身就是 script-string sink),四例全 confirmed、safe
    判定去重)/ 2.3(range5 框架靶场)/ 1.0(第三方对照集,需换网络)。
    新增一项:**1.4 `_probe_param` 拆分**(683 行单方法)—— 它属于**改逻辑**,
    验收要配全量 192 例矩阵,不能和纯移动混做。
+   **Phase 229 状态更新**:1.3 **已完成**(Phase 202:sandbox.py 拆为
+   sandbox 1320 + sandbox_parser 1125 + sandbox_common 136,`ruff check .`
+   全绿、12 个测试文件 174 例全过);2.3 **已完成**(Phase 220:range5 靶场);
+   1.4 **前提已过期**(实测 171 行,见 1.2 节"遗留"两条)。真正剩余:
+   **2.1(双引擎判定去重)**与 **1.0(第三方对照集,需换网络)**。
 7. ~~**【最高优先级】DOM 层把"污点流入汇"当成了"执行",且证据是循环自证的
    (Phase 225 由 range6 量出,未修)**~~ **已修(Phase 226)**:`dom_dynamic` 的
    `evidence_class=browser-executed` / `headless.outcome=fired` / high-high
@@ -582,8 +592,13 @@ JS config line(那本身就是 script-string sink),四例全 confirmed、safe
    硬界替代无限等待;chunked 超时还置 `_body_read_timed_out`,让 drain 不再对
    已知停摆的客户端原地再等一轮。30s 的取值依据=劣化主机上 2.1MB 实测最坏
    (Phase 224 测 >15s)与硬界的折中;测试以 monkeypatch 注入秒级值。
-   **残留(明示未修)**:未超限(≤2MB)的 CL 读同样无时间上限,修它要引入
-   408 形状的状态码决策、会把 200 路径的语义一起动,单独一轮。
+   ~~**残留(明示未修)**:未超限(≤2MB)的 CL 读同样无时间上限,修它要引入
+   408 形状的状态码决策、会把 200 路径的语义一起动,单独一轮。~~
+   **残留已修(Phase 229)**:未超限 CL 读套上同一 `_BODY_DRAIN_DEADLINE_S`,
+   超时 ⇒ **408 Request Timeout**(nginx 的 client_body_timeout 形状—— body
+   没超限,超的是客户端的耐心)+ close,半截 body 绝不转发。与 227 的超限路径
+   共用常量、按 `_body_read_timed_out`/`_body_too_large` 两个 flag 区分 408
+   与 413。反证:只禁用未超限路径的超时 ⇒ 仅 408 用例红,两条 413 不受影响。
 8. ~~**三个 raw-read hash 用例的"vulnerable"标签在现代浏览器下已过期(Phase 226
    记候选,未动)**~~ **已决定:不重定标签(Phase 228 盘点 + 边界用例后定案)**:`pos-dom-01`(`innerHTML = location.hash.slice(1)`)、`pos-dom-04`
    (`document.write(location.hash.slice(1))`)、`pos-dom-05`(jQuery `.html`)的

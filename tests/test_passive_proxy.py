@@ -968,6 +968,54 @@ class TestRequestBodyHandling:
             proxy.stop()
             srv.shutdown()
 
+    def test_trickling_under_cap_body_gets_bounded_408(self, monkeypatch):
+        """Phase 229 (the residual OPTIMIZATION 3.6.6 left explicit): the
+        UNDER-cap Content-Length read had no time bound either -- a client
+        declaring 1 MB and trickling pinned the handler forever, on the
+        200 path (Phase 227 bounded only the over-cap drain and the chunked
+        read).  The answer is 408 (nginx's client_body_timeout shape), not
+        413: the body is under the cap; what expired is the client's
+        patience."""
+        if not loopback_healthy():
+            pytest.skip("loopback degraded")
+        from xssentinel.core import passive_proxy as pp
+        monkeypatch.setattr(pp, "_BODY_DRAIN_DEADLINE_S", 2.0,
+                            raising=False)
+        srv, proxy = self._origin()
+        try:
+            import socket
+            s = socket.create_connection(("127.0.0.1", proxy.port),
+                                         timeout=8)
+            s.settimeout(8)
+            try:
+                head = (f"POST http://127.0.0.1:{srv.server_address[1]}/up "
+                        f"HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                        f"Content-Type: text/plain\r\n"
+                        f"Content-Length: 1000000\r\n"
+                        f"Connection: close\r\n\r\n").encode()
+                # Declare 1 MB (UNDER the 2 MB cap); send 100 bytes and go
+                # quiet -- the classic slow-loris body.
+                s.sendall(head + b"x" * 100)
+                buf = b""
+                while True:
+                    try:
+                        chunk = s.recv(65536)
+                    except socket.timeout:
+                        break
+                    if not chunk:
+                        break
+                    buf += chunk
+            finally:
+                s.close()
+            status = buf.split(b"\r\n")[0] if buf else b""
+            assert b"408" in status, (
+                f"expected a BOUNDED 408 (under-cap body read deadline), "
+                f"got {status!r} after an 8s client wait -- the under-cap "
+                f"body read waits forever on the trickling client")
+        finally:
+            proxy.stop()
+            srv.shutdown()
+
 
 class TestMultipartCapture:
     """Phase 56: multipart uploads are captured -- non-file fields become

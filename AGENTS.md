@@ -2844,3 +2844,37 @@ async **TP109 FP0 TN74 FN0 f1=1.0**(736s)——旧用例逐项不动,新用例�
 **又一次行尾教训**:用 `json.dumps` 重写 manifest 会把行内数组
 `["dom_dynamic"]` 展开成多行 + 行尾全翻。按 Phase 227 沉淀的规矩从 HEAD 字节
 重建,最终 diff = +15/-3(3 条 note + 新用例块)。
+
+## Phase 229:227 的残留落地(未超限 body 读的 408)+ 两条拆分项的前提过期
+
+### 1. 先验前提,再动手(又一次)
+
+交接时指向 OPTIMIZATION 1.4「`_probe_param` 683 行单方法,拆它属于改逻辑」。
+AST 实测:**该方法现在只有 171 行**(Phase 191 记账的 683 是 2026-10-03 的旧测,
+其后各 phase 已削薄);core 里 >250 行的方法仅 6 个,最大的 `_init_script`
+(488 行)是单块 JS 字符串模板,不是可拆的 Python 逻辑。1.3(sandbox 拆分)也早已
+完成(Phase 202)。**两个拆分项的前提都已过期**——按"先证前提"的规矩记账关闭,
+不制造拆分目标。真正剩余的 backlog 只有 2.1(双引擎判定去重)与 1.0(需网络)。
+
+### 2. 真正干了什么:Phase 227 明示保留的那一条
+
+227 收尾时写下的残留:"未超限(≤2MB)的 CL 读同样无时间上限,修它要引入 408
+形状的状态码决策、会把 200 路径的语义一起动,单独一轮。" 本轮就是那一轮:
+
+- **先补红用例**:`test_trickling_under_cap_body_gets_bounded_408`——声明
+  1MB(未超限)只吐 100 字节 ⇒ 修复前**永不响应**(handler 永久阻塞在
+  `rfile.read(length)`,客户端放弃后代理侧 WinError 10053)。
+- **修法**:`_read_body` 的未超限读套上同一个 `_BODY_DRAIN_DEADLINE_S`;
+  超时 ⇒ `_body_read_timed_out` + close ⇒ **408 Request Timeout**
+  (nginx 的 client_body_timeout 形状——body 没超限,超的是客户端的耐心),
+  半截 body 绝不转发。`finally` 恢复阻塞模式,keep-alive 不背残留超时。
+- **与 227 的 413 路径按 flag 区分**:chunked 超时两个 flag 都置(仍走 413,
+  Phase 227 的测试不动);未超限 CL 超时只置 `_body_read_timed_out` ⇒ 408。
+- **反证是定向的**:只禁用未超限路径的超时 ⇒ **仅 408 用例红**,两条 413
+  trickler 不受影响(证明两路径真的解耦,不是共享一个布尔)。
+
+### 3. 门
+
+`test_passive_proxy` + 两个 mitm 邻居 **62 passed / 1 skipped**;pyflakes 净;
+全量套件 199/199 files green in 3469s, failures: none (19 skipped across 4 files: 6 pre-existing environment skips [test_dom_engine_probe_urls 4 / test_parity_full_matrix 1 / test_passive_mitm 1] + 13 in test_verify_carriers_live.py, whose loopback gate fired in that window -- the file passes 21/21 standalone afterwards)。OPTIMIZATION:3.6.6 残留关闭、1.3/2.3/1.4 记账为已完成/
+前提过期。

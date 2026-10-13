@@ -258,6 +258,13 @@ class _ProxyHandler(BaseHTTPRequestHandler):
         client that declares a body and then trickles used to pin a handler
         thread forever (one thread per connection -- measured red in
         tests/test_passive_proxy.py::test_trickling_*).
+
+        Phase 229: the UNDER-cap read is bounded too -- the residual
+        OPTIMIZATION 3.6.6 left explicit.  A client declaring 1 MB and
+        trickling held the thread forever on the 200 path; it now gets a
+        408 (nginx's client_body_timeout shape -- the body is under the
+        cap, what expired is the client's patience), never a relay of a
+        half-read body.
         """
         te = (self.headers.get("Transfer-Encoding") or "").lower()
         if te == "chunked":
@@ -269,7 +276,27 @@ class _ProxyHandler(BaseHTTPRequestHandler):
             self._body_too_large = True
             self.close_connection = True
             return b""
-        return self.rfile.read(length)
+        try:
+            self.connection.settimeout(_BODY_DRAIN_DEADLINE_S)
+        except OSError:
+            pass
+        try:
+            return self.rfile.read(length)
+        except socket.timeout:
+            # Half a body and a client that will not finish it: refuse with
+            # 408 (not 413 -- the size is legal) and close.  The partial
+            # bytes are discarded, never forwarded.
+            self._body_read_timed_out = True
+            self.close_connection = True
+            return b""
+        finally:
+            try:
+                # Restore blocking mode for the connection's next use (a
+                # keep-alive connection must not carry the body-read
+                # timeout into later requests).
+                self.connection.settimeout(None)
+            except OSError:
+                pass
 
     def _read_chunked_body(self) -> bytes:
         """Read a Transfer-Encoding: chunked body (RFC 7230 framing).
@@ -342,6 +369,13 @@ class _ProxyHandler(BaseHTTPRequestHandler):
             self.send_error(400, "Absolute-URI required for proxy requests")
             return
         body = self._read_body() if method in ("POST", "PUT", "PATCH") else b""
+        # Phase 229: an under-cap body that timed out mid-read (the 408
+        # path) never reaches the relay at all -- refuse here, before the
+        # too-large branch, so a half-read body is never forwarded.
+        if getattr(self, "_body_read_timed_out", False) and \
+                not getattr(self, "_body_too_large", False):
+            self.send_error(408, "request body read timed out")
+            return
         if getattr(self, "_body_too_large", False):
             # Phase 74: drain the unread request body BEFORE closing.
             # Closing a socket that still holds unread data sends RST,
