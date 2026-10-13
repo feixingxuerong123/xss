@@ -7,6 +7,24 @@
 
 ### Added
 
+- **基准边界用例 `pos-dom-09`(decode 兄弟页,Phase 228)**:`innerHTML =
+  decodeURIComponent(location.hash.slice(1))`——与 pos-dom-01 只差一行,实测档位
+  **翻转**:raw-read = Tier-2 投递档(现代 Chromium 在三条投递路径上强制编码
+  fragment 里的 `<`),decode 后 = **Tier-1 browser-executed**(html 载波真执行,
+  双引擎实测)。这把“pos-dom-01/04/05 的 Tier-2 是浏览器的回答、不是引擎漏检”
+  变成矩阵自己锁定的边界(`dev/_p228_decode_premise.py` 前提实验)。矩阵 192 → 193 例。
+
+### Changed
+
+- **三个 raw-read hash 用例的标签:决定保持 `vulnerable` 不重定(Phase 228)**:
+  盘点 113 个 TP 的计分证据强度(85 强 / 23 中 / 5 仅低),确认“仅低档 TP”恰为
+  pos-dom-01/04/05(另两个仅低档用例 pos-jsonct-01/pos-xs-01 按其设计本就低档),
+  无其他同类。决定不重定标签:被浏览器挡死的是**投递**不是**代码模式**(一行 decode
+  重构即变可利用),诚实的输出是引擎的投递档而非沉默;且静态层无法可靠证明“中间没有
+  decode”(藏在变量/helper 后),照此降级会在真可执行页面造 FN——**静态给模式、
+  运行时给档位**的分工不破(详见 OPTIMIZATION 3.6.8)。三例 manifest note 已记上
+  实测档位。
+
 - **SPA hash 路由发现(Phase 209)**:`js_miner.spa_query_params()` /
   `hash_route_urls()` 从应用自己的 bundle 里配对
   `navigate([/route], {queryParams:{…}})` → 产出 `origin/#/route?param=x` 端点

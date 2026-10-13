@@ -165,6 +165,26 @@ def m_dom_hash_innerhtml(v: str) -> tuple:
 <script>document.getElementById('out').innerHTML = location.hash.slice(1);</script>
 </body></html>""")
 
+
+# Phase 228: the DECODE sibling of pos-dom-01 -- one line different, and the
+# measured tier flips (dev/_p228_decode_premise.py):
+#
+#   /dom/hash-innerhtml        (raw read)      -> Tier-2 delivery-only
+#   /dom/hash-innerhtml-decode (this mode)     -> Tier-1 browser-executed
+#
+# Modern Chromium percent-encodes `<` in fragments on every delivery path
+# (goto / JS setter / link click -- dev/_p1_hash_delivery_audit.py), so a
+# RAW read into innerHTML cannot execute: the encoded bytes arrive as text.
+# decodeURIComponent() turns the encoding back into markup, and the engine's
+# html carrier then executes for real.  The pair measures that boundary
+# instead of assuming it -- and keeps pos-dom-01's delivery-only tier from
+# being read as "the engine missed it".
+def m_dom_hash_innerhtml_decode(v: str) -> tuple:
+    return _page_raw("""<!DOCTYPE html><html><body>
+<div id="out"></div>
+<script>document.getElementById('out').innerHTML = decodeURIComponent(location.hash.slice(1));</script>
+</body></html>""")
+
 # ---------------------------------------------------------------------------
 # Phase 146: hash-ROUTED parameters (``#/route?q=``)
 #
@@ -2081,6 +2101,7 @@ MODES: dict[str, callable] = {
     "raw_double_decode": m_raw_double_decode,
     # DOM-based
     "dom_hash_innerhtml": m_dom_hash_innerhtml,
+    "dom_hash_innerhtml_decode": m_dom_hash_innerhtml_decode,
     "dom_hash_route_innerhtml": m_dom_hash_route_innerhtml,
     "dom_hash_route_safe": m_dom_hash_route_safe,
     "dom_tt_wrapper_innerhtml": m_dom_tt_wrapper_innerhtml,

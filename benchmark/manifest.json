@@ -599,7 +599,7 @@
       "difficulty": "easy",
       "source": "OWASP",
       "finding_types": ["dom_dynamic"],
-      "note": "location.hash -> innerHTML. Phase 161: declares dom_dynamic so this case can only be credited by the REAL BROWSER. Measured before: removing every DOM-family finding still left it TP via a trusted_types_taint_flow note, so a dead browser engine was invisible to the benchmark."
+      "note": "location.hash -> innerHTML. Phase 161: declares dom_dynamic so this case can only be credited by the REAL BROWSER. Measured before: removing every DOM-family finding still left it TP via a trusted_types_taint_flow note, so a dead browser engine was invisible to the benchmark. Phase 226/228: measured on this Chromium -- the fragment's `<` is percent-encoded on every delivery path (dev/_p1_hash_delivery_audit.py), so the raw read lands as TEXT: the engine's measured tier is delivery-only (dom_dynamic low/browser-refuted, dev/_p228_decode_premise.py), still credited here by finding TYPE. The decode sibling pos-dom-09 executes for real and locks that boundary; OPTIMIZATION 3.6.8 records why the label stays 'vulnerable' (decode-refactor landmine) instead of being recertified."
     },
     {
       "id": "pos-dom-02",
@@ -635,7 +635,7 @@
       "difficulty": "easy",
       "source": "OWASP",
       "finding_types": ["dom_dynamic"],
-      "note": "location.hash -> document.write. Phase 161: declares dom_dynamic (the browser is the only layer that proves it; a Trusted Types note used to credit it as well)."
+      "note": "location.hash -> document.write. Phase 161: declares dom_dynamic (the browser is the only layer that proves it; a Trusted Types note used to credit it as well). Phase 226/228: same measured tier as pos-dom-01 -- raw-read hash into document.write, encoded fragment, delivery-only (dom_dynamic low); credited by finding type. The decode sibling pos-dom-09 shows the boundary."
     },
     {
       "id": "pos-dom-05",
@@ -647,7 +647,7 @@
       "difficulty": "medium",
       "source": "OWASP",
       "finding_types": ["dom_dynamic", "dom"],
-      "note": "location.hash -> jQuery .html(). Phase 161: the page loads jQuery from code.jquery.com, so with no egress the library never arrives and the browser cannot run .html() -- requiring dom_dynamic here would make the case depend on the network. It therefore requires DOM-FAMILY evidence (dynamic confirmation OR the L3 static DOM hint) instead of the SRI/Trusted-Types collateral that used to credit it."
+      "note": "location.hash -> jQuery .html(). Phase 161: the page loads jQuery from code.jquery.com, so with no egress the library never arrives and the browser cannot run .html() -- requiring dom_dynamic here would make the case depend on the network. It therefore requires DOM-FAMILY evidence (dynamic confirmation OR the L3 static DOM hint) instead of the SRI/Trusted-Types collateral that used to credit it. Phase 226/228: same measured tier as pos-dom-01 for the dynamic half -- raw-read hash, delivery-only (dom_dynamic low); this case keeps its DOM-FAMILY credit (dynamic OR the L3 static hint) because the CDN jQuery may not arrive."
     },
     {
       "id": "pos-dom-06",
@@ -714,6 +714,18 @@
       "context": "dom_xss",
       "difficulty": "hard",
       "note": "Phase 151: the safe twin of pos-dom-08 -- the identical Trusted Types wrapper shape written with textContent (not a sink, no execution)."
+    },
+    {
+      "id": "pos-dom-09",
+      "path": "/dom/hash-innerhtml-decode",
+      "param": "",
+      "mode": "dom_hash_innerhtml_decode",
+      "ground_truth": "vulnerable",
+      "finding_types": ["dom_dynamic"],
+      "context": "dom_xss",
+      "difficulty": "medium",
+      "source": "XSSentinel measurement",
+      "note": "Phase 228: the DECODE sibling of pos-dom-01 -- one line different (decodeURIComponent in front of the hash read) and the measured tier FLIPS: raw read = delivery-only (Tier-2, browser-refuted), decoded = browser-executed (Tier-1, the html carrier executes for real; dev/_p228_decode_premise.py). Modern Chromium percent-encodes `<` in fragments on every delivery path (dev/_p1_hash_delivery_audit.py), so pos-dom-01 cannot execute in this browser -- this case locks the boundary that proves the tier-2 verdict on 01 is the browser's answer, not a miss. Ground truth is authored from that measurement, not from an advisory."
     },
     {
       "id": "pos-stored-02",

@@ -584,8 +584,8 @@ JS config line(那本身就是 script-string sink),四例全 confirmed、safe
    (Phase 224 测 >15s)与硬界的折中;测试以 monkeypatch 注入秒级值。
    **残留(明示未修)**:未超限(≤2MB)的 CL 读同样无时间上限,修它要引入
    408 形状的状态码决策、会把 200 路径的语义一起动,单独一轮。
-8. **三个 raw-read hash 用例的"vulnerable"标签在现代浏览器下已过期(Phase 226 记
-   候选,未动)**:`pos-dom-01`(`innerHTML = location.hash.slice(1)`)、`pos-dom-04`
+8. ~~**三个 raw-read hash 用例的"vulnerable"标签在现代浏览器下已过期(Phase 226
+   记候选,未动)**~~ **已决定:不重定标签(Phase 228 盘点 + 边界用例后定案)**:`pos-dom-01`(`innerHTML = location.hash.slice(1)`)、`pos-dom-04`
    (`document.write(location.hash.slice(1))`)、`pos-dom-05`(jQuery `.html`)的
    sink 都直读 hash 且**不解码**。现代 Chromium 对 fragment 里的 `<`/`>`/空格
    **强制百分号编码**,三条投递路径(goto / JS setter / link click)实测全编码
@@ -594,6 +594,20 @@ JS config line(那本身就是 script-string sink),四例全 confirmed、safe
    (a) 像 Phase 189 处理 3.0.6 那样重定标签(如实测不可执行 ⇒ gt 改 safe,
    113 TP/79 TN 的账目要重定基线);(b) 保持现状并在文档里注明。倾向 (a)
    (「浏览器说了算」的既有先例),但涉及矩阵账目变更,单独一轮做。
+   **决定(Phase 228):保持 gt=vulnerable,不重定、不把"投递不可行"教给静态层**。三条理由:
+   ① 被浏览器挡死的是**投递**,不是**代码模式**:加一行 decode 重构(真实世界里
+   最常见的"可用性"补丁)立刻变可利用,老浏览器同样可执行——正确输出正是引擎
+   现在的**投递档**(low/browser-refuted),而不是沉默;② 重定 safe 会让诚实的
+   投递档变 FP(低不计数,但页上 TT/unsanitized 两条 medium 计 FP),除非静态层
+   也按"投递不可行"降级——而静态层**无法可靠证明中间没有 decode**(decode 可藏在
+   变量/helper 后:`const h = decodeURIComponent; innerHTML = h(location.hash.slice(1))`),
+   照此降级会在**真可执行**的页面上造 FN。运行时可证明,所以两档语义正是这么来的
+   ——**静态给模式、运行时给档位**,架构分工不破;③ 计分口径本来就干净:三例
+   declared=[dom_dynamic](Phase 161 的意图"死掉的浏览器引擎必须让用例变 FN"依然
+   成立——Tier-2 的 dom_dynamic 仍是浏览器引擎的产出,引擎若死则一条都没有 ⇒ FN)。
+   **本轮配套**:manifest 三例 note 记上实测档位;新增 `pos-dom-09`(decode 兄弟页,
+   Phase 228 实测 Tier-1)——**raw=投递档、decode=执行档**的边界由矩阵自己锁,
+   Tier-2  verdict 不再可能被误读成"引擎漏了"。
 
 ---
 

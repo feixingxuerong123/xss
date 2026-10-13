@@ -1,0 +1,4563 @@
+{
+  "tool": "XSSentinel",
+  "engine": "async",
+  "timestamp": "2026-10-13 22:48:47",
+  "total_cases": 193,
+  "total_time_s": 735.88,
+  "tp": 109,
+  "fp": 0,
+  "tn": 74,
+  "fn": 0,
+  "errors": 0,
+  "recall": 1.0,
+  "precision": 1.0,
+  "fpr": 0.0,
+  "f1": 1.0,
+  "cases": [
+    {
+      "case_id": "pos-elem-01",
+      "path": "/r/elem01",
+      "param": "q",
+      "mode": "raw_element",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.361,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_63a2')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-elem-02",
+      "path": "/r/elem02",
+      "param": "q",
+      "mode": "raw_element_table",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.362,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_ec75')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-elem-03",
+      "path": "/r/elem03",
+      "param": "q",
+      "mode": "raw_element_nested",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.315,
+      "findings_count": 1,
+      "requests": 35,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_e264')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-elem-04",
+      "path": "/r/elem04",
+      "param": "q",
+      "mode": "raw_element_span",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.429,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_a3de')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-elem-05",
+      "path": "/r/elem05",
+      "param": "q",
+      "mode": "raw_element_li",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.383,
+      "findings_count": 1,
+      "requests": 35,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_09c6')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-attr-01",
+      "path": "/r/attr01",
+      "param": "q",
+      "mode": "raw_attr_dq",
+      "ground_truth": "vulnerable",
+      "context": "html_attribute_dq",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.353,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "\"><script>alert('xssentinel_async_q_962f')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-attr-02",
+      "path": "/r/attr02",
+      "param": "q",
+      "mode": "raw_attr_sq",
+      "ground_truth": "vulnerable",
+      "context": "html_attribute_sq",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.358,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "'><script>alert('xssentinel_async_q_4937')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-attr-03",
+      "path": "/r/attr03",
+      "param": "q",
+      "mode": "raw_attr_nq",
+      "ground_truth": "vulnerable",
+      "context": "html_attribute_noquote",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.332,
+      "findings_count": 1,
+      "requests": 44,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "</script></style>\">'>><svg/onload=alert('xss_poly_xssentinel_async_q_a7ef')><img src=x onerror=alert('xss_poly_xssentine",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-attr-04",
+      "path": "/r/attr04",
+      "param": "q",
+      "mode": "raw_attr_dq_href",
+      "ground_truth": "vulnerable",
+      "context": "url_href",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.327,
+      "findings_count": 2,
+      "requests": 46,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "</script></style>\">'>><svg/onload=alert('xss_poly_xssentinel_async_q_29f1')><img src=x onerror=alert('xss_poly_xssentine",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        },
+        {
+          "type": "markdown_xss",
+          "payload": "![x](x\" onerror=alert(\"xsmd_939da9\"))",
+          "context": "markdown_render",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-attr-05",
+      "path": "/r/attr05",
+      "param": "q",
+      "mode": "raw_attr_dq_src",
+      "ground_truth": "vulnerable",
+      "context": "html_attribute_dq",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.406,
+      "findings_count": 1,
+      "requests": 44,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "</script></style>\">'>><svg/onload=alert('xss_poly_xssentinel_async_q_f013')><img src=x onerror=alert('xss_poly_xssentine",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-attr-06",
+      "path": "/r/attr06",
+      "param": "q",
+      "mode": "raw_attr_dq_action",
+      "ground_truth": "vulnerable",
+      "context": "url_href",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.466,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "\"><script>alert('xssentinel_async_q_57b6')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-attr-07",
+      "path": "/r/attr07",
+      "param": "q",
+      "mode": "raw_attr_dq_event",
+      "ground_truth": "vulnerable",
+      "context": "event_handler",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.052,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "alert('xssentinel_async_q_291d')",
+          "context": "event_handler",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-attr-08",
+      "path": "/r/attr08",
+      "param": "q",
+      "mode": "raw_attr_dq_style",
+      "ground_truth": "vulnerable",
+      "context": "css_context",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.352,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "background:url(javascript:alert('xssentinel_async_q_916c'))",
+          "context": "css_context",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-attr-09",
+      "path": "/r/attr09",
+      "param": "q",
+      "mode": "raw_attr_dq_formaction",
+      "ground_truth": "vulnerable",
+      "context": "url_href",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.425,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "\"><script>alert('xssentinel_async_q_ec0a')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-attr-10",
+      "path": "/r/attr10",
+      "param": "q",
+      "mode": "raw_attr_dq_data",
+      "ground_truth": "vulnerable",
+      "context": "url_href",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.407,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "\"><script>alert('xssentinel_async_q_b2b7')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-script-01",
+      "path": "/r/scr01",
+      "param": "q",
+      "mode": "raw_script_string_dq",
+      "ground_truth": "vulnerable",
+      "context": "script_string_dq",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.498,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "\"></script><script>alert('xssentinel_async_q_bef8')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-script-02",
+      "path": "/r/scr02",
+      "param": "q",
+      "mode": "raw_script_string_sq",
+      "ground_truth": "vulnerable",
+      "context": "script_string_sq",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.412,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "';alert('xssentinel_async_q_c710');//",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-script-03",
+      "path": "/r/scr03",
+      "param": "q",
+      "mode": "raw_script_block",
+      "ground_truth": "vulnerable",
+      "context": "script_block",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.428,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "alert('xssentinel_async_q_5ba9')",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-script-04",
+      "path": "/r/scr04",
+      "param": "q",
+      "mode": "raw_script_template",
+      "ground_truth": "vulnerable",
+      "context": "script_template",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.319,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "${alert('xssentinel_async_q_4625')}",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-script-05",
+      "path": "/r/scr05",
+      "param": "q",
+      "mode": "raw_script_comment",
+      "ground_truth": "vulnerable",
+      "context": "script_block",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.401,
+      "findings_count": 1,
+      "requests": 45,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "</script></style>\">'>><svg/onload=alert('xss_poly_xssentinel_async_q_cfbf')><img src=x onerror=alert('xss_poly_xssentine",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-script-06",
+      "path": "/r/scr06",
+      "param": "q",
+      "mode": "raw_script_close",
+      "ground_truth": "vulnerable",
+      "context": "script_block",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.335,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "\"></script><script>alert('xssentinel_async_q_90dc')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-svg-01",
+      "path": "/r/svg01",
+      "param": "q",
+      "mode": "raw_svg",
+      "ground_truth": "vulnerable",
+      "context": "svg_context",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.361,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<svg/onload=alert('xssentinel_async_q_20be')>",
+          "context": "event_handler",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-svg-02",
+      "path": "/r/svg02",
+      "param": "q",
+      "mode": "raw_svg_attr",
+      "ground_truth": "vulnerable",
+      "context": "html_attribute_dq",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.359,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "\"><script>alert('xssentinel_async_q_7af6')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-svg-03",
+      "path": "/r/svg03",
+      "param": "q",
+      "mode": "raw_svg_onload",
+      "ground_truth": "vulnerable",
+      "context": "event_handler",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.058,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "alert('xssentinel_async_q_5f5d')",
+          "context": "event_handler",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-svg-04",
+      "path": "/r/svg04",
+      "param": "q",
+      "mode": "raw_svg_animate",
+      "ground_truth": "vulnerable",
+      "context": "svg_context",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.368,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<svg/onload=alert('xssentinel_async_q_249b')>",
+          "context": "event_handler",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-math-01",
+      "path": "/r/math01",
+      "param": "q",
+      "mode": "raw_math",
+      "ground_truth": "vulnerable",
+      "context": "math_context",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.441,
+      "findings_count": 1,
+      "requests": 44,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "</script></style>\">'>><svg/onload=alert('xss_poly_xssentinel_async_q_6820')><img src=x onerror=alert('xss_poly_xssentine",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-math-02",
+      "path": "/r/math02",
+      "param": "q",
+      "mode": "raw_math_href",
+      "ground_truth": "vulnerable",
+      "context": "math_context",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.337,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "\"><script>alert('xssentinel_async_q_88d0')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-url-01",
+      "path": "/r/url01",
+      "param": "q",
+      "mode": "raw_href_js",
+      "ground_truth": "vulnerable",
+      "context": "url_javascript",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.482,
+      "findings_count": 2,
+      "requests": 46,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "</script></style>\">'>><svg/onload=alert('xss_poly_xssentinel_async_q_ac5b')><img src=x onerror=alert('xss_poly_xssentine",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        },
+        {
+          "type": "markdown_xss",
+          "payload": "![x](x\" onerror=alert(\"xsmd_23bec2\"))",
+          "context": "markdown_render",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-url-02",
+      "path": "/r/url02",
+      "param": "q",
+      "mode": "raw_href_data",
+      "ground_truth": "vulnerable",
+      "context": "url_href",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.378,
+      "findings_count": 2,
+      "requests": 46,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "</script></style>\">'>><svg/onload=alert('xss_poly_xssentinel_async_q_4ddf')><img src=x onerror=alert('xss_poly_xssentine",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        },
+        {
+          "type": "markdown_xss",
+          "payload": "![x](x\" onerror=alert(\"xsmd_e6b474\"))",
+          "context": "markdown_render",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-url-03",
+      "path": "/r/url03",
+      "param": "q",
+      "mode": "raw_meta_refresh",
+      "ground_truth": "vulnerable",
+      "context": "meta_refresh",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.369,
+      "findings_count": 1,
+      "requests": 45,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "</script></style>\">'>><svg/onload=alert('xss_poly_xssentinel_async_q_e86a')><img src=x onerror=alert('xss_poly_xssentine",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-url-04",
+      "path": "/r/url04",
+      "param": "q",
+      "mode": "raw_iframe_src",
+      "ground_truth": "vulnerable",
+      "context": "url_href",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.417,
+      "findings_count": 1,
+      "requests": 46,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "javascript:alert('xssentinel_async_q_7f20')",
+          "context": "url_javascript",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-url-05",
+      "path": "/r/url05",
+      "param": "q",
+      "mode": "raw_iframe_srcdoc",
+      "ground_truth": "vulnerable",
+      "context": "html_attribute_dq",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.272,
+      "findings_count": 1,
+      "requests": 36,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "&quot;&gt;&lt;script&gt;alert&#40;&apos;xssentinel_async_q_7822&apos;&#41;&lt;&#x2F;script&gt;",
+          "context": "iframe",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-url-06",
+      "path": "/r/url06",
+      "param": "q",
+      "mode": "raw_base_href",
+      "ground_truth": "vulnerable",
+      "context": "url_href",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.36,
+      "findings_count": 1,
+      "requests": 44,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "</script></style>\">'>><svg/onload=alert('xss_poly_xssentinel_async_q_a696')><img src=x onerror=alert('xss_poly_xssentine",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-url-03",
+      "path": "/s/url03",
+      "param": "q",
+      "mode": "escape_meta_refresh_js",
+      "ground_truth": "safe",
+      "context": "meta_refresh",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.723,
+      "findings_count": 0,
+      "requests": 202,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-style-01",
+      "path": "/r/sty01",
+      "param": "q",
+      "mode": "raw_style_block",
+      "ground_truth": "vulnerable",
+      "context": "css_context",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.329,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "background:url(javascript:alert('xssentinel_async_q_c790'))",
+          "context": "css_context",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-comment-01",
+      "path": "/r/cmt01",
+      "param": "q",
+      "mode": "raw_comment",
+      "ground_truth": "vulnerable",
+      "context": "html_comment",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.318,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "--><script>alert('xssentinel_async_q_eeb4')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-cdata-01",
+      "path": "/r/cdata01",
+      "param": "q",
+      "mode": "raw_cdata",
+      "ground_truth": "vulnerable",
+      "context": "cdata",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.316,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "]]></script><script>alert('xssentinel_async_q_d8fd')</script><![CDATA[",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-tpl-01",
+      "path": "/r/tpl01",
+      "param": "q",
+      "mode": "raw_template",
+      "ground_truth": "vulnerable",
+      "context": "template_angular",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.321,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "{{constructor.constructor('alert('xssentinel_async_q_e43d')')()}}",
+          "context": "template_angular",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-tpl-02",
+      "path": "/r/tpl02",
+      "param": "q",
+      "mode": "raw_template_vue",
+      "ground_truth": "vulnerable",
+      "context": "template_angular",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.378,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "{{constructor.constructor('alert('xssentinel_async_q_b49d')')()}}",
+          "context": "template_angular",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-embed-01",
+      "path": "/r/emb01",
+      "param": "q",
+      "mode": "raw_element_embed",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.428,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_fa0c')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-form-01",
+      "path": "/r/form01",
+      "param": "q",
+      "mode": "raw_element_form",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.32,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_2629')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-input-01",
+      "path": "/r/inp01",
+      "param": "q",
+      "mode": "raw_element_input",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.31,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_59ab')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-select-01",
+      "path": "/r/sel01",
+      "param": "q",
+      "mode": "raw_element_select",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.318,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_2094')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-details-01",
+      "path": "/r/det01",
+      "param": "q",
+      "mode": "raw_element_details",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.336,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_d886')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-video-01",
+      "path": "/r/vid01",
+      "param": "q",
+      "mode": "raw_element_video",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.328,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_6aa0')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-body-01",
+      "path": "/r/body01",
+      "param": "q",
+      "mode": "raw_element_body",
+      "ground_truth": "vulnerable",
+      "context": "event_handler",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.412,
+      "findings_count": 1,
+      "requests": 45,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "</script></style>\">'>><svg/onload=alert('xss_poly_xssentinel_async_q_150c')><img src=x onerror=alert('xss_poly_xssentine",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-a-01",
+      "path": "/r/a01",
+      "param": "q",
+      "mode": "raw_element_a",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.335,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_665d')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-div-tab-01",
+      "path": "/r/tab01",
+      "param": "q",
+      "mode": "raw_element_div_tabindex",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.341,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_6c9e')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-foreign-01",
+      "path": "/r/for01",
+      "param": "q",
+      "mode": "raw_svg_foreignobject",
+      "ground_truth": "vulnerable",
+      "context": "svg_context",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.28,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<svg/onload=alert('xssentinel_async_q_478d')>",
+          "context": "event_handler",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-encode-01",
+      "path": "/r/enc01",
+      "param": "q",
+      "mode": "raw_url_decode",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.357,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_a5ee')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-encode-02",
+      "path": "/r/enc02",
+      "param": "q",
+      "mode": "raw_double_decode",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.343,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_6c2e')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-dom-01",
+      "path": "/dom/hash-innerhtml",
+      "param": "",
+      "mode": "dom_hash_innerhtml",
+      "ground_truth": "vulnerable",
+      "context": "dom_xss",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 12.238,
+      "findings_count": 1,
+      "requests": 27,
+      "finding_details": [
+        {
+          "type": "dom_dynamic",
+          "payload": "xssentinel_dom_f0b4a956",
+          "context": "Element.innerHTML",
+          "severity": "low",
+          "confidence": "low"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-dom-02",
+      "path": "/dom/search-eval",
+      "param": "x",
+      "mode": "dom_search_eval",
+      "ground_truth": "vulnerable",
+      "context": "dom_xss",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 12.969,
+      "findings_count": 1,
+      "requests": 245,
+      "finding_details": [
+        {
+          "type": "dom_dynamic",
+          "payload": "xssentinel_dom_b0858f60",
+          "context": "eval",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-dom-03",
+      "path": "/dom/postmsg",
+      "param": "",
+      "mode": "dom_postmessage",
+      "ground_truth": "vulnerable",
+      "context": "dom_xss",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.446,
+      "findings_count": 1,
+      "requests": 28,
+      "finding_details": [
+        {
+          "type": "dom_dynamic",
+          "payload": "xssentinel_dom_f15be145",
+          "context": "Element.innerHTML",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-dom-04",
+      "path": "/dom/hash-docwrite",
+      "param": "",
+      "mode": "dom_hash_docwrite",
+      "ground_truth": "vulnerable",
+      "context": "dom_xss",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 12.716,
+      "findings_count": 1,
+      "requests": 27,
+      "finding_details": [
+        {
+          "type": "dom_dynamic",
+          "payload": "xssentinel_dom_74e82cc5",
+          "context": "document.write",
+          "severity": "low",
+          "confidence": "low"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-dom-05",
+      "path": "/dom/jquery-html",
+      "param": "",
+      "mode": "dom_jquery_html",
+      "ground_truth": "vulnerable",
+      "context": "dom_xss",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 10.106,
+      "findings_count": 1,
+      "requests": 28,
+      "finding_details": [
+        {
+          "type": "dom",
+          "payload": "$('#out').html(location.hash.slice(1));",
+          "context": "dom_sink",
+          "severity": "medium",
+          "confidence": "medium"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-dom-06",
+      "path": "/dom/hash-settimeout",
+      "param": "",
+      "mode": "dom_hash_settimeout",
+      "ground_truth": "vulnerable",
+      "context": "dom_xss",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.987,
+      "findings_count": 1,
+      "requests": 27,
+      "finding_details": [
+        {
+          "type": "dom_dynamic",
+          "payload": "xssentinel_dom_ba5a7ccb",
+          "context": "setTimeout",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-dom-07",
+      "path": "/dom/hash-route#/route",
+      "param": "q",
+      "mode": "dom_hash_route_innerhtml",
+      "ground_truth": "vulnerable",
+      "context": "dom_xss",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 12.097,
+      "findings_count": 1,
+      "requests": 12,
+      "finding_details": [
+        {
+          "type": "dom_dynamic",
+          "payload": "xssentinel_dom_a6e43230",
+          "context": "Element.innerHTML",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-dom-07",
+      "path": "/dom/hash-route-safe#/route",
+      "param": "q",
+      "mode": "dom_hash_route_safe",
+      "ground_truth": "safe",
+      "context": "dom_xss",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.419,
+      "findings_count": 0,
+      "requests": 12,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-dom-08",
+      "path": "/dom/tt-innerhtml#/route",
+      "param": "q",
+      "mode": "dom_tt_wrapper_innerhtml",
+      "ground_truth": "vulnerable",
+      "context": "dom_xss",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 12.241,
+      "findings_count": 1,
+      "requests": 12,
+      "finding_details": [
+        {
+          "type": "dom_dynamic",
+          "payload": "xssentinel_dom_b8ecd724",
+          "context": "Element.innerHTML",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-dom-08",
+      "path": "/dom/tt-innerhtml-safe#/route",
+      "param": "q",
+      "mode": "dom_tt_wrapper_safe",
+      "ground_truth": "safe",
+      "context": "dom_xss",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.326,
+      "findings_count": 0,
+      "requests": 12,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-dom-09",
+      "path": "/dom/hash-innerhtml-decode",
+      "param": "",
+      "mode": "dom_hash_innerhtml_decode",
+      "ground_truth": "vulnerable",
+      "context": "dom_xss",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.212,
+      "findings_count": 1,
+      "requests": 27,
+      "finding_details": [
+        {
+          "type": "dom_dynamic",
+          "payload": "xssentinel_dom_73ec365c",
+          "context": "Element.innerHTML",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-stored-02",
+      "path": "/r/st02",
+      "param": "comment",
+      "mode": "stored_api_write",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "SKIP",
+      "scan_time_s": 0.0,
+      "findings_count": 0,
+      "requests": 0,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-stored-02",
+      "path": "/s/st02",
+      "param": "comment",
+      "mode": "stored_api_write_escaped",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "SKIP",
+      "scan_time_s": 0.0,
+      "findings_count": 0,
+      "requests": 0,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-polyglot-01",
+      "path": "/r/poly01",
+      "param": "q",
+      "mode": "raw_element",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.353,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_86d1')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-marquee-01",
+      "path": "/r/marq01",
+      "param": "q",
+      "mode": "raw_element_marquee",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.326,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_1538')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-audio-01",
+      "path": "/r/aud01",
+      "param": "q",
+      "mode": "raw_element_audio",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.359,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_558f')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-escape-01",
+      "path": "/s/esc01",
+      "param": "q",
+      "mode": "escape_element",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.361,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-escape-02",
+      "path": "/s/esc02",
+      "param": "q",
+      "mode": "escape_attr_dq",
+      "ground_truth": "safe",
+      "context": "html_attribute_dq",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.392,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-escape-03",
+      "path": "/s/esc03",
+      "param": "q",
+      "mode": "escape_attr_sq",
+      "ground_truth": "safe",
+      "context": "html_attribute_sq",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.391,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-escape-04",
+      "path": "/s/esc04",
+      "param": "q",
+      "mode": "escape_script_string",
+      "ground_truth": "safe",
+      "context": "script_string_dq",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.513,
+      "findings_count": 0,
+      "requests": 100,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-escape-05",
+      "path": "/s/esc05",
+      "param": "q",
+      "mode": "escape_href",
+      "ground_truth": "safe",
+      "context": "url_href",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.608,
+      "findings_count": 0,
+      "requests": 158,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-escape-06",
+      "path": "/s/esc06",
+      "param": "q",
+      "mode": "escape_attr_nq",
+      "ground_truth": "safe",
+      "context": "html_attribute_noquote",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.349,
+      "findings_count": 0,
+      "requests": 67,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-rcdata-01",
+      "path": "/s/rcd01",
+      "param": "q",
+      "mode": "rcdata_textarea",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.324,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "</textarea><script>alert('xssentinel_async_q_7ae9')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-rcdata-02",
+      "path": "/s/rcd02",
+      "param": "q",
+      "mode": "rcdata_title",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.295,
+      "findings_count": 1,
+      "requests": 35,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "</title><script>alert('xssentinel_async_q_0c9c')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-rcdata-03",
+      "path": "/s/rcd03",
+      "param": "q",
+      "mode": "rcdata_xmp",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.289,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "</xmp><script>alert('xssentinel_async_q_85e4')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-rcdata-04",
+      "path": "/s/rcd04",
+      "param": "q",
+      "mode": "rcdata_textarea_script",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.3,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "</textarea><script>alert('xssentinel_async_q_2633')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-comment-01",
+      "path": "/s/cmt01",
+      "param": "q",
+      "mode": "comment_stripped",
+      "ground_truth": "safe",
+      "context": "html_comment",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.518,
+      "findings_count": 0,
+      "requests": 143,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-comment-02",
+      "path": "/s/cmt02",
+      "param": "q",
+      "mode": "comment_encoded",
+      "ground_truth": "safe",
+      "context": "html_comment",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.5,
+      "findings_count": 0,
+      "requests": 143,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-attr-01",
+      "path": "/s/attr01",
+      "param": "q",
+      "mode": "attr_quotes_stripped",
+      "ground_truth": "safe",
+      "context": "html_attribute_dq",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.541,
+      "findings_count": 0,
+      "requests": 130,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-attr-02",
+      "path": "/s/attr02",
+      "param": "q",
+      "mode": "attr_alnum_whitelist",
+      "ground_truth": "safe",
+      "context": "html_attribute_dq",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.582,
+      "findings_count": 0,
+      "requests": 145,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-attr-03",
+      "path": "/s/attr03",
+      "param": "q",
+      "mode": "attr_data_escaped",
+      "ground_truth": "safe",
+      "context": "html_attribute_dq",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.322,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-attr-04",
+      "path": "/s/attr04",
+      "param": "q",
+      "mode": "attr_angle_stripped",
+      "ground_truth": "safe",
+      "context": "html_attribute_dq",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.554,
+      "findings_count": 0,
+      "requests": 130,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-csp-01",
+      "path": "/s/csp01",
+      "param": "q",
+      "mode": "csp_strict_element",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.94,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-csp-02",
+      "path": "/s/csp02",
+      "param": "q",
+      "mode": "csp_strict_href",
+      "ground_truth": "safe",
+      "context": "url_href",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.666,
+      "findings_count": 0,
+      "requests": 158,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-csp-03",
+      "path": "/s/csp03",
+      "param": "q",
+      "mode": "csp_nonce_element",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.761,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-csp-04",
+      "path": "/s/csp04",
+      "param": "q",
+      "mode": "csp_strict_attr",
+      "ground_truth": "safe",
+      "context": "html_attribute_dq",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.479,
+      "findings_count": 0,
+      "requests": 115,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-jsonp-01",
+      "path": "/s/jsonp01",
+      "param": "callback",
+      "mode": "jsonp_whitelist",
+      "ground_truth": "safe",
+      "context": "script_block",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.566,
+      "findings_count": 0,
+      "requests": 244,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-jsonp-02",
+      "path": "/s/jsonp02",
+      "param": "callback",
+      "mode": "jsonp_wrapped",
+      "ground_truth": "safe",
+      "context": "script_block",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.575,
+      "findings_count": 0,
+      "requests": 244,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-filter-01",
+      "path": "/s/flt01",
+      "param": "q",
+      "mode": "filter_script_tag",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.543,
+      "findings_count": 1,
+      "requests": 152,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<a id=x href=javascript:alert('xssentinel_async_q_334a')>",
+          "context": "url_javascript",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-filter-02",
+      "path": "/s/flt02",
+      "param": "q",
+      "mode": "filter_event_handlers",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.54,
+      "findings_count": 1,
+      "requests": 124,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<iframe src=javascript:alert('xssentinel_async_q_4720')>",
+          "context": "url_javascript",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-filter-03",
+      "path": "/s/flt03",
+      "param": "q",
+      "mode": "filter_javascript_uri",
+      "ground_truth": "vulnerable",
+      "context": "url_href",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.595,
+      "findings_count": 2,
+      "requests": 157,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "\">\"</script></style>-->><svg><animate onbegin=alert('xss_poly_9848ca9e') attributeName=x dur=1s>",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        },
+        {
+          "type": "markdown_xss",
+          "payload": "![x](x\" onerror=alert(\"xsmd_b4a37b\"))",
+          "context": "markdown_render",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-filter-04",
+      "path": "/s/flt04",
+      "param": "q",
+      "mode": "filter_angle_brackets",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.792,
+      "findings_count": 0,
+      "requests": 273,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-filter-05",
+      "path": "/s/flt05",
+      "param": "q",
+      "mode": "filter_keywords",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.537,
+      "findings_count": 1,
+      "requests": 137,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<iframe src=javascript:window['ale'+'rt']('xssentinel_async_q_47a3')>",
+          "context": "url_javascript",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-filter-06",
+      "path": "/s/flt06",
+      "param": "q",
+      "mode": "filter_recursive_script",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.459,
+      "findings_count": 1,
+      "requests": 124,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<iframe src=javascript:alert('xssentinel_async_q_f066')>",
+          "context": "url_javascript",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-encode-01",
+      "path": "/s/enc01",
+      "param": "q",
+      "mode": "output_urlencoded",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.345,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-encode-02",
+      "path": "/s/enc02",
+      "param": "q",
+      "mode": "output_base64",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.584,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-encode-03",
+      "path": "/s/enc03",
+      "param": "q",
+      "mode": "double_encode_safe",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.394,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-encode-04",
+      "path": "/s/enc04",
+      "param": "q",
+      "mode": "case_lower_strip",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.816,
+      "findings_count": 0,
+      "requests": 275,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-json-01",
+      "path": "/s/json01",
+      "param": "q",
+      "mode": "json_string_escaped",
+      "ground_truth": "safe",
+      "context": "script_string_dq",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.541,
+      "findings_count": 0,
+      "requests": 100,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-json-02",
+      "path": "/s/json02",
+      "param": "q",
+      "mode": "json_object_value",
+      "ground_truth": "safe",
+      "context": "script_block",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.527,
+      "findings_count": 0,
+      "requests": 100,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-jsonct-01",
+      "path": "/r/jsonct01",
+      "param": "q",
+      "mode": "jsonct_raw",
+      "ground_truth": "vulnerable",
+      "context": "script_string_dq",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.308,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_91d6')</script>",
+          "context": "script_block",
+          "severity": "low",
+          "confidence": "low"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-jsonct-01",
+      "path": "/s/jsonct01",
+      "param": "q",
+      "mode": "jsonct_escaped",
+      "ground_truth": "safe",
+      "context": "script_string_dq",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.884,
+      "findings_count": 0,
+      "requests": 273,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-header-01",
+      "path": "/s/hdr01",
+      "param": "q",
+      "mode": "header_only",
+      "ground_truth": "safe",
+      "context": "header_reflection",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.619,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-hdr-01",
+      "path": "/s/hdr02",
+      "param": "q",
+      "mode": "late_header_reflect",
+      "ground_truth": "vulnerable",
+      "context": "header_reflection",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.588,
+      "findings_count": 1,
+      "requests": 246,
+      "finding_details": [
+        {
+          "type": "header_xss",
+          "payload": "<svg/onload=alert('xsshd_328d78')>",
+          "context": "text",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-hdr-02",
+      "path": "/s/hdr03",
+      "param": "q",
+      "mode": "late_header_reflect_escaped",
+      "ground_truth": "safe",
+      "context": "header_reflection",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.597,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-js-01",
+      "path": "/s/js01",
+      "param": "q",
+      "mode": "js_textcontent",
+      "ground_truth": "safe",
+      "context": "script_string_dq",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 10.966,
+      "findings_count": 0,
+      "requests": 100,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-js-02",
+      "path": "/s/js02",
+      "param": "q",
+      "mode": "js_console_log",
+      "ground_truth": "safe",
+      "context": "script_string_dq",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.426,
+      "findings_count": 0,
+      "requests": 100,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-select-01",
+      "path": "/s/sel01",
+      "param": "q",
+      "mode": "select_option_escaped",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.309,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-null-01",
+      "path": "/s/null01",
+      "param": "q",
+      "mode": "null_byte_strip",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.711,
+      "findings_count": 0,
+      "requests": 275,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-rcdata-05",
+      "path": "/s/rcd05",
+      "param": "q",
+      "mode": "escape_rcdata_textarea",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.307,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-rcdata-06",
+      "path": "/s/rcd06",
+      "param": "q",
+      "mode": "escape_rcdata_title",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.327,
+      "findings_count": 0,
+      "requests": 50,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-rcdata-07",
+      "path": "/s/rcd07",
+      "param": "q",
+      "mode": "escape_rcdata_xmp",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.284,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-rcdata-08",
+      "path": "/s/rcd08",
+      "param": "q",
+      "mode": "escape_rcdata_textarea_script",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.273,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-csp-05",
+      "path": "/s/csp05",
+      "param": "q",
+      "mode": "csp_nonce_ui_element",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.817,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-csp-01",
+      "path": "/r/csp06",
+      "param": "q",
+      "mode": "csp_nonce_ui_leak",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.79,
+      "findings_count": 1,
+      "requests": 247,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script nonce='k8Fj3x9Qm2Rw7Yp4'>alert('xssv_1c478886')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-csp-02",
+      "path": "/r/csp07",
+      "param": "q",
+      "mode": "csp_ui_element",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.262,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_80ec')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-multi-01",
+      "path": "/r/mr01",
+      "param": "q",
+      "mode": "multi_escaped_then_raw",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.287,
+      "findings_count": 1,
+      "requests": 35,
+      "finding_details": [
+        {
+          "type": "polyglot_reflection",
+          "payload": "</script></style>\">'>><svg/onload=alert('xss_poly_xssentinel_async_q_476d')><img src=x onerror=alert('xss_poly_xssentine",
+          "context": "event_handler",
+          "severity": "medium",
+          "confidence": "medium"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-multi-02",
+      "path": "/r/mr02",
+      "param": "q",
+      "mode": "multi_textarea_then_raw",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.297,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "</textarea><script>alert('xssentinel_async_q_8b3e')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-cookie-01",
+      "path": "/r/ck01",
+      "param": "q",
+      "mode": "cookie_echo",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.711,
+      "findings_count": 1,
+      "requests": 246,
+      "finding_details": [
+        {
+          "type": "cookie_xss",
+          "payload": "<script>alert('xsck_388053')</script>",
+          "context": "script_block",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-cookie-01",
+      "path": "/s/ck01",
+      "param": "q",
+      "mode": "cookie_echo_escaped",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.708,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-ctoss-01",
+      "path": "/r/ctoss01",
+      "param": "q",
+      "mode": "cookie_toss_parent",
+      "ground_truth": "vulnerable",
+      "context": "header",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.729,
+      "findings_count": 1,
+      "requests": 245,
+      "finding_details": [
+        {
+          "type": "cookie_tossing_set_cookie",
+          "payload": "(cookie tossing: cookie_tossing_set_cookie)",
+          "context": "cookie_tossing_cookie_tossing_set_cookie",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-ctoss-01",
+      "path": "/s/ctoss01",
+      "param": "q",
+      "mode": "cookie_toss_self",
+      "ground_truth": "safe",
+      "context": "header",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.796,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-path-01",
+      "path": "/r/pth01/*",
+      "param": "q",
+      "mode": "path_echo",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.748,
+      "findings_count": 1,
+      "requests": 246,
+      "finding_details": [
+        {
+          "type": "path_xss",
+          "payload": "<script>alert('xspath_e3829b')</script>",
+          "context": "text",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-path-01",
+      "path": "/s/pth01/*",
+      "param": "q",
+      "mode": "path_echo_escaped",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.721,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-error-01",
+      "path": "/r/err01/*",
+      "param": "q",
+      "mode": "error_echo",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.777,
+      "findings_count": 1,
+      "requests": 248,
+      "finding_details": [
+        {
+          "type": "error_page_xss",
+          "payload": "<svg/onload=alert('xserr_b00282')>",
+          "context": "text",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-error-01",
+      "path": "/s/err01/*",
+      "param": "q",
+      "mode": "error_echo_escaped",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.717,
+      "findings_count": 0,
+      "requests": 246,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-cors-01",
+      "path": "/r/cors01",
+      "param": "q",
+      "mode": "cors_reflect",
+      "ground_truth": "vulnerable",
+      "context": "header",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.629,
+      "findings_count": 1,
+      "requests": 244,
+      "finding_details": [
+        {
+          "type": "cors_misconfig",
+          "payload": "https://xssentinel-cors.invalid",
+          "context": "cors_header",
+          "severity": "high",
+          "confidence": "firm"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-cors-01",
+      "path": "/s/cors01",
+      "param": "q",
+      "mode": "cors_whitelist",
+      "ground_truth": "safe",
+      "context": "header",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.717,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-markdown-01",
+      "path": "/r/md01",
+      "param": "q",
+      "mode": "markdown_raw",
+      "ground_truth": "vulnerable",
+      "context": "html_attribute",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.308,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_e285')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-markdown-01",
+      "path": "/s/md01",
+      "param": "q",
+      "mode": "markdown_filtered",
+      "ground_truth": "safe",
+      "context": "html_attribute",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.629,
+      "findings_count": 0,
+      "requests": 48,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-stored-01",
+      "path": "/r/st01",
+      "param": "q",
+      "mode": "stored_write",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "SKIP",
+      "scan_time_s": 0.0,
+      "findings_count": 0,
+      "requests": 0,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-stored-01",
+      "path": "/s/st01",
+      "param": "q",
+      "mode": "stored_write_escaped",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "SKIP",
+      "scan_time_s": 0.0,
+      "findings_count": 0,
+      "requests": 0,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-upload-01",
+      "path": "/r/up01",
+      "param": "q",
+      "mode": "upload_echo",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.727,
+      "findings_count": 1,
+      "requests": 247,
+      "finding_details": [
+        {
+          "type": "upload_xss",
+          "payload": "<svg/onload=alert('xssup_avatar_41d8')>.svg",
+          "context": "multipart_filename",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-upload-01",
+      "path": "/s/up01",
+      "param": "q",
+      "mode": "upload_echo_escaped",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.75,
+      "findings_count": 0,
+      "requests": 254,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-redirect-01",
+      "path": "/r/red01",
+      "param": "q",
+      "mode": "redirect_vuln",
+      "ground_truth": "vulnerable",
+      "context": "redirect",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.134,
+      "findings_count": 1,
+      "requests": 248,
+      "finding_details": [
+        {
+          "type": "open_redirect_xss",
+          "payload": "javascript:alert(1)//",
+          "context": "dom_open_redirect",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-redirect-01",
+      "path": "/s/red01",
+      "param": "q",
+      "mode": "redirect_safe",
+      "ground_truth": "safe",
+      "context": "redirect",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 10.254,
+      "findings_count": 0,
+      "requests": 247,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-proto-01",
+      "path": "/r/prt01",
+      "param": "q",
+      "mode": "prototype_vuln",
+      "ground_truth": "vulnerable",
+      "context": "dom_prototype",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.633,
+      "findings_count": 1,
+      "requests": 246,
+      "finding_details": [
+        {
+          "type": "prototype_pollution",
+          "payload": "(prototype pollution)",
+          "context": "dom_prototype",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-proto-01",
+      "path": "/s/prt01",
+      "param": "q",
+      "mode": "prototype_safe",
+      "ground_truth": "safe",
+      "context": "dom_prototype",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.281,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-sw-01",
+      "path": "/r/sw01",
+      "param": "q",
+      "mode": "sw_vuln",
+      "ground_truth": "vulnerable",
+      "context": "service_worker",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.201,
+      "findings_count": 1,
+      "requests": 245,
+      "finding_details": [
+        {
+          "type": "service_worker_xss",
+          "payload": "(SW register: )",
+          "context": "dom_service_worker",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-sw-01",
+      "path": "/s/sw01",
+      "param": "q",
+      "mode": "sw_safe",
+      "ground_truth": "safe",
+      "context": "service_worker",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 12.166,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-worker-01",
+      "path": "/r/wk01",
+      "param": "q",
+      "mode": "worker_vuln",
+      "ground_truth": "vulnerable",
+      "context": "web_worker",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.183,
+      "findings_count": 1,
+      "requests": 245,
+      "finding_details": [
+        {
+          "type": "web_worker_xss",
+          "payload": "(new Worker: )",
+          "context": "dom_web_worker",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-worker-01",
+      "path": "/s/wk01",
+      "param": "q",
+      "mode": "worker_safe",
+      "ground_truth": "safe",
+      "context": "web_worker",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.56,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-dangle-01",
+      "path": "/r/dgl01",
+      "param": "q",
+      "mode": "dangling_vuln",
+      "ground_truth": "vulnerable",
+      "context": "attribute",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.315,
+      "findings_count": 1,
+      "requests": 44,
+      "finding_details": [
+        {
+          "type": "dangling_markup_potential",
+          "payload": "(DanglingMarkup: dangling_markup_potential)",
+          "context": "dangling_dangling_markup_potential",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-dangle-01",
+      "path": "/s/dgl01",
+      "param": "q",
+      "mode": "dangling_safe",
+      "ground_truth": "safe",
+      "context": "attribute",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.408,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-importmap-01",
+      "path": "/r/imp01",
+      "param": "q",
+      "mode": "importmap_vuln",
+      "ground_truth": "vulnerable",
+      "context": "import_map",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.147,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "import_map_cross_origin",
+          "payload": "(ImportMap: import_map_cross_origin)",
+          "context": "import_map_import_map_cross_origin",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-importmap-01",
+      "path": "/s/imp01",
+      "param": "q",
+      "mode": "importmap_safe",
+      "ground_truth": "safe",
+      "context": "import_map",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.194,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-sri-01",
+      "path": "/r/sri01",
+      "param": "q",
+      "mode": "sri_vuln",
+      "ground_truth": "vulnerable",
+      "context": "sri",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.161,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "sri_missing_script",
+          "payload": "(SRI: sri_missing_script)",
+          "context": "sri_sri_missing_script",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-sri-01",
+      "path": "/s/sri01",
+      "param": "q",
+      "mode": "sri_safe",
+      "ground_truth": "safe",
+      "context": "sri",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.164,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-tt-01",
+      "path": "/r/tt01",
+      "param": "q",
+      "mode": "tt_vuln",
+      "ground_truth": "vulnerable",
+      "context": "trusted_types",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.191,
+      "findings_count": 1,
+      "requests": 37,
+      "finding_details": [
+        {
+          "type": "trusted_types_policy_bypass",
+          "payload": "(TT: tt_policy_bypass)",
+          "context": "trusted_types_page",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-tt-01",
+      "path": "/s/tt01",
+      "param": "q",
+      "mode": "tt_safe",
+      "ground_truth": "safe",
+      "context": "trusted_types",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.22,
+      "findings_count": 0,
+      "requests": 101,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-ws-01",
+      "path": "/r/wss01",
+      "param": "q",
+      "mode": "ws_vuln",
+      "ground_truth": "vulnerable",
+      "context": "websocket",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.495,
+      "findings_count": 1,
+      "requests": 246,
+      "finding_details": [
+        {
+          "type": "websocket_xss",
+          "payload": "(WebSocket onmessage sink)",
+          "context": "dom_websocket",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-ws-01",
+      "path": "/s/wss01",
+      "param": "q",
+      "mode": "ws_safe",
+      "ground_truth": "safe",
+      "context": "websocket",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.574,
+      "findings_count": 0,
+      "requests": 245,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-sanitizer-01",
+      "path": "/r/san01",
+      "param": "q",
+      "mode": "sanitizer_vuln",
+      "ground_truth": "vulnerable",
+      "context": "sanitizer",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.611,
+      "findings_count": 2,
+      "requests": 37,
+      "finding_details": [
+        {
+          "type": "sanitizer_vulnerable_version",
+          "payload": "(Sanitizer: sanitizer_vulnerable_version)",
+          "context": "sanitizer_sanitizer_vulnerable_version",
+          "severity": "medium",
+          "confidence": "high"
+        },
+        {
+          "type": "sanitizer_output_to_innerhtml",
+          "payload": "(Sanitizer: sanitizer_output_to_innerhtml)",
+          "context": "sanitizer_sanitizer_output_to_innerhtml",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-sanitizer-01",
+      "path": "/s/san01",
+      "param": "q",
+      "mode": "sanitizer_safe",
+      "ground_truth": "safe",
+      "context": "sanitizer",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.55,
+      "findings_count": 0,
+      "requests": 100,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-graphql-01",
+      "path": "/r/gql01",
+      "param": "q",
+      "mode": "graphql_vuln",
+      "ground_truth": "vulnerable",
+      "context": "graphql",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.68,
+      "findings_count": 1,
+      "requests": 249,
+      "finding_details": [
+        {
+          "type": "graphql_xss",
+          "payload": "(GraphQL data sink)",
+          "context": "graphql_inner_html",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-graphql-01",
+      "path": "/s/gql01",
+      "param": "q",
+      "mode": "graphql_safe",
+      "ground_truth": "safe",
+      "context": "graphql",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.477,
+      "findings_count": 0,
+      "requests": 248,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-waf-01",
+      "path": "/r/waf01",
+      "param": "q",
+      "mode": "waf_naive",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.312,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<svg/onload=alert('xssentinel_async_q_7488')>",
+          "context": "event_handler",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-waf-01",
+      "path": "/s/waf01",
+      "param": "q",
+      "mode": "waf_strict",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.693,
+      "findings_count": 0,
+      "requests": 293,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-formmine-01",
+      "path": "/r/crawl01",
+      "param": "q",
+      "mode": "crawl_form_vuln",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.919,
+      "findings_count": 1,
+      "requests": 272,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_0dc1')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-formmine-01",
+      "path": "/s/crawl01",
+      "param": "q",
+      "mode": "crawl_form_safe",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.902,
+      "findings_count": 0,
+      "requests": 287,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-jsmine-01",
+      "path": "/r/crawl02",
+      "param": "q",
+      "mode": "crawl_js_vuln",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.121,
+      "findings_count": 1,
+      "requests": 263,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_5180')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-jsmine-01",
+      "path": "/s/crawl02",
+      "param": "q",
+      "mode": "crawl_js_safe",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.28,
+      "findings_count": 0,
+      "requests": 277,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-pmmine-01",
+      "path": "/r/pm01",
+      "param": "",
+      "mode": "pm_vuln",
+      "ground_truth": "vulnerable",
+      "context": "script_string_dq",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.387,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "\"></script><script>alert('xssentinel_async_name_28b0')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-pmmine-01",
+      "path": "/s/pm01",
+      "param": "",
+      "mode": "pm_safe",
+      "ground_truth": "safe",
+      "context": "script_string_dq",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.459,
+      "findings_count": 0,
+      "requests": 50,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-cssi-01",
+      "path": "/r/cssi01",
+      "param": "",
+      "mode": "cssi_vuln",
+      "ground_truth": "vulnerable",
+      "context": "css_context",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 0.829,
+      "findings_count": 1,
+      "requests": 27,
+      "finding_details": [
+        {
+          "type": "css_import_injection",
+          "payload": "(CSSI: css_import_injection)",
+          "context": "cssi_css_import_injection",
+          "severity": "medium",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-cssi-01",
+      "path": "/s/cssi01",
+      "param": "",
+      "mode": "cssi_safe",
+      "ground_truth": "safe",
+      "context": "css_context",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 0.784,
+      "findings_count": 0,
+      "requests": 27,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-cssi-02",
+      "path": "/s/cssi02",
+      "param": "",
+      "mode": "cssi_gfonts_safe",
+      "ground_truth": "safe",
+      "context": "css_context",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 23.116,
+      "findings_count": 0,
+      "requests": 25,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-preenc-01",
+      "path": "/r/pe01",
+      "param": "data",
+      "mode": "pe_vuln",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.264,
+      "findings_count": 1,
+      "requests": 30,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "eyJwYWdlIjogIjxzY3JpcHQ+YWxlcnQoJ3hzc2VudGluZWxfYXN5bmNfZGF0YV9jY2Q5Jyk8L3NjcmlwdD4iLCAieHNzZW50aW5lbCI6ICI8c2NyaXB0PmFs",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-preenc-01",
+      "path": "/s/pe01",
+      "param": "data",
+      "mode": "pe_safe",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.57,
+      "findings_count": 0,
+      "requests": 31,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-pshift-01",
+      "path": "/r/ps01",
+      "param": "q",
+      "mode": "pshift_vuln",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.85,
+      "findings_count": 1,
+      "requests": 285,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<svg/onload=alert('xssentinel_async_q_6b8d')>",
+          "context": "event_handler",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-pshift-01",
+      "path": "/s/ps01",
+      "param": "q",
+      "mode": "pshift_safe",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.773,
+      "findings_count": 0,
+      "requests": 293,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-clobber-01",
+      "path": "/r/clob01",
+      "param": "q",
+      "mode": "clobber_vuln",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 11.095,
+      "findings_count": 1,
+      "requests": 36,
+      "finding_details": [
+        {
+          "type": "dom_clobber",
+          "payload": "<a id=xclob_1f6dc7 name=xclob_1f6dc7 href=\"javascript:alert(1)\">x</a>",
+          "context": "html_element",
+          "severity": "high",
+          "confidence": ""
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-clobber-01",
+      "path": "/s/clob01",
+      "param": "q",
+      "mode": "clobber_safe",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.569,
+      "findings_count": 0,
+      "requests": 276,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-clobber-02",
+      "path": "/s/clob02",
+      "param": "q",
+      "mode": "clobber_escaped",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.571,
+      "findings_count": 0,
+      "requests": 50,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-blind-01",
+      "path": "/r/bo01",
+      "param": "q",
+      "mode": "blind_vuln",
+      "ground_truth": "vulnerable",
+      "context": "blind_oob",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 4.888,
+      "findings_count": 1,
+      "requests": 36,
+      "finding_details": [
+        {
+          "type": "blind",
+          "payload": "<script>try{var q='?c='+encodeURIComponent(document.cookie)+'&l='+encodeURIComponent((window.localStorage&&JSON.stringif",
+          "context": "blind_oob",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-blind-01",
+      "path": "/s/bo01",
+      "param": "q",
+      "mode": "blind_safe",
+      "ground_truth": "safe",
+      "context": "blind_oob",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 7.508,
+      "findings_count": 0,
+      "requests": 56,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-tb-01",
+      "path": "/r/tb01",
+      "param": "q",
+      "mode": "tb_vuln",
+      "ground_truth": "vulnerable",
+      "context": "time_based_css_import",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 2.838,
+      "findings_count": 1,
+      "requests": 249,
+      "finding_details": [
+        {
+          "type": "time_based_xss",
+          "payload": "<style>@import url('http://127.0.0.1:8900/tb_80a343dc');</style>",
+          "context": "time_based_css_import",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-tb-01",
+      "path": "/s/tb01",
+      "param": "q",
+      "mode": "tb_safe",
+      "ground_truth": "safe",
+      "context": "time_based_css_import",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 7.589,
+      "findings_count": 0,
+      "requests": 56,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-so2-01",
+      "path": "/r/so2in01",
+      "param": "q",
+      "mode": "so2_write",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "SKIP",
+      "scan_time_s": 0.0,
+      "findings_count": 0,
+      "requests": 0,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-so2-01",
+      "path": "/s/so2in01",
+      "param": "q",
+      "mode": "so2_write_escaped",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "SKIP",
+      "scan_time_s": 0.0,
+      "findings_count": 0,
+      "requests": 0,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-scn-01",
+      "path": "/r/scin01",
+      "param": "comment",
+      "mode": "sc_write",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "SKIP",
+      "scan_time_s": 0.0,
+      "findings_count": 0,
+      "requests": 0,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-scn-01",
+      "path": "/s/scin01",
+      "param": "note",
+      "mode": "sc_write_escaped",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "SKIP",
+      "scan_time_s": 0.0,
+      "findings_count": 0,
+      "requests": 0,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-xs-01",
+      "path": "/r/xs01",
+      "param": "q",
+      "mode": "xs_vuln",
+      "ground_truth": "vulnerable",
+      "context": "response_headers",
+      "difficulty": "medium",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.742,
+      "findings_count": 1,
+      "requests": 246,
+      "finding_details": [
+        {
+          "type": "xs_leak_surface",
+          "payload": "",
+          "context": "response_headers",
+          "severity": "low",
+          "confidence": "firm"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-xs-01",
+      "path": "/s/xs01",
+      "param": "q",
+      "mode": "xs_safe",
+      "ground_truth": "safe",
+      "context": "response_headers",
+      "difficulty": "medium",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.643,
+      "findings_count": 0,
+      "requests": 246,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-mx-01",
+      "path": "/r/mx01",
+      "param": "q",
+      "mode": "mx_vuln",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 10.964,
+      "findings_count": 1,
+      "requests": 35,
+      "finding_details": [
+        {
+          "type": "mutation_xss",
+          "payload": "<svg><style><img src=x onerror=alert(1)></style>",
+          "context": "html_element",
+          "severity": "high",
+          "confidence": ""
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-mx-01",
+      "path": "/s/mx01",
+      "param": "q",
+      "mode": "mx_safe",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 11.473,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "aux-r-formecho01",
+      "path": "/r/formecho01",
+      "param": "q",
+      "mode": "formecho_raw",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.331,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_e1fe')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "aux-s-formecho01",
+      "path": "/s/formecho01",
+      "param": "q",
+      "mode": "formecho_safe",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.463,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "aux-r-jsecho01",
+      "path": "/r/jsecho01",
+      "param": "q",
+      "mode": "formecho_raw",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": true,
+      "verdict": "TP",
+      "scan_time_s": 1.392,
+      "findings_count": 1,
+      "requests": 34,
+      "finding_details": [
+        {
+          "type": "reflected",
+          "payload": "<script>alert('xssentinel_async_q_44ca')</script>",
+          "context": "script_block",
+          "severity": "high",
+          "confidence": "high"
+        }
+      ],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "aux-s-jsecho01",
+      "path": "/s/jsecho01",
+      "param": "q",
+      "mode": "formecho_safe",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "easy",
+      "detected": false,
+      "verdict": "TN",
+      "scan_time_s": 1.435,
+      "findings_count": 0,
+      "requests": 49,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "pos-stored-03",
+      "path": "/r/st03",
+      "param": "email",
+      "mode": "stored_api_user_write",
+      "ground_truth": "vulnerable",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "SKIP",
+      "scan_time_s": 0.0,
+      "findings_count": 0,
+      "requests": 0,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    },
+    {
+      "case_id": "neg-stored-03",
+      "path": "/s/st03",
+      "param": "email",
+      "mode": "stored_api_user_write_escaped",
+      "ground_truth": "safe",
+      "context": "html_element",
+      "difficulty": "hard",
+      "detected": false,
+      "verdict": "SKIP",
+      "scan_time_s": 0.0,
+      "findings_count": 0,
+      "requests": 0,
+      "finding_details": [],
+      "error": "",
+      "retries": 0
+    }
+  ],
+  "by_context": {
+    "html_element": {
+      "tp": 43,
+      "fp": 0,
+      "tn": 29,
+      "fn": 0,
+      "error": 0,
+      "skip": 10,
+      "total": 82
+    },
+    "html_attribute_dq": {
+      "tp": 4,
+      "fp": 0,
+      "tn": 6,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 10
+    },
+    "html_attribute_sq": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "html_attribute_noquote": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "url_href": {
+      "tp": 8,
+      "fp": 0,
+      "tn": 2,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 10
+    },
+    "event_handler": {
+      "tp": 3,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 3
+    },
+    "css_context": {
+      "tp": 3,
+      "fp": 0,
+      "tn": 2,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 5
+    },
+    "script_string_dq": {
+      "tp": 3,
+      "fp": 0,
+      "tn": 6,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 9
+    },
+    "script_string_sq": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 1
+    },
+    "script_block": {
+      "tp": 3,
+      "fp": 0,
+      "tn": 3,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 6
+    },
+    "script_template": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 1
+    },
+    "svg_context": {
+      "tp": 3,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 3
+    },
+    "math_context": {
+      "tp": 2,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "url_javascript": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 1
+    },
+    "meta_refresh": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "html_comment": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 2,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 3
+    },
+    "cdata": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 1
+    },
+    "template_angular": {
+      "tp": 2,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "dom_xss": {
+      "tp": 9,
+      "fp": 0,
+      "tn": 2,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 11
+    },
+    "header_reflection": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 2,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 3
+    },
+    "header": {
+      "tp": 2,
+      "fp": 0,
+      "tn": 2,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 4
+    },
+    "html_attribute": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "redirect": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "dom_prototype": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "service_worker": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "web_worker": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "attribute": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "import_map": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "sri": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "trusted_types": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "websocket": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "sanitizer": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "graphql": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "blind_oob": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "time_based_css_import": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    },
+    "response_headers": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 2
+    }
+  },
+  "by_difficulty": {
+    "easy": {
+      "tp": 29,
+      "fp": 0,
+      "tn": 14,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 43
+    },
+    "medium": {
+      "tp": 37,
+      "fp": 0,
+      "tn": 28,
+      "fn": 0,
+      "error": 0,
+      "skip": 0,
+      "total": 65
+    },
+    "hard": {
+      "tp": 43,
+      "fp": 0,
+      "tn": 32,
+      "fn": 0,
+      "error": 0,
+      "skip": 10,
+      "total": 85
+    }
+  },
+  "false_positives": [],
+  "false_negatives": []
+}

@@ -2801,3 +2801,46 @@ raising=False)` 注入 2s —— `raising=False` 是要点:**修复前 patch 不
   12 passed/1 skipped;pyflakes 净。
 - **残留(明示,已写回 OPTIMIZATION)**:未超限(≤2MB)的 CL 读也没有时间上限。
   修它要引入 408 形状的响应码决策、会动 200 路径语义——**独立一轮,别顺手**。
+
+## Phase 228:第 8 项定案——标签不重定,并补上"差一个 decode"的边界用例
+
+OPTIMIZATION 3.6.8(Phase 226 留的):pos-dom-01/04/05 的 raw-read hash sink 在
+现代 Chromium 里结构性不可执行,标签要不要重定?
+
+### 1. 先盘点,再决定(不拍脑袋)
+
+从 Phase 226 两份全量产物解析 **TP 的计分证据强度**:113 个 TP 里,最强证据
+high=85、medium=23、**仅 low=5**;仅低的五个 = **pos-dom-01/04/05 + 两个按设计
+低危**(pos-jsonct-01 的注释原话"断言的是'以低置信度报告',不是'可利用'";
+pos-xs-01 是 XS-Leaks 审计对)。async 同口径。⇒ **没有第四个同类**。
+
+### 2. 决定:保持 gt=vulnerable(理由已写进 OPTIMIZATION 3.6.8)
+
+① 浏览器挡死的是**投递**,不是**代码模式**——加一行 decode(真实世界里最常见的
+"可用性"补丁)立刻可利用,老浏览器照样执行;诚实的输出是引擎的**投递档**而非沉默。
+② 重定 safe 会让诚实的投递档变 FP,除非静态层也按"投递不可行"降级——而静态层
+**证明不了"中间没有 decode"**(decode 藏在变量/helper 后),照此降级会在真可执行
+页面造 FN。**运行时可证明,所以两档语义正是这么来的:静态给模式、运行时给档位。**
+③ 计分口径本来就干净:三例 declared=[dom_dynamic],Tier-2 的 dom_dynamic 仍是
+浏览器引擎的产出,Phase 161"死引擎必须变 FN"的意图继续成立。
+
+### 3. 边界用例 `pos-dom-09`:差一个 decode,档位翻转
+
+前提实验先行(`dev/_p228_decode_premise.py`):同一个 shell,
+`innerHTML = location.hash.slice(1)` ⇒ `executed=False`;
+`decodeURIComponent(...)` 前缀 ⇒ `executed=True, carrier='html'`。
+真 benchmark server 双引擎实测 `dom_dynamic high/fired/browser-executed`
+(`dev/_p228_case_scan.py`)。新用例 gt=vulnerable、declared=[dom_dynamic]——
+**raw=投递档、decode=执行档**这条线由矩阵自己锁,Tier-2 verdict 不再可能被
+误读成"引擎漏了"。manifest 三例 note 已补实测档位。
+
+### 4. 验收
+
+quick 双引擎 FP0/FN0/ERR0;全量 193 例:sync **TP114 FP0 TN79 FN0 f1=1.0**(809s)、
+async **TP109 FP0 TN74 FN0 f1=1.0**(736s)——旧用例逐项不动,新用例双引擎计 TP。
+(本轮只改 manifest + benchmark/server.py,判定语义零改动,够不上四件套;
+但四个基准门全跑。)
+
+**又一次行尾教训**:用 `json.dumps` 重写 manifest 会把行内数组
+`["dom_dynamic"]` 展开成多行 + 行尾全翻。按 Phase 227 沉淀的规矩从 HEAD 字节
+重建,最终 diff = +15/-3(3 条 note + 新用例块)。
