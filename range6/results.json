@@ -1,7 +1,7 @@
 {
   "meta": {
     "range": "range6",
-    "generated": "2026-10-13 15:55:48",
+    "generated": "2026-10-13 17:19:50",
     "engines": [
       "sync",
       "async"
@@ -14,15 +14,15 @@
   "counts": {
     "sync": {
       "TP": 1,
-      "FP": 1,
-      "TN": 0,
+      "FP": 0,
+      "TN": 1,
       "FN": 0,
       "ERROR": 0
     },
     "async": {
       "TP": 1,
-      "FP": 1,
-      "TN": 0,
+      "FP": 0,
+      "TN": 1,
       "FN": 0,
       "ERROR": 0
     }
@@ -33,16 +33,16 @@
       "case_id": "r6-pos-dompurify-207",
       "verdict": "TP",
       "findings": 6,
-      "elapsed_s": 10.7,
+      "elapsed_s": 13.2,
       "findings_detail": [
         {
           "type": "dom_dynamic",
-          "severity": "high",
+          "severity": "low",
           "context": "Element.outerHTML"
         },
         {
           "type": "dom_dynamic",
-          "severity": "high",
+          "severity": "low",
           "context": "Element.innerHTML"
         },
         {
@@ -71,13 +71,13 @@
     {
       "engine": "sync",
       "case_id": "r6-neg-dompurify-3417",
-      "verdict": "FP",
+      "verdict": "TN",
       "findings": 4,
-      "elapsed_s": 11.1,
+      "elapsed_s": 13.3,
       "findings_detail": [
         {
           "type": "dom_dynamic",
-          "severity": "high",
+          "severity": "low",
           "context": "Element.innerHTML"
         },
         {
@@ -103,7 +103,7 @@
       "case_id": "r6-pos-dompurify-207",
       "verdict": "TP",
       "findings": 6,
-      "elapsed_s": 11.3,
+      "elapsed_s": 13.4,
       "findings_detail": [
         {
           "type": "trusted_types_taint_flow",
@@ -127,12 +127,12 @@
         },
         {
           "type": "dom_dynamic",
-          "severity": "high",
+          "severity": "low",
           "context": "Element.outerHTML"
         },
         {
           "type": "dom_dynamic",
-          "severity": "high",
+          "severity": "low",
           "context": "Element.innerHTML"
         }
       ],
@@ -141,9 +141,9 @@
     {
       "engine": "async",
       "case_id": "r6-neg-dompurify-3417",
-      "verdict": "FP",
+      "verdict": "TN",
       "findings": 4,
-      "elapsed_s": 11.2,
+      "elapsed_s": 13.3,
       "findings_detail": [
         {
           "type": "trusted_types_taint_flow",
@@ -162,7 +162,7 @@
         },
         {
           "type": "dom_dynamic",
-          "severity": "high",
+          "severity": "low",
           "context": "Element.innerHTML"
         }
       ],

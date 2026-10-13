@@ -2696,3 +2696,74 @@ raw 写入的 flow 会被 a 语句的 `sanitize()` 跨语句误标为"已介导"
 
 **剩下唯一红因 = P1(dom_dynamic)**:range6 门禁继续不挂 CI,但红因从三条收敛到
 一条;P1 修完那个 commit 负责把它挂上(`GATE_STATUS.md` 同步)。
+
+## Phase 226:P1 落地 —— `dom_dynamic` 的"执行"档改为**页面自己说了算**,range6 转绿并挂 CI
+
+上轮把 range6 量出的第三条红因(P1)记成"最高优先级、未修":`dom_dynamic` 的
+`browser-executed`/"marker executed"/`outcome: fired` **全是常量**,证据是插桩
+自己弹的窗(循环自证)。本轮修掉,门禁双引擎转绿并接进 CI。
+
+### 1. 机制:两档,且第二档必须真的**观测**
+
+- `hit()` **不再自弹窗**——插桩只记投递;
+- 命中且本 probe 无弹窗 ⇒ 用**可执行载波**重放同一通道:
+  `html <img src=x onerror=alert(N)>` / `js alert(N)` / `url javascript:alert(N)`,
+  按序尝试、遇弹窗即停;只有**页面自己的弹窗**才升 Tier-1;
+- 包装走共享 `_grade_evidence`(Phase 217):executed ⇒ high/browser-executed/
+  fired;投递未执行 ⇒ low/**browser-refuted**/not-fired——这一档的文案
+  ("report as unconfirmed, and note this is not proof of absence")**早就存在于
+  findings.py 里**,P1 只是第一次真的用它。缺 `executed` 键的 finding 按投递档
+  保守处理(第三方 stub 不会无声升档)。
+
+### 2. 载波必须**无引号**:十进制令牌
+
+第一版载波 `alert('MARKER')` 在 range4 上**整页变 not-fired**——该页把参数插进
+**单引号 JS 配置行**(`{q: '{value}'}`),含引号的载波打断字符串、整个脚本语法
+失败、页面根本没跑。改为 `_carrier_token(marker)`:sha256 派生的 **10 位十进制**
+(无前导零,`alert(0123)` 是 legacy-octal 语法错)。**"载波要语境免疫"是被量出来
+的设计约束**,不是口味。
+
+### 3. 载波波次又量出两个**量具缺陷**(各自独立、都有实测)
+
+| 缺陷 | 实测形态 | 修法 |
+|---|---|---|
+| fragment-only 导航**不重载文档** | pos-dom-06(`setTimeout(location.hash...)`)被量成 not-fired,而页面平凡可执行;波 0→波 1 只改了 fragment,页面加载期代码不再跑 | 当 non-fragment 部分与当前 URL 相同,先经 `about:blank` 强制整载(query 通道不多付) |
+| init script 的 postMessage 投递**每文档都触发**,命中被误记到**当时探针的 source** 名下 | pos-dom-03:7 个"幻影源"占满载波 cap,真正的 PM 波一轮未跑 | hit 记 `via='postmsg'`,引擎按它归属到 postMessage,并只跑**一次** PM 载波(经 init script 记录下来的 `window.__xss_dom_pm` 重放) |
+
+### 4. 实测结果(10 个 dom 基准用例 + 反证)
+
+```
+Tier-1(页面真弹窗, high/fired):  pos-dom-02(eval,js 载波) / 03(postMessage)
+                                / 06(setTimeout,js) / 07、08(hash-route,html 载波
+                                ——URLSearchParams 会解码 fragment 查询)
+Tier-2(投递证据, low/not-fired): pos-dom-01/04/05 —— raw-read hash 的 HTML sink。
+**现代 Chromium 对 fragment 里的 `<`/`>`/空格强制百分号编码**,goto / JS setter /
+link click 三条投递路径实测全编码(dev/_p1_hash_delivery_audit.py)⇒ HTML 载波
+结构性打不穿。仍按类型计 TP,标签时效性记 OPTIMIZATION 第 8 项。
+safe 孪生:neg-dom-07/08 全静。
+```
+
+**反证**:恢复 hook 自弹窗 ⇒ `tests/test_dom_execution_tiers.py` 4 条红
+**且** range6 门禁复红(FP)——两端同时证明新旧行为。
+
+### 5. 门与验收
+
+- 新测试 `tests/test_dom_execution_tiers.py`(6 例:无自弹窗、令牌契约
+  (无引号/无前导零/确定性)、包装分级、**实时端到端**——开放通道与 eval 通道
+  Tier-1、text 通道如实 Tier-2)。
+- `test_async_deep` 的引擎 stub 补 `executed: True`(旧形状按投递档处理,该测试
+  顺带锁了这个保守默认)。
+- range2 TP20/TN6;range3 TP20+18/TN6;range4 TP2/TN2;range5 TP1/TN1;
+  **range6 双引擎 TP1/TN1 全绿**;parity 4 passed(250s);quick 双引擎 FP0/FN0/ERR0;
+  全量 sync **TP113 FP0 TN79 FN0 f1=1.0**(863s)、async **TP108 FP0 TN74
+  FN0 f1=1.0**(933s)——**与改动前基线逐项一致**(零漂移:升档的 5 个用例本就在
+  TP 里,降档的 3 个仍按类型计);199 文件套件首轮 **197/199 绿**(4244s),
+  两个红都是**过时断言**(phase214 种子页 / phase215 的 /dup——都是 raw-read
+  hash fixture 上旧的 browser-executed 期望,正是本 Phase 移除的过声称类),
+  改为按测量计数并钉住投递档后**单跑各 5 passed**。
+- **CI**:`ci.yml` 在 range5 之后挂上 `range6/runner.py --engine both`
+  (GATE_STATUS.md 从"red by design"改写为绿态 + 全史)。
+
+**给未来的教训**:P1 修完不是"把一个布尔改成测量"那么简单——载波一上线就暴露了
+两个**独立存在多年、从未被测到**的量具缺陷(fragment 导航语义、PM 投递归属)。
+**新的测量层会把旧测量层的盲区当噪音放大器**:先跑靶场/矩阵,再相信机制。

@@ -211,15 +211,34 @@ def test_crawl_function_wires_the_page_layers():
 @pytest.mark.parametrize("engine", ENGINES)
 def test_linked_nonfragment_page_gets_its_dom_layer(lab, engine):
     """THE delivery assertion: /sink is discovered as a plain link and its
-    DOM sink fires in a real browser -- via the POP-time page layers."""
+    DOM sink fires in a real browser -- via the POP-time page layers.
+
+    Phase 226: the two assertions now use different filters, because they
+    are about different things.
+
+    * /sink reads a QUERY parameter into innerHTML, so the carrier wave
+      executes there -- it must be `browser-executed` (high).  That is the
+      measured tier for this shape;
+    * the SEED's sink is `innerHTML = location.hash` -- a RAW-READ hash.
+      Modern Chromium percent-encodes `<` in fragments on every delivery
+      path (measured: dev/_p1_hash_delivery_audit.py), so no HTML carrier
+      can execute there and the measured tier is delivery-only
+      (`browser-refuted`).  It used to be counted as browser-executed --
+      that was exactly the over-claim Phase 226 removed.  The seed
+      assertion's INTENT is the dedup guard (the main loop already ran the
+      full pipeline; pop-time layers must not layer it a second time), so
+      it counts dom_dynamic of ANY tier -- and additionally pins the
+      measured tier, which doubles as a probe for browser-behaviour
+      changes.
+    """
     found = _collect(engine, lab)
-    dyn = [f for f in found
-           if f.get("type") == "dom_dynamic"
-           and f.get("evidence_class") == "browser-executed"]
+    dyn = [f for f in found if f.get("type") == "dom_dynamic"]
+    executed = [f for f in dyn
+                if f.get("evidence_class") == "browser-executed"]
     # Sync re-attaches the endpoint's params to the DOM layer's URL
     # (scanner.py), so the finding url can carry the query -- match on the
     # path, not the raw string.
-    sink_hits = [f for f in dyn
+    sink_hits = [f for f in executed
                  if str(f.get("url", "")).split("?")[0].endswith("/sink")]
     seed_hits = [f for f in dyn
                  if str(f.get("url", "")).split("?")[0].rstrip("/")
@@ -232,6 +251,11 @@ def test_linked_nonfragment_page_gets_its_dom_layer(lab, engine):
         f"[{engine}] the seed page was page-layered {len(seed_hits)} times "
         f"-- the main loop already scanned it; pop-time layers must skip "
         f"the seed")
+    assert seed_hits[0].get("evidence_class") == "browser-refuted", (
+        f"[{engine}] the seed's raw-read hash sink measured as "
+        f"{seed_hits[0].get('evidence_class')!r} -- if a browser change "
+        f"made it executable, this pin should be re-measured, not "
+        f"deleted")
 
 
 @needs_browser

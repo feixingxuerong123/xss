@@ -12,8 +12,9 @@ import secrets
 from typing import AsyncIterator
 from urllib.parse import urlencode
 from .scanner import Finding, json_leaf_paths
-from .findings import (EVIDENCE_BROWSER_EXECUTED, EVIDENCE_MODEL,
-                       EVIDENCE_NO_BROWSER, EVIDENCE_OOB)
+from .findings import (EVIDENCE_MODEL,
+                       EVIDENCE_NO_BROWSER, EVIDENCE_OOB,
+                       _grade_evidence)
 from .requester import CountingRequester
 from . import payloads as payloads_mod
 from . import reflection_profile as rp_mod   # Phase 37: reflection-profile parity
@@ -218,6 +219,25 @@ class AsyncDetectionLayersMixin:
                     evidence_class=EVIDENCE_NO_BROWSER,
                 )
             for d in dyn_findings:
+                # Phase 226: sync parity -- grade by the engine's measured
+                # tier through the shared _grade_evidence (the Phase 217
+                # rule: two copies of a carrier/grading contract is the
+                # drift shape).  "executed" = the page's own dialog was
+                # observed; anything else is delivery evidence, graded
+                # low/browser-refuted.
+                _executed = bool(d.get("executed"))
+                if _executed:
+                    _h = {"available": True, "confirmed": True,
+                          "outcome": "fired",
+                          "detail": "the page's own handler fired "
+                                    "alert(marker)"}
+                else:
+                    _h = {"available": True, "confirmed": False,
+                          "outcome": "not-fired",
+                          "detail": "carriers delivered to the channel; no "
+                                    "dialog observed"}
+                _cls, _conf, _det = _grade_evidence(
+                    _h, d.get("confidence", "high"), d.get("detail", ""))
                 yield Finding(
                     url=url, method="GET",
                     # Phase 213: delivered key (``q`` / ``q@hash`` /
@@ -225,15 +245,13 @@ class AsyncDetectionLayersMixin:
                     param=d.get("param"),
                     context=d.get("sink"),
                     payload=d.get("snippet", ""),
-                    severity="high",
-                    confidence=d.get("confidence", "high"),
-                    detail=d.get("detail", ""),
+                    severity="high" if _executed else "low",
+                    confidence=_conf,
+                    detail=_det,
                     type="dom_dynamic",
-                    headless={"available": True, "confirmed": True,
-                              "outcome": "fired",
-                              "detail": "marker executed in real browser sink"},
-                    proof=d.get("snippet", ""),
-                    evidence_class=EVIDENCE_BROWSER_EXECUTED,
+                    headless=_h,
+                    proof=d.get("snippet", "") if _executed else None,
+                    evidence_class=_cls,
                 )
         except Exception as e:
             _log.warning("async DOM layer error: %s", e, exc_info=self.verbose)

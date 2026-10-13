@@ -1,33 +1,32 @@
-# range6 gate status: RED by design (known defect, measured)
+# range6 gate status: GREEN (both engines) -- wired into CI in Phase 226
 
-Last run: `python range6/runner.py --engine both` (2026-10-13, post-fix)
+Last run: `python range6/runner.py --engine both` (2026-10-13, Phase 226)
 
 ```
 sync  r6-pos-dompurify-207   TP   6 findings
-sync  r6-neg-dompurify-3417  FP   4 findings
+sync  r6-neg-dompurify-3417  TN   4 findings
 async r6-pos-dompurify-207   TP   6 findings
-async r6-neg-dompurify-3417  FP   4 findings
-=> TP1 FP1 TN0 FN0 ERR0 (both engines)
+async r6-neg-dompurify-3417  TN   4 findings
+=> TP1 FP0 TN1 FN0 ERR0 (both engines)
 ```
 
-The safe twin's four findings, all measured on the current tree:
+The safe twin's four findings are all LOW now -- delivery/hygiene evidence,
+nothing claimable as execution or exploitability:
 
 ```
-high dom_dynamic                     <- the ONE remaining cause (P1, below)
+low  dom_dynamic                     <- Tier-2: delivered, not executed
 low  trusted_types_taint_flow        <- fixed (graded by sanitizer mediation)
 low  trusted_types_no_policy         <- fixed (same)
 low  sanitizer_output_to_innerhtml   <- fixed (version-graded)
 ```
 
-The red has converged from THREE causes to ONE. The gate is **not** wired
-into CI while it is red; the P1 fix is the commit that switches it on. It is
-kept here, with the measurement, because a red gate that nobody can see is a
-gate that does not gate; the runner and the manifest are the instrument, and
-this file is the reason it is not yet switched on.
+History: this file was written while the gate was RED, with the measurement
+and the three causes (Phase 225).  Two were fixed that phase; the third --
+the DOM engine's circular execution claim -- was fixed in Phase 226, which
+is also the commit that wired `range6/runner.py --engine both` into CI
+(ci.yml, after the range5 step) and replaced the "not wired" note here.
 
-## Why the negative case is red
-
-Three independent causes; two are fixed, one is not.
+## The three causes (all fixed)
 
 ### Fixed (Phase 225) — `sanitizer_output_to_innerhtml` was version-blind
 
@@ -60,9 +59,9 @@ tests exposed: `find_taint_flows` took the FIRST taint source in the window
 instead of the one nearest the sink, so two adjacent statements could credit
 a raw write's flow to the other statement's `sanitize()` call.
 
-### NOT fixed — `dom_dynamic` claims execution it never measured
+### Fixed (Phase 226) — `dom_dynamic` claimed execution it never measured
 
-The negative twin reports:
+**The defect (as measured in Phase 225):** the negative twin reported
 
 ```
 high  dom_dynamic  evidence_class=browser-executed  headless.outcome=fired
@@ -71,37 +70,50 @@ high  dom_dynamic  evidence_class=browser-executed  headless.outcome=fired
  (marker executed)."
 ```
 
-The browser says otherwise. `dev/_r6_fp_probe.py` replays the engine's own
-recorded value (`payload: xssentinel_dom_<hex>`, a bare taint token) on both
-twins:
+while `dev/_r6_fp_probe.py` replayed the engine's own recorded value
+(`payload: xssentinel_dom_<hex>`, a bare taint token) on both twins and got
+plain text, zero dialogs, zero live elements. The mechanism: probes injected
+a bare marker; `hit()` fired its own `alert(MARKER)` as the "hard proof";
+`analyze()` turned every hit into high/high; and both wrappers hardcoded
+`confirmed: True / outcome: fired`.
 
-```
-/safe?q=xssentinel_dom_d94d341b
-   #out.innerHTML = 'xssentinel_dom_d94d341b'   (plain text)
-   marker in DOM  = True      dialogs = []      silent
-/safe?q=<img src=x onerror=alert('EXEC')>
-   #out.innerHTML = '<img src="x">'             dialogs = []      silent
-```
+**The fix (Phase 226), in one sentence:** execution is now what the PAGE
+does, not what the instrumentation says.
 
-No dialog, no live element, on either page. The mechanism:
+1. `hit()` no longer fires a dialog of its own -- the instrumentation only
+   records delivery;
+2. when a hit stands and no dialog was observed, the SAME channel is
+   replayed with executable carriers (html `<img src=x onerror=alert(N)>` /
+   js `alert(N)` / url `javascript:alert(N)`, where N is a quote-free
+   decimal token derived from the marker -- the shapes must survive
+   interpolation into single-quoted JS configs, measured on range4);
+   ONLY a dialog fired by the page during that replay earns the
+   browser-executed tier;
+3. the wrappers grade through the shared `_grade_evidence`: executed ->
+   high/browser-executed/fired; delivered-but-not-executed ->
+   low/browser-refuted/not-fired.  A dict without the measured `executed`
+   key grades conservatively as delivery-only.
 
-1. probes inject a **bare marker**, not an executable payload;
-2. `_init_script`'s `hit()` records a hit whenever the marker appears in any
-   hooked sink's input **and then calls `alert(MARKER)` itself**;
-3. `analyze()` turns every hit into `dom_dynamic` / high / high
-   "… (marker executed)";
-4. `scanner_layers.py:197` (async: `async_scanner_layers.py:233`) hardcodes
-   `{"confirmed": True, "outcome": "fired", "detail": "marker executed in
-   real browser sink"}`.
+The negative twin now carries `low dom_dynamic` (Tier-2) among its four
+low findings, and the gate passes on both engines.
 
-So `browser-executed`, `fired` and high/high are constants, and the "hard
-proof" is the instrument's own dialog. The page's sanitizer is invisible to
-this reasoning: sanitized taint reaches the sink exactly like unsanitized
-taint does.
+Along the way the carrier wave exposed two more measurement bugs, both
+fixed with evidence: a fragment-only navigation does not re-run a page's
+load-time code (pos-dom-06 measured not-fired while trivially exploitable;
+the carrier wave now hops through about:blank when the non-fragment parts
+match), and the init script's unconditional postMessage delivery
+misattributed its hits to whichever source probe was running (pos-dom-03;
+hits caused by the dispatch are now attributed to postMessage and replayed
+through the recorded handlers).
 
-Fixing it means changing what the DOM engine claims to know (probe corpus +
-grading), i.e. a judgement-semantics change with the full acceptance set;
-it is recorded as the next phase rather than bolted on here.
+**Known measured limitation, kept honest:** three benchmark positives whose
+only sink is a raw-read hash (`innerHTML = location.hash.slice(1)` and
+family: pos-dom-01/04/05) score as Tier-2 delivery evidence, because modern
+Chromium percent-encodes `<` in fragments on EVERY delivery path (measured:
+goto, JS setter, link click -- dev/_p1_hash_delivery_audit.py), so no HTML
+carrier can execute there.  They still score TP (the matrix credits by
+finding TYPE), and the tier is the measured truth rather than an
+over-claim.
 
 ## What is already locked
 

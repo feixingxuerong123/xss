@@ -536,8 +536,8 @@ JS config line(那本身就是 script-string sink),四例全 confirmed、safe
    判定去重)/ 2.3(range5 框架靶场)/ 1.0(第三方对照集,需换网络)。
    新增一项:**1.4 `_probe_param` 拆分**(683 行单方法)—— 它属于**改逻辑**,
    验收要配全量 192 例矩阵,不能和纯移动混做。
-7. **【最高优先级】DOM 层把"污点流入汇"当成了"执行",且证据是循环自证的
-   (Phase 225 由 range6 量出,未修)**:`dom_dynamic` 的
+7. ~~**【最高优先级】DOM 层把"污点流入汇"当成了"执行",且证据是循环自证的
+   (Phase 225 由 range6 量出,未修)**~~ **已修(Phase 226)**:`dom_dynamic` 的
    `evidence_class=browser-executed` / `headless.outcome=fired` / high-high
    **全是常量**,不是量出来的。链路:① 探针注入的是**裸标记** `xssentinel_dom_<hex>`
    (污点标记,不是可执行载荷);② `_init_script` 的 `hit()` 只要标记出现在任何
@@ -555,9 +555,14 @@ JS config line(那本身就是 script-string sink),四例全 confirmed、safe
    **为什么 benchmark 从没抓到**:`m_sanitizer_safe` 为了让 negative 不红,被迫绕开
    这个形状改用 textContent(注释里明说)。**canonical 正确用法(当前版 +
    sanitize→innerHTML)从来没有任何负面用例覆盖过**,range6 是第一个。
-   **修法**:探针语料升级为**可执行载荷**,执行与否由页面自己弹的窗证明;去掉插桩里
-   的 `alert(MARKER)`(循环自证,且往被测页面注入弹窗);`outcome` 只在真的观测到
-   弹窗时才写 `fired`。**这是判定语义改动 ⇒ 四件套验收 + 基准重定基线**。
+   **修法(Phase 226 已落)**:执行改为**页面自己说了算**——`hit()` 不再自弹窗;
+   命中且无弹窗时按 [html/js/url] 载波(无引号十进制令牌)重放同一通道,
+   **只有页面自己的弹窗**才写 `browser-executed`(high);其余如实降为投递证据
+   (low/browser-refuted/`not-fired`,经共享 `_grade_evidence`)。载波重放还量出并
+   修掉两个量具缺陷(fragment-only 导航不重载文档;postMessage 投递的命中归属)。
+   实测:10 个 dom 用例 5 升 Tier-1、3 个如实 Tier-2(raw-read hash 的 HTML sink
+   现代 Chromium 结构性不可执行)、2 个 safe 全静;range6 门禁转绿并挂 CI。
+   测试 `tests/test_dom_execution_tiers.py`,反证:恢复自弹窗 ⇒ 4 红 + 门禁复红。
 
 6. **被动代理 drain 循环只有字节上限、没有时间上限(Phase 224 记候选,未做)**:
    `passive_proxy.py:_relay` 对超限 body 的 drain 按
@@ -569,6 +574,16 @@ JS config line(那本身就是 script-string sink),四例全 confirmed、safe
    基准里没有"慢速大 body"用例,先补用例再改。
    (同源背景:413 用例的 flake 是 13h 套件 ~20× 劣化下 2.1 MB 传输超 15s
    预算,Phase 224 按环境修了测试侧,产品侧这个候选仍开着。)
+8. **三个 raw-read hash 用例的"vulnerable"标签在现代浏览器下已过期(Phase 226 记
+   候选,未动)**:`pos-dom-01`(`innerHTML = location.hash.slice(1)`)、`pos-dom-04`
+   (`document.write(location.hash.slice(1))`)、`pos-dom-05`(jQuery `.html`)的
+   sink 都直读 hash 且**不解码**。现代 Chromium 对 fragment 里的 `<`/`>`/空格
+   **强制百分号编码**,三条投递路径(goto / JS setter / link click)实测全编码
+   (`dev/_p1_hash_delivery_audit.py`),HTML 载波结构性打不穿——Phase 226 把它们
+   如实量成 Tier-2 投递证据(仍按类型计 TP)。**标签时效性是要独立决策的事**:
+   (a) 像 Phase 189 处理 3.0.6 那样重定标签(如实测不可执行 ⇒ gt 改 safe,
+   113 TP/79 TN 的账目要重定基线);(b) 保持现状并在文档里注明。倾向 (a)
+   (「浏览器说了算」的既有先例),但涉及矩阵账目变更,单独一轮做。
 
 ---
 

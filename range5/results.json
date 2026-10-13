@@ -1,7 +1,7 @@
 {
   "meta": {
     "range": "range5",
-    "generated": "2026-10-11 20:28:20",
+    "generated": "2026-10-13 17:26:04",
     "engines": [
       "sync",
       "async"
@@ -34,7 +34,7 @@
       "verdict": "TP",
       "findings": 2,
       "confirmed": 1,
-      "elapsed_s": 11.4,
+      "elapsed_s": 12.4,
       "findings_detail": [
         {
           "type": "dom_dynamic",
@@ -57,7 +57,7 @@
       "verdict": "TN",
       "findings": 0,
       "confirmed": 0,
-      "elapsed_s": 11.7,
+      "elapsed_s": 12.1,
       "findings_detail": [],
       "error": ""
     },
@@ -67,7 +67,7 @@
       "verdict": "TP",
       "findings": 2,
       "confirmed": 1,
-      "elapsed_s": 11.2,
+      "elapsed_s": 11.7,
       "findings_detail": [
         {
           "type": "framework_lit_xss",
@@ -90,7 +90,7 @@
       "verdict": "TN",
       "findings": 0,
       "confirmed": 0,
-      "elapsed_s": 11.1,
+      "elapsed_s": 11.3,
       "findings_detail": [],
       "error": ""
     }

@@ -190,12 +190,25 @@ class AdvancedLayerMixin:
             self.coverage.record_finding(url, "GET")
 
         for d in dyn_findings:
-            # This one ran: the sink fired the marker in a real browser.  State
-            # the outcome instead of leaving `_grade_evidence` to infer it from
-            # `confirmed`, and keep `proof` a string only because that is what
-            # dom_engine hands back -- report.py's Burp fallback guards for it.
-            _h = {"available": True, "confirmed": True, "outcome": "fired",
-                  "detail": "marker executed in real browser sink"}
+            # Phase 226: the engine reports two MEASURED tiers.  "executed"
+            # means the page's own handler fired a dialog carrying the
+            # marker during the carrier wave; anything else is delivery
+            # evidence and is graded by _grade_evidence's "not-fired"
+            # branch (low, browser-refuted).  The old code hardcoded
+            # `confirmed: True / outcome: fired` here, which made the same
+            # claim for inert text reaching innerHTML -- measured on
+            # range6's safe twin, where the old wording was provably false.
+            # `proof` keeps a value only where a proof exists; a delivery
+            # snippet is not one.
+            _executed = bool(d.get("executed"))
+            if _executed:
+                _h = {"available": True, "confirmed": True, "outcome": "fired",
+                      "detail": "the page's own handler fired alert(marker)"}
+            else:
+                _h = {"available": True, "confirmed": False,
+                      "outcome": "not-fired",
+                      "detail": "carriers delivered to the channel; no "
+                                "dialog observed"}
             _cls, _conf, _det = _grade_evidence(_h, d.get("confidence", "high"),
                                                 d.get("detail", ""))
             self._add(Finding(**{
@@ -207,11 +220,12 @@ class AdvancedLayerMixin:
                 "param": d.get("param"),
                 "type": "dom_dynamic", "context": d.get("sink"),
                 "payload": d.get("snippet", ""), "transform": [],
-                "severity": "high", "confidence": _conf,
+                "severity": "high" if _executed else "low",
+                "confidence": _conf,
                 "detail": _det,
                 "evidence_class": _cls,
                 "headless": _h,
-                "proof": d.get("snippet", ""),
+                "proof": d.get("snippet", "") if _executed else None,
             }))
             self.coverage.record_finding(url, "GET")
         return text, resp

@@ -1,7 +1,7 @@
 {
   "meta": {
     "range": "range4",
-    "generated": "2026-10-04 22:31:02",
+    "generated": "2026-10-13 17:25:15",
     "engines": [
       "sync",
       "async"
@@ -34,7 +34,7 @@
       "verdict": "TP",
       "findings": 12,
       "confirmed": 12,
-      "elapsed_s": 16.1,
+      "elapsed_s": 20.3,
       "findings_detail": [
         {
           "type": "reflected",
@@ -117,7 +117,7 @@
       "verdict": "TN",
       "findings": 0,
       "confirmed": 0,
-      "elapsed_s": 10.2,
+      "elapsed_s": 11.3,
       "findings_detail": [],
       "error": ""
     },
@@ -127,7 +127,7 @@
       "verdict": "TP",
       "findings": 12,
       "confirmed": 12,
-      "elapsed_s": 16.0,
+      "elapsed_s": 19.8,
       "findings_detail": [
         {
           "type": "reflected",
@@ -210,7 +210,7 @@
       "verdict": "TN",
       "findings": 0,
       "confirmed": 0,
-      "elapsed_s": 10.2,
+      "elapsed_s": 11.3,
       "findings_detail": [],
       "error": ""
     },
@@ -218,9 +218,9 @@
       "engine": "async",
       "case_id": "r4-pos-react-dsi",
       "verdict": "TP",
-      "findings": 23,
-      "confirmed": 23,
-      "elapsed_s": 23.9,
+      "findings": 12,
+      "confirmed": 12,
+      "elapsed_s": 23.5,
       "findings_detail": [
         {
           "type": "reflected",
@@ -286,72 +286,6 @@
           "type": "reflected",
           "severity": "high",
           "context": "script_block",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
           "headless_outcome": "fired"
         },
         {
@@ -369,7 +303,7 @@
       "verdict": "TN",
       "findings": 0,
       "confirmed": 0,
-      "elapsed_s": 10.4,
+      "elapsed_s": 11.2,
       "findings_detail": [],
       "error": ""
     },
@@ -377,9 +311,9 @@
       "engine": "async",
       "case_id": "r4-pos-vue-vhtml",
       "verdict": "TP",
-      "findings": 23,
-      "confirmed": 23,
-      "elapsed_s": 23.9,
+      "findings": 12,
+      "confirmed": 12,
+      "elapsed_s": 23.5,
       "findings_detail": [
         {
           "type": "reflected",
@@ -448,72 +382,6 @@
           "headless_outcome": "fired"
         },
         {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
-          "type": "polyglot_reflection",
-          "severity": "medium",
-          "context": "event_handler",
-          "headless_outcome": "fired"
-        },
-        {
           "type": "dom_dynamic",
           "severity": "high",
           "context": "Element.innerHTML",
@@ -528,7 +396,7 @@
       "verdict": "TN",
       "findings": 0,
       "confirmed": 0,
-      "elapsed_s": 10.4,
+      "elapsed_s": 11.2,
       "findings_detail": [],
       "error": ""
     }

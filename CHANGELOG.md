@@ -36,6 +36,28 @@
 
 ### Fixed
 
+- **DOM 层"执行"声明的循环自证(Phase 226,range6 量出的第三条红因,已修)**:
+  `dom_dynamic` 的 `browser-executed`/"marker executed"/`outcome: fired` 此前
+  **全是常量**——探针注入裸标记(不是可执行载荷);插桩 `hit()` 在标记到达任何
+  被挂钩的汇时**自己弹 `alert(MARKER)`** 当"硬证据";`analyze()` 把每一击无差别
+  升级;两个引擎的包装再硬编码 `confirmed: True`。后果:净化/转义页面上标记以
+  **惰性文本**抵达 innerHTML,报告照样写 "DOM XSS CONFIRMED"(range6 safe 孪生
+  实测)。现改为**页面自己说了算**:`hit()` 不再自弹窗;命中且无弹窗时按
+  [html `<img src=x onerror=alert(N)>` / js `alert(N)` / url `javascript:alert(N)`]
+  载波重放同一通道,**只有页面自己的弹窗**才算 `browser-executed`(high);其余如实
+  降为投递证据(low/browser-refuted/not-fired,经共享 `_grade_evidence`;缺
+  `executed` 键的 finding 按投递档保守处理)。载波用**无引号十进制令牌**
+  (range4 实测:含引号的载波会打断 `{q: '{value}'}` 单引号 JS 配置行)。
+  同轮修掉载波重放暴露的两个量具缺陷:①纯 fragment 导航不重载文档
+  (pos-dom-06 曾被量成 not-fired,实为可执行;现检测 non-fragment 部分相同则经
+  about:blank 强制整载);②init script 的 postMessage 投递在每个文档都触发、
+  命中被误记到当时探针的 source 名下(pos-dom-03;现按 `via='postmsg'` 归属并
+  只跑一次 PM 载波)。实测:10 个 dom 基准用例 5 升 Tier-1、3 个如实 Tier-2
+  (raw-read hash 的 HTML sink 在现代 Chromium 结构性不可执行——fragment 编码在
+  goto/setter/click 三路径实测)、2 个 safe 全静。测试
+  `tests/test_dom_execution_tiers.py`(6 例);反证:恢复自弹窗 ⇒ 4 红 + range6
+  门禁复红。range6 门禁双引擎转绿并挂入 CI。
+
 - **TT 层"sanitizer 介导"流的两条 medium 无证据(Phase 225 续,range6 的第三条红因)**:
   `trusted_types_taint_flow`(层内注释自称 "concrete DOM-XSS finding")与
   `trusted_types_no_policy`("trivially exploitable")在 canonical 正确用法

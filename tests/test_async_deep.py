@@ -364,11 +364,16 @@ class TestAsyncDomParity:
             # (auth_headers/auth_cookies/auth_local_storage) -- accept them
             # or instantiation raises inside _resolve_dom_engine's try and
             # the dynamic layer silently falls back to static-only.
+            # Phase 226: the engine's finding contract carries the measured
+            # tier (``executed``); the wrapper grades by it.  A dict without
+            # the key grades as delivery-only (low) -- conservative by
+            # design, so this stub states the executed tier explicitly.
             fake_engine = type("E", (), {
                 "__init__": lambda self, *a, **k: None,
                 "analyze": staticmethod(lambda url: [{
                     "sink": "Element.innerHTML", "snippet": "MARK",
-                    "confidence": "high", "detail": "marker executed"}]),
+                    "confidence": "high", "detail": "marker executed",
+                    "executed": True, "carrier": "html"}]),
             })
             with patch("xssentinel.core.dom.analyze", return_value=[
                     {"type": "dom", "context": "innerHTML", "snippet": "MARK",

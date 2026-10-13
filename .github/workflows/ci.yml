@@ -105,6 +105,24 @@ jobs:
           path: range5/results_ci.json
           if-no-files-found: ignore
 
+      # Range #6: the sanitizer range, wired in Phase 226 -- the gate it
+      # was built for.  Vendored DOMPurify 2.0.7 (inside CVE-2020-26870's
+      # range; the namespace-confusion PoC fires in a real browser) against
+      # 3.4.17 (identical PoC stripped); both pages static shells, so the
+      # safe twin cannot reflect the attacker string (tests/test_range6.py).
+      # The gate stayed red while the DOM engine's execution claim was
+      # circular; Phase 226 made execution a measurement, and the gate
+      # passed on both engines before this hook was added.
+      - name: Range #6 sanitizer drill (real DOMPurify pair, 100%/100% required)
+        run: python range6/runner.py --engine both --out range6/results_ci.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: range6-results
+          path: range6/results_ci.json
+          if-no-files-found: ignore
+
   benchmark-full:
     # Full 192-case drill on demand (slower, ~15 min of pure scanning).
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'

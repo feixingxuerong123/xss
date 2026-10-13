@@ -154,10 +154,21 @@ async def _scan(base: str):
     return out, asc
 
 
-def _dyn_on(found, path: str) -> list:
+def _dyn_on(found, path: str, executed_only: bool = True) -> list:
+    """dom_dynamic findings on ``path``.
+
+    ``executed_only=True`` (default) keeps the browser-executed tier -- the
+    delivery assertions in this file are about pages whose sinks really
+    execute.  Phase 226: the DEDUP assertion (/dup) passes False, because
+    its intent is "the layers ran once", and its fixture is a RAW-READ HASH
+    sink (`innerHTML = location.hash`) whose measured tier is delivery-only
+    (modern Chromium percent-encodes `<` in fragments on every path).  A
+    dedup regression would emit TWO of whatever tier the page earns.
+    """
     return [f for f in found
             if f.get("type") == "dom_dynamic"
-            and f.get("evidence_class") == "browser-executed"
+            and (not executed_only
+                 or f.get("evidence_class") == "browser-executed")
             and str(f.get("url", "")).split("?")[0].split("#")[0]
             .rstrip("/").endswith(path)]
 
@@ -231,12 +242,17 @@ def test_csp_layer_runs_on_a_linked_page(lab):
 def test_fragment_anchor_layers_run_once(lab):
     """/dup is linked twice (as /dup#one and /dup#two).  The page layers
     must run once: async has no finding dedup, so two browser passes would
-    ship two identical findings."""
+    ship two identical findings (of whichever tier the page measures --
+    /dup's raw-read hash sink is delivery-only, Phase 226)."""
     found, _asc = _scan_res(lab)
-    hits = _dyn_on(found, "/dup")
+    hits = _dyn_on(found, "/dup", executed_only=False)
     assert len(hits) == 1, (
         f"expected exactly one dom_dynamic on /dup (fragment-stripped "
         f"dedupe), got {len(hits)}: {[f.get('url') for f in hits]}")
+    assert hits[0].get("evidence_class") == "browser-refuted", (
+        f"/dup's raw-read hash sink measured as "
+        f"{hits[0].get('evidence_class')!r} -- if a browser change made it "
+        f"executable, this pin should be re-measured, not deleted")
 
 
 @needs_browser

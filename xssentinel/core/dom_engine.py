@@ -11,11 +11,18 @@ page in a real headless browser:
   2. Instrument the dangerous sinks (innerHTML, document.write, eval/Function,
      location.*, jQuery .html/.append/..., setAttribute on* ..., window.open)
      with an init script that runs BEFORE the page's own scripts.
-  3. When the marker actually flows into a sink, record the hit and fire
-     alert(marker) so the dialog event is captured as hard proof.
+  3. When the marker reaches a sink, record the hit -- and then try to make
+     the PAGE ITSELF execute, with executable carrier payloads
+     (`_CARRIER_SHAPES`) on the same channel.  Only a dialog fired by the
+     page's own code earns the "browser-executed" tier; everything else is
+     reported as delivery evidence at a graded severity.
 
-A confirmed dynamic hit is high-confidence: it means attacker input truly
-executed in a sink.  If Playwright is unavailable, `analyze()` returns [] and
+Phase 226 (measured on range6, GATE_STATUS.md): step 2's instrumentation
+used to fire ``alert(MARKER)`` ITSELF on every hit, so "executed" was
+circular -- the engine's own dialog was the "hard proof", and sanitized
+text reaching innerHTML claimed "DOM XSS CONFIRMED".  Delivery to a sink
+and execution are different measurements now, and the tiers say which one
+was obtained.  If Playwright is unavailable, `analyze()` returns [] and
 the caller falls back to the static heuristic.
 
 This is the "real DOM engine" upgrade over static taint analysis.
@@ -36,15 +43,24 @@ _log = logging.getLogger(__name__)
 
 
 def _init_script(marker: str) -> str:
-    """JS instrumented before page scripts: wraps sinks, records marker hits."""
+    """JS instrumented before page scripts: wraps sinks, records marker hits.
+
+    Phase 226: ``hit()`` no longer fires its own ``alert(MARKER)``.  That
+    self-alert was the "hard proof" the whole engine's execution claim
+    rested on -- the instrumentation proving its own observation.  It made
+    a sanitized page (marker arrives as inert text) indistinguishable from
+    a page where attacker code ran.  Execution is now measured by the
+    page's OWN dialogs during the carrier wave (see ``analyze`` and
+    ``_try_carriers``); this script only records delivery.
+    """
     return r"""
 (function(){
   var MARKER = "__MARKER__";
   window.__xss_dom_hits = [];
   function hit(sink, snippet){
     window.__xss_dom_hits.push({sink: sink, snippet: String(snippet||'').slice(0,200),
-                                via: window.__xss_dispatching ? 'interaction' : 'auto'});
-    try { alert(MARKER); } catch(e){}
+                                via: window.__xss_pm_dispatching ? 'postmsg'
+                                     : (window.__xss_dispatching ? 'interaction' : 'auto')});
   }
   // Phase 144: do NOT require a primitive string.  Angular (Trusted Types)
   // hands the innerHTML setter a TrustedHTML wrapper -- typeof is 'object',
@@ -477,14 +493,23 @@ def _init_script(marker: str) -> str:
   function pmFire(handler){
     setTimeout(function(){
       for (var i = 0; i < PM_ORIGINS.length; i++){
-        try { handler({ data: MARKER, origin: PM_ORIGINS[i],
-                        source: null, isTrusted: true }); } catch(e){}
+        try { window.__xss_pm_dispatching = 1;
+              handler({ data: MARKER, origin: PM_ORIGINS[i],
+                        source: null, isTrusted: true }); }
+        catch(e){}
+        finally { window.__xss_pm_dispatching = 0; }
       }
     }, 50);
   }
+  // Phase 226: keep the handlers so the carrier wave can re-dispatch them
+  // with an executable payload (data = carrier) on the same page, instead
+  // of baking one fixed message into the closure.  The initial pmFire
+  // above is unchanged: wave 0 still delivers the bare marker.
+  window.__xss_dom_pm = [];
   var oAE = window.addEventListener;
   window.addEventListener = function(type, handler, opts){
     if (type === 'message' && typeof handler === 'function'){
+      window.__xss_dom_pm.push(handler);
       pmFire(handler);
     }
     return oAE.call(window, type, handler, opts);
@@ -497,7 +522,9 @@ def _init_script(marker: str) -> str:
     Object.defineProperty(window, 'onmessage', {
       configurable: true,
       set: function(fn){ _omVal = fn;
-                         if (typeof fn === 'function') pmFire(fn); },
+                         if (typeof fn === 'function') {
+                           window.__xss_dom_pm.push(fn); pmFire(fn);
+                         } },
       get: function(){ return _omVal; }
     });
   } catch(e){}
@@ -875,6 +902,59 @@ _DOM_SETTLE_MS = 700
 # most of a case's wall clock turns "slow page" into "case timeout", which
 # reads as an error rather than a result.
 _DOM_PROBE_BUDGET_S = 30.0
+
+# Phase 226: executable carrier shapes for the confirmation wave.
+#
+# Wave 0 delivers a BARE marker: it answers "does this source reach a sink"
+# for every channel, including ones that build the payload themselves
+# (``iframe.src = 'javascript:' + q``).  A bare token, though, arrives
+# intact even through a sanitizer -- it contains nothing to strip -- so a
+# reachability hit alone cannot tell "attacker code would run here" from
+# "inert text landed in innerHTML" (measured: range6's safe twin, where
+# DOMPurify strips the payload but the marker survived as text and the
+# engine claimed "marker executed").
+#
+# So when a hit stands and no dialog has been observed, the same channel is
+# replayed with these shapes; ONLY a dialog fired by the page's own code
+# earns "browser-executed".  Shape order matters: HTML first (innerHTML/
+# document.write/jQuery family -- most common), then the JS shape (eval /
+# setTimeout(string) / Function family), then the URL scheme (iframe.src
+# family; measured executable in Phase 163).
+#
+# The alert argument is a NUMBER (%d), not a quoted string, and that is a
+# measured design requirement, not taste: range4's fixture reflects the
+# param into a single-quoted JS config line (`{q: '{value}'}`), so a
+# carrier containing `'` closes the string and the whole script fails
+# syntax -- the page never runs, no dialog fires, and a genuinely
+# vulnerable page measures as delivery-only.  A decimal token survives
+# every string/attribute context a real app interpolates into.
+_CARRIER_SHAPES = (
+    ("html", "<img src=x onerror=alert(%d)>"),
+    ("js", "alert(%d)"),
+    ("url", "javascript:alert(%d)"),
+)
+
+# Phase 226: cap on carrier-wave navigations per analyze() call.  Wave 1 is
+# only paid when a hit exists without a dialog, and one dialog proves the
+# channel; the cap keeps a page with many reachable channels from turning
+# its probe budget into carrier replays.
+_DOM_CARRIER_WAVE_MAX = 4
+
+
+def _carrier_token(marker: str) -> str:
+    """Deterministic decimal token the carrier dialogs carry (Phase 226).
+
+    Derived from the marker so every carrier shape and every dialog check
+    agree, and reproducible across calls.  Always exactly ten digits, no
+    leading zero (``alert(0123...)`` would be a legacy-octal SyntaxError in
+    sloppy mode).  Ten random digits make an exact-match collision with
+    anything else a page might alert negligible, and the value carries no
+    quotes, spaces or percent-encoded characters -- the form survives every
+    string/attribute interpolation context our carrier shapes ride through.
+    """
+    import hashlib
+    h = int(hashlib.sha256(marker.encode("utf-8")).hexdigest()[:12], 16)
+    return str(1_000_000_000 + (h % 9_000_000_000))
 
 # Phase 200: budget for the post-failure recovery navigation (see
 # _recover_nav).  Measured at 0.02s against a silent server -- 5s is a
@@ -1329,6 +1409,114 @@ class DynamicDomAnalyzer:
             # converts a 763s stall into a 0.02s empty read.
             _recover_nav(page)
 
+    def _try_carriers(self, page, probe: dict, marker: str, numtok: str,
+                      dialog_msgs: list, deadline: float) -> tuple[bool, str]:
+        """Replay ``probe``'s channel with executable carriers (Phase 226).
+
+        Returns ``(executed, carrier_name)``.  ``executed`` is True only when
+        a dialog carrying the numeric carrier token appeared while a carrier
+        was in flight -- i.e. the PAGE's own code ran, because the
+        instrumentation no longer fires dialogs of its own.  Absence of a
+        dialog is a measured "not observed", never "impossible": the caller
+        reports that as delivery evidence at a graded severity, not as an
+        execution claim.
+
+        Each carrier rides the SAME channel as the wave-0 probe (hash/query/
+        cookie/referer/window.name/postMessage) so the replay differs from
+        the original in exactly one variable: the payload shape.
+        """
+        kind = probe["kind"]
+        for name, tpl in _CARRIER_SHAPES:
+            carrier = tpl % int(numtok)
+            if time.monotonic() > deadline:
+                return False, ""
+            start = len(dialog_msgs)
+            try:
+                if kind == "goto":
+                    # Raw replacement (not quote()): the carrier must arrive
+                    # the way an attacker's link would.  Query channels
+                    # decode via URLSearchParams; fragment channels are
+                    # percent-encoded by the browser itself, and that is
+                    # the measured reality the verdict is allowed to see.
+                    target = probe["url"].replace(marker, carrier)
+                    # Phase 226 (measured on pos-dom-06): when only the
+                    # FRAGMENT differs from the current URL, goto performs a
+                    # same-document navigation -- the page's load-time code
+                    # does NOT run again, so a `setTimeout(location.hash...)`
+                    # page never sees the carrier and measures as not-fired
+                    # although it is trivially exploitable.  Hop through
+                    # about:blank when the non-fragment parts match, so the
+                    # carrier always arrives with a full document load.
+                    try:
+                        same_doc = (page.url.split("#", 1)[0]
+                                    == target.split("#", 1)[0])
+                    except Exception:
+                        same_doc = False
+                    if same_doc:
+                        self._bounded_goto(page, "about:blank", deadline)
+                    self._bounded_goto(page, target, deadline)
+                    page.wait_for_timeout(_DOM_SETTLE_MS)
+                elif kind == "cookie":
+                    page.context.add_cookies(
+                        [{"name": "__xss__", "value": carrier,
+                          "url": probe["origin"]}])
+                    self._bounded_goto(page, probe["url"], deadline)
+                    page.wait_for_timeout(_DOM_SETTLE_MS)
+                elif kind == "referer":
+                    hdrs = dict(self.auth_headers)
+                    hdrs["Referer"] = probe["referer_value"].replace(marker, carrier)
+                    page.context.set_extra_http_headers(hdrs)
+                    try:
+                        self._bounded_goto(page, probe["url"], deadline)
+                        page.wait_for_timeout(_DOM_SETTLE_MS)
+                    finally:
+                        page.context.set_extra_http_headers(
+                            dict(self.auth_headers))
+                elif kind == "window_name":
+                    self._bounded_goto(page, probe.get("origin")
+                                       or probe["url"], deadline)
+                    page.evaluate("window.__xss_dom_harness = 1;")
+                    try:
+                        page.evaluate("window.name = %s;" % json.dumps(carrier))
+                    finally:
+                        page.evaluate("window.__xss_dom_harness = 0;")
+                    self._bounded_goto(page, probe["url"], deadline)
+                    page.wait_for_timeout(_DOM_SETTLE_MS)
+                elif kind == "postmsg":
+                    # Fresh document (state from wave 0 is not reused), then
+                    # re-dispatch every handler recorded by the init script
+                    # with the carrier as the message data.  Origins are the
+                    # same attacker-reachable pair the harness uses; the
+                    # dispatching flag makes hits caused by this dispatch
+                    # attributable to postMessage rather than to whichever
+                    # probe happened to be running.
+                    self._bounded_goto(page, probe["url"], deadline)
+                    page.wait_for_timeout(200)
+                    page.evaluate(
+                        """(cm) => {
+                             var O = ["https://attacker.example", "null"];
+                             (window.__xss_dom_pm || []).forEach(function(h){
+                               O.forEach(function(o){
+                                 try {
+                                   window.__xss_pm_dispatching = 1;
+                                   h({data: cm, origin: o, source: null,
+                                      isTrusted: true});
+                                 } catch(e) {}
+                                 finally { window.__xss_pm_dispatching = 0; }
+                               });
+                             });
+                           }""", carrier)
+                    page.wait_for_timeout(_DOM_SETTLE_MS)
+                else:
+                    return False, ""
+            except Exception:
+                _log.debug("dom: carrier %r skipped for %r probe",
+                           name, kind, exc_info=True)
+                continue
+            if any(numtok in (m or "") for m in dialog_msgs[start:]):
+                return True, name
+        return False, ""
+
     def analyze(self, url: str, marker: str | None = None,
                 dialog_token: str | None = None) -> list:
         """Render ``url`` in the instrumented browser and report sink hits.
@@ -1347,6 +1535,11 @@ class DynamicDomAnalyzer:
         if not self.available():
             return []
         marker = marker or (_stem_marker("xssentinel_dom_") + secrets.token_hex(4))
+        # Phase 226: the decimal token carrier dialogs carry (see
+        # _carrier_token).  Dialogs are attributed by EITHER token: the
+        # string marker (a page alerting the value it received) or the
+        # numeric carrier token (a carrier actually executing).
+        numtok = _carrier_token(marker)
         findings: list = []
         seen: set = set()
         try:
@@ -1399,6 +1592,11 @@ class DynamicDomAnalyzer:
                 # _DOM_PROBE_BUDGET_S).  Findings are collected per probe, so
                 # stopping early keeps everything already confirmed.
                 deadline = time.monotonic() + _DOM_PROBE_BUDGET_S
+                # Phase 226: dialog watermark for per-probe attribution, and
+                # the carrier-wave counter (see _DOM_CARRIER_WAVE_MAX); the
+                # PM carrier wave runs at most once per analyze() call.
+                carrier_waves = 0
+                pm_wave_done = False
                 for probe in self._probes(url, marker):
                     if time.monotonic() > deadline:
                         _log.debug(
@@ -1406,6 +1604,7 @@ class DynamicDomAnalyzer:
                             "with %d finding(s)",
                             _DOM_PROBE_BUDGET_S, url, len(findings))
                         break
+                    dlg_start = len(dialog_msgs)
                     try:
                         if probe["kind"] == "goto":
                             # Phase 141: wait_until="load" (the old default)
@@ -1542,28 +1741,102 @@ class DynamicDomAnalyzer:
                             hits.append({"sink": "dialog",
                                          "snippet": _tok[0][:200],
                                          "via": "dialog"})
+                    # Phase 226: execution tier.  A dialog carrying either
+                    # token that fired during THIS probe's slice means the
+                    # page's own code ran it (the instrumentation no longer
+                    # alerts).  Otherwise the channel is replayed with
+                    # executable carriers -- and only a dialog fired by the
+                    # page during that replay earns "browser-executed".
+                    executed = any(
+                        marker in (m or "") or numtok in (m or "")
+                        for m in dialog_msgs[dlg_start:])
+                    carrier_used = ""
+                    # Phase 226: hits caused by the init script's own
+                    # postMessage delivery carry via='postmsg' -- they are
+                    # postMessage evidence no matter which probe's document
+                    # they landed on (the dispatch fires on EVERY document
+                    # load, which used to misattribute them to whatever
+                    # source probe was running).  One PM carrier wave per
+                    # analyze() call answers for all of them.
+                    pm_hits = [h for h in hits if h.get("via") == "postmsg"]
+                    other_hits = [h for h in hits if h.get("via") != "postmsg"]
+                    pm_executed, pm_carrier_used = False, ""
+                    if (pm_hits and not pm_wave_done and not executed
+                            and carrier_waves < _DOM_CARRIER_WAVE_MAX
+                            and time.monotonic() <= deadline):
+                        pm_wave_done = True
+                        carrier_waves += 1
+                        pm_executed, pm_carrier_used = self._try_carriers(
+                            page, {"kind": "postmsg", "url": url,
+                                   "source": "postMessage"},
+                            marker, numtok, dialog_msgs, deadline)
+                    if (other_hits and not executed
+                            and not any(h.get("via") == "dialog"
+                                        for h in other_hits)
+                            and carrier_waves < _DOM_CARRIER_WAVE_MAX
+                            and time.monotonic() <= deadline):
+                        carrier_waves += 1
+                        executed, carrier_used = self._try_carriers(
+                            page, probe, marker, numtok, dialog_msgs, deadline)
+                    elif any(h.get("via") == "dialog" for h in hits):
+                        # Stored-payload token channel: the dialog IS the
+                        # execution (Phase 194), no replay needed.
+                        executed = True
                     for h in hits:
                         sink = h.get("sink")
-                        key = (sink, probe["source"])
+                        _pm = h.get("via") == "postmsg"
+                        src = "postMessage" if _pm else probe["source"]
+                        key = (sink, src)
                         if key in seen:
                             continue
                         seen.add(key)
+                        _exec = bool(executed
+                                     or (_pm and pm_executed)
+                                     or h.get("via") == "dialog")
+                        _carrier = (pm_carrier_used if _pm else carrier_used) \
+                            if _exec else ""
+                        if _exec:
+                            detail = (
+                                f"DOM XSS CONFIRMED in real browser: "
+                                f"attacker-controlled source "
+                                f"'{src}' reached executable "
+                                f"sink '{sink}' and the page's own handler "
+                                f"fired alert(marker)"
+                                + (f" (carrier: {_carrier})"
+                                   if _carrier else "") + ".")
+                        else:
+                            # Plain reachability: the marker arrived but no
+                            # execution was observed for any carrier shape.
+                            # Report as delivery evidence; the grading in
+                            # scanner_layers turns this into a low-severity
+                            # browser-refuted finding, NEVER a high claim
+                            # (Phase 226; measured on range6's safe twin,
+                            # where the old wording claimed "marker executed"
+                            # for inert text).
+                            detail = (
+                                f"Attacker-controlled source "
+                                f"'{src}' reached sink "
+                                f"'{sink}', but no execution was observed "
+                                f"in this browser (carrier shapes tried: "
+                                f"html/js/url).  Delivery evidence only -- "
+                                f"not proof of absence.")
                         findings.append({
                             "type": "dom_dynamic",
                             "sink": sink,
-                            "source": probe["source"],
+                            "source": src,
                             # Phase 213: the delivered key (``q`` / ``q@hash``
                             # / ``__xss__``), or None when the probe had no
                             # key position (raw fragment, pathname, cookie...).
-                            "param": probe.get("param"),
+                            # PM-attributed hits have no key position either.
+                            "param": None if _pm else probe.get("param"),
                             "snippet": h.get("snippet", ""),
-                            "confidence": "high",
-                            "detail": (f"DOM XSS CONFIRMED in real browser: "
-                                       f"attacker-controlled source "
-                                       f"'{probe['source']}' reached executable "
-                                       f"sink '{sink}' (marker executed)."),
+                            "confidence": "high" if _exec else "medium",
+                            # Phase 226: the tier the wrappers grade by.
+                            "executed": _exec,
+                            "carrier": _carrier,
+                            "detail": detail,
                         })
-                        if probe["source"] == "postMessage":
+                        if src == "postMessage":
                             findings[-1]["detail"] += (
                                 " Message delivered with an ATTACKER origin "
                                 "(https://attacker.example / sandboxed null) "
