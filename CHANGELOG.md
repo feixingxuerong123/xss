@@ -207,6 +207,12 @@
 
 ### Verified
 
+- **Juice Shop 真实靶复测(Phase 232,OWASP Juice Shop 20.2.0)**:219 基线
+  (双臂各 1 条 `dom_dynamic` high/high **browser-executed**)在 225/226 两次
+  引擎大改后的现行树上**逐位保持**——sync 逐位同 URL,async 命中另一条已
+  独立复核的真 sink(路由随爬取时序摆动,219 已记);两臂零假阳性。
+  Phase 230 给 parity 门补了现行性,本轮给外部效度线补上同一件事。
+
 - **生成式 FN 网(Phase 231)**:`dev/fn_net.py`(入库、可复跑)枚举靶场参数化助手端点
   `/fuzz/render`(从不计分)的 **9 上下文 × 11 转义/过滤器**;每个组合用**引擎自己的
   验证器**当基准真相(否则"页面没模拟到"会被记成漏报)。首轮结果 `benchmark/results/

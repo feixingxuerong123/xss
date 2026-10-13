@@ -2946,3 +2946,34 @@ OPTIMIZATION 2.1 **闭合**。至此 OPTIMIZATION 的中/低优先级里,**只�
 ③ 抖动窗口要重试(script 内建 requests 3 次 / 扫描 2 次)。
 
 **复跑时机**:与 parity 门并列——凡改判定语义(尤其反射确认/上下文/转义相关)后重跑一次。
+
+## Phase 232:Juice Shop 真实靶复测 —— 219 基线在"双档+分级"树上逐位保持
+
+### 1. 为什么是现在
+
+外部效度线的最近基线是 Phase 219(2026-10-10):Juice Shop 20.2.0 双臂各
+**1 条 `dom_dynamic` high/high browser-executed**。其后引擎发生了两处大改:
+225(双引擎共享静态层的 sanitizer/TT 分级)、226(dom_dynamic 双档语义)——
+ parity 门各自复跑过(230),但真实靶是另一棵树,得自己跑。
+
+### 2. 复跑结果(与 219 基线对照)
+
+| 臂 | 本轮 | 219 基线 |
+|---|---|---|
+| sync | **1 条 dom_dynamic high/high browser-executed @ `#/track-result?id=xss`**(4197 尝试/3393 请求,255s 一次过) | 同 URL 同档,逐位一致 |
+| async | **1 条 @ `#/track-result?id=xss`**(1552 请求,454s) | 1 条 @ `#/search?q=xss`——219 已记"路由命中随爬取时序在两 sink 间摆动,都经 209 独立复核" |
+
+- 两臂**零假阳性**:210 修掉的 3 条 bundle high 假阳性没有回潮;
+- 219 的"楔死"形态(进程活/0 请求)本轮未出现(脚本仍带重试);
+- **结论:225/226 在真实靶上按声明行事**——真执行的 finding 在双档语义下
+  保持 Tier-1(browser-executed/high),静态层分级没有在这棵树上制造
+  新 finding 或吞掉旧 finding。
+- 产物:`dev/_js_out/findings_p232_oneshot_{sync,async}.json` +
+  `p232_rerun_summary.json`(驱动沿用 `dev/juiceshop_external.py`,node v22
+  便携版,端口 18900)。
+
+### 3. 与并行工作的边界
+
+本轮与 231 的 oracle 线(自编靶场 fuzz 端点 × 浏览器对账,WIP)**零重叠**:
+一个验"引擎对自己靶场的裁决可不可信",一个验"引擎在别人的真实应用上
+还是不是 219 那个水平"。
