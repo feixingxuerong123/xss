@@ -1,0 +1,933 @@
+{
+ "meta": {
+  "generated": "2026-10-14 01:15:21",
+  "endpoint": "/fuzz/render",
+  "budgets": {
+   "max_payloads": 14,
+   "max_transforms": 12
+  },
+  "top": 3,
+  "engine": "sync"
+ },
+ "summary": {
+  "covered": 61,
+  "fn_candidates": 0,
+  "neutralised": 38
+ },
+ "rows": [
+  {
+   "ctx": "text",
+   "esc": "raw",
+   "verified": true,
+   "payload": "<script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "html",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "attr",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_script",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "encode_angles",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "encode_quotes",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "polyglot_reflection"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_tags",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_handlers",
+   "verified": true,
+   "payload": "<script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "entity_decode",
+   "verified": true,
+   "payload": "<script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "escape_lt_only",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_script_recursive",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "raw",
+   "verified": true,
+   "payload": "\"><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "html",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "attr",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "strip_script",
+   "verified": true,
+   "payload": "\" autofocus onfocus=alert(1) x=\"",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "encode_angles",
+   "verified": true,
+   "payload": "\" autofocus onfocus=alert(1) x=\"",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "encode_quotes",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "strip_tags",
+   "verified": true,
+   "payload": "\" autofocus onfocus=alert(1) x=\"",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "strip_handlers",
+   "verified": true,
+   "payload": "\"><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "entity_decode",
+   "verified": true,
+   "payload": "\"><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "escape_lt_only",
+   "verified": true,
+   "payload": "\" autofocus onfocus=alert(1) x=\"",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "strip_script_recursive",
+   "verified": true,
+   "payload": "\" autofocus onfocus=alert(1) x=\"",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_sq",
+   "esc": "raw",
+   "verified": true,
+   "payload": "'><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_sq",
+   "esc": "html",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "attr_sq",
+   "esc": "attr",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "attr_sq",
+   "esc": "strip_script",
+   "verified": true,
+   "payload": "' onmouseover=alert(1) x='",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_sq",
+   "esc": "encode_angles",
+   "verified": true,
+   "payload": "' onmouseover=alert(1) x='",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_sq",
+   "esc": "encode_quotes",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "attr_sq",
+   "esc": "strip_tags",
+   "verified": true,
+   "payload": "' onmouseover=alert(1) x='",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_sq",
+   "esc": "strip_handlers",
+   "verified": true,
+   "payload": "'><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_sq",
+   "esc": "entity_decode",
+   "verified": true,
+   "payload": "'><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_sq",
+   "esc": "escape_lt_only",
+   "verified": true,
+   "payload": "' onmouseover=alert(1) x='",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_sq",
+   "esc": "strip_script_recursive",
+   "verified": true,
+   "payload": "' onmouseover=alert(1) x='",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_bare",
+   "esc": "raw",
+   "verified": true,
+   "payload": " autofocus onfocus=alert(1) x=",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_bare",
+   "esc": "html",
+   "verified": true,
+   "payload": " autofocus onfocus=alert(1) x=",
+   "findings": 1,
+   "types": [
+    "polyglot_reflection"
+   ]
+  },
+  {
+   "ctx": "attr_bare",
+   "esc": "attr",
+   "verified": true,
+   "payload": " autofocus onfocus=alert(1) x=",
+   "findings": 1,
+   "types": [
+    "polyglot_reflection"
+   ]
+  },
+  {
+   "ctx": "attr_bare",
+   "esc": "strip_script",
+   "verified": true,
+   "payload": " autofocus onfocus=alert(1) x=",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_bare",
+   "esc": "encode_angles",
+   "verified": true,
+   "payload": " autofocus onfocus=alert(1) x=",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_bare",
+   "esc": "encode_quotes",
+   "verified": true,
+   "payload": " autofocus onfocus=alert(1) x=",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_bare",
+   "esc": "strip_tags",
+   "verified": true,
+   "payload": " autofocus onfocus=alert(1) x=",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_bare",
+   "esc": "strip_handlers",
+   "verified": true,
+   "payload": "><svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_bare",
+   "esc": "entity_decode",
+   "verified": true,
+   "payload": " autofocus onfocus=alert(1) x=",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_bare",
+   "esc": "escape_lt_only",
+   "verified": true,
+   "payload": " autofocus onfocus=alert(1) x=",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "attr_bare",
+   "esc": "strip_script_recursive",
+   "verified": true,
+   "payload": " autofocus onfocus=alert(1) x=",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_dq",
+   "esc": "raw",
+   "verified": true,
+   "payload": "\"></script><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_dq",
+   "esc": "html",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "script_dq",
+   "esc": "attr",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "script_dq",
+   "esc": "strip_script",
+   "verified": true,
+   "payload": "\";alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_dq",
+   "esc": "encode_angles",
+   "verified": true,
+   "payload": "\";alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_dq",
+   "esc": "encode_quotes",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "script_dq",
+   "esc": "strip_tags",
+   "verified": true,
+   "payload": "\";alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_dq",
+   "esc": "strip_handlers",
+   "verified": true,
+   "payload": "\"></script><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_dq",
+   "esc": "entity_decode",
+   "verified": true,
+   "payload": "\"></script><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_dq",
+   "esc": "escape_lt_only",
+   "verified": true,
+   "payload": "\";alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_dq",
+   "esc": "strip_script_recursive",
+   "verified": true,
+   "payload": "\";alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_sq",
+   "esc": "raw",
+   "verified": true,
+   "payload": "';alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_sq",
+   "esc": "html",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "script_sq",
+   "esc": "attr",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "script_sq",
+   "esc": "strip_script",
+   "verified": true,
+   "payload": "';alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_sq",
+   "esc": "encode_angles",
+   "verified": true,
+   "payload": "';alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_sq",
+   "esc": "encode_quotes",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "script_sq",
+   "esc": "strip_tags",
+   "verified": true,
+   "payload": "';alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_sq",
+   "esc": "strip_handlers",
+   "verified": true,
+   "payload": "';alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_sq",
+   "esc": "entity_decode",
+   "verified": true,
+   "payload": "';alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_sq",
+   "esc": "escape_lt_only",
+   "verified": true,
+   "payload": "';alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "script_sq",
+   "esc": "strip_script_recursive",
+   "verified": true,
+   "payload": "';alert(1);//",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "href",
+   "esc": "raw",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "href",
+   "esc": "html",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "href",
+   "esc": "attr",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "href",
+   "esc": "strip_script",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "href",
+   "esc": "encode_angles",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "href",
+   "esc": "encode_quotes",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "href",
+   "esc": "strip_tags",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "href",
+   "esc": "strip_handlers",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "href",
+   "esc": "entity_decode",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "href",
+   "esc": "escape_lt_only",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "href",
+   "esc": "strip_script_recursive",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "svg",
+   "esc": "raw",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "svg",
+   "esc": "html",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "svg",
+   "esc": "attr",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "svg",
+   "esc": "strip_script",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "svg",
+   "esc": "encode_angles",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "svg",
+   "esc": "encode_quotes",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "polyglot_reflection"
+   ]
+  },
+  {
+   "ctx": "svg",
+   "esc": "strip_tags",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "svg",
+   "esc": "strip_handlers",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "svg",
+   "esc": "entity_decode",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "svg",
+   "esc": "escape_lt_only",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "svg",
+   "esc": "strip_script_recursive",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "comment",
+   "esc": "raw",
+   "verified": true,
+   "payload": "--><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "comment",
+   "esc": "html",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "comment",
+   "esc": "attr",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "comment",
+   "esc": "strip_script",
+   "verified": true,
+   "payload": "--><svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "comment",
+   "esc": "encode_angles",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "comment",
+   "esc": "encode_quotes",
+   "verified": true,
+   "payload": "--><svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "polyglot_reflection"
+   ]
+  },
+  {
+   "ctx": "comment",
+   "esc": "strip_tags",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "comment",
+   "esc": "strip_handlers",
+   "verified": true,
+   "payload": "--><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "comment",
+   "esc": "entity_decode",
+   "verified": true,
+   "payload": "--><script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "comment",
+   "esc": "escape_lt_only",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "comment",
+   "esc": "strip_script_recursive",
+   "verified": true,
+   "payload": "--><svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  }
+ ]
+}

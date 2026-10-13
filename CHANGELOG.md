@@ -207,6 +207,13 @@
 
 ### Verified
 
+- **生成式 FN 网(Phase 231)**:`dev/fn_net.py`(入库、可复跑)枚举靶场参数化助手端点
+  `/fuzz/render`(从不计分)的 **9 上下文 × 11 转义/过滤器**;每个组合用**引擎自己的
+  验证器**当基准真相(否则"页面没模拟到"会被记成漏报)。首轮结果 `benchmark/results/
+  fn_net_20261014.json`:**covered=61 / FN 候选 = 0 / neutralised=38** —— 验证器判"活"
+  的 61 个组合扫描器全部报出;38 个组合被判"确实中和"。与 parity 门并列为"改判定语义
+  后重跑"的两条网之一。
+
 - **双引擎 parity 门现行性(Phase 230)**:全量矩阵门
   (`tests/test_parity_full_matrix.py`,`dom_engine="off"`,manifest 193 例中
   182 例可比)在现行树首跑 **4 passed / 970s、零分歧**——该门自 Phase 222 建成后

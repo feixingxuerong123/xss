@@ -1,8 +1,8 @@
 {
-  "cases": 192,
-  "modes": 189,
-  "layers": 50,
-  "covered": 50,
+  "cases": 193,
+  "modes": 190,
+  "layers": 52,
+  "covered": 52,
   "uncovered": 0,
   "rows": [
     {
@@ -249,6 +249,22 @@
         "csp_nonce_*"
       ],
       "note": "yes (csp_nonce_element/ui_element/ui_leak)"
+    },
+    {
+      "layer": "L7_csp_gadget",
+      "covered": true,
+      "modes": [
+        "csp_*"
+      ],
+      "note": "added in Phase 187 (allowlist gadget chain; fires on csp-gadget targets)"
+    },
+    {
+      "layer": "L2_hpp",
+      "covered": true,
+      "modes": [
+        "waf_naive"
+      ],
+      "note": "added in Phase 193 (HPP duplicate-param probe; WAF-gated, fires after the standard ladder fails)"
     },
     {
       "layer": "L7_css_injection",

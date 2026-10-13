@@ -1,8 +1,8 @@
 # Layer coverage matrix (static, Phase 111)
 
-Benchmark: 192 cases / 189 modes  
-Engine layers: 50  
-Covered by at least one case: 50  
+Benchmark: 193 cases / 190 modes  
+Engine layers: 52  
+Covered by at least one case: 52  
 NOT covered: 0
 
 | layer | covered | exercising modes | note |
@@ -35,6 +35,8 @@ NOT covered: 0
 | L8_markdown | yes | markdown_raw | added in Phase 109 |
 | L9_param_miner | yes | pm_vuln | added in Phase 121 |
 | L7_csp_nonce | yes | csp_nonce_* | yes (csp_nonce_element/ui_element/ui_leak) |
+| L7_csp_gadget | yes | csp_* | added in Phase 187 (allowlist gadget chain; fires on csp-gadget targets) |
+| L2_hpp | yes | waf_naive | added in Phase 193 (HPP duplicate-param probe; WAF-gated, fires after the standard ladder fails) |
 | L7_css_injection | yes | cssi_vuln | added in Phase 122 (static page analysis) |
 | L7_dangling_markup | yes | dangling_vuln | added in Phase 116 |
 | L7_import_map | yes | importmap_vuln | added in Phase 116 |
