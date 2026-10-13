@@ -2999,3 +2999,42 @@ sync 还不到 async 的一半)。4 倍差异 + 单臂反常,值得判别而不�
 
 OPTIMIZATION 顺手对账:"执行顺序建议"块还写着"下一轮: 1.4"(229 已关闭)——
 已更新到当前状态;1.0 商业工具对跑是唯一剩余项。
+
+## Phase 234:商业工具 × 真实第三方靶 —— 1.0 最后一支的方法打通与首轮数据
+
+### 1. 版本错配的排障(1.5 小时,记录全链)
+
+nuclei 引擎 v3.9.0 报 "no templates provided" → `-tl` 显示模板仓库已是
+**v10.5.0**(某次 update-templates 升了模板,引擎没跟上;`-validate` 全过、
+`-tl` 能列、唯独不能跑 —— 版本错配的典型三态)。修法沿用 196b 装 dalfox
+的通道(goproxy.cn + go install):**v2 module @latest 只有 v2.9.15(更旧)**,
+正确目标是 `nuclei/v3/cmd/nuclei@latest` —— **v3.11.1,编译 99 分钟**。
+第二个坑:**v3 默认排除 headless 和 dast 两类模板**(警告原文 "Excluded 193
+headless / 194 dast (disabled as default)"),dom-xss.yaml 两个 tag 都带 ⇒
+`-headless -dast` **双旗标缺一不可**。
+
+### 2. 首轮数据(Juice Shop 20.2.0,同起点 BASE)
+
+| 工具 | findings | 说明 |
+|---|---|---|
+| XSSentinel sync | **1**(dom_dynamic high/high browser-executed @ #/track-result?id=xss) | 232 产物 |
+| XSSentinel async | **1**(同上) | 232 产物 |
+| nuclei v3.11.1(dast/xss 全套含 headless dom-xss,-headless -dast) | **0** | 通用 URL 参数注入模板,不理解 Angular fragment 参数化 |
+| dalfox v2.13.0(BASE + /rest/products/search?q= API 面,--deep-domxss) | **0 + 0** | 首页无参数可测;API 反射面被应用转义 |
+
+**判读(诚实口径)**:① ground truth 的 9 个 XSS 挑战里,匿名 HTTP 面真正
+可达且可确认的只有 fragment DOM XSS 一族(209/219 已独立复核);② nuclei/
+dalfox 的 0 不是没跑——是它们的检测面(通用参数注入/HTTP 反射)在
+"SPA fragment 参数化"这个形状上没有对应物,**发现与参数化能力的差异**
+不折算成检测差异;③ 我方的 1 条是页面自己的弹窗确认的(Tier-1),不是
+碰运气;④ **限定**:匿名面 + 单靶,不是 9 挑战全集的对决;nuclei 口径=
+dast/xss 目录(196b 同口径),不代表其全部 XSS 模板面。
+
+**价值定性**:不是"我们赢了"的证据(靶可达面太小),而是 ①工具×真实靶的
+管线全通(起靶→跑工具→ground truth 对账)②"同起点下我方在真实 SPA 上
+拿到真阳、两个商业工具拿到 0"这个事实本身。1.0 的"商业工具 × 真实靶"
+从"从未做过"变成"已打通、首轮已有数据"。
+
+产物:`dev/_js_out/p234_nuclei_v3.jsonl`、`p234_dalfox.json`、
+`p234_dalfox_api.json`、`p234_crossrun_summary.json`(nuclei 轮)、
+对跑脚本 `dev/_p234_crossrun_js.py`。

@@ -207,6 +207,16 @@
 
 ### Verified
 
+- **商业工具 × 真实第三方靶首轮对跑(Phase 234,OPTIMIZATION 1.0 最后一块)**:
+  OWASP Juice Shop 20.2.0 同起点下,nuclei v3.11.1(dast/xss 全套含 headless
+  dom-xss,`-headless -dast`)与 dalfox v2.13.0(--deep-domxss,BASE + API 反射面)
+  均 **0 findings**;我方双臂各 1 条 `dom_dynamic` high/high browser-executed
+  (页面自己的弹窗确认,Phase 232 产物)。限定如实记:匿名面 + 单靶,nuclei
+  口径为 dast/xss 目录——这是管线打通与首轮数据,不是"9 挑战全集对决"。
+  排障记录:nuclei 引擎 v3.9.0 与模板 v10.5.0 版本错配(三态:-validate 过/
+  -tl 能列/不能跑),v3.11.1 经 goproxy.cn go install 自建(99 分钟);v3 的
+  `-headless -dast` 双旗标缺一不可。
+
 - **Juice Shop 真实靶复测(Phase 232,OWASP Juice Shop 20.2.0)**:219 基线
   (双臂各 1 条 `dom_dynamic` high/high **browser-executed**)在 225/226 两次
   引擎大改后的现行树上**逐位保持**——sync 逐位同 URL,async 命中另一条已
