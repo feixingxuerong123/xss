@@ -877,6 +877,97 @@ class TestRequestBodyHandling:
             proxy.stop()
             srv.shutdown()
 
+    def test_trickling_oversized_body_gets_bounded_413(self, monkeypatch):
+        """Phase 227: a client that DECLARES an oversized body and then
+        trickles (or stops) must not pin a handler thread -- the 413 has to
+        come back within the drain deadline, not whenever the client feels
+        like finishing.  ThreadingHTTPServer is one thread per connection,
+        so one silent client used to be one permanently stuck thread (the
+        drain loop reads with no time bound)."""
+        if not loopback_healthy():
+            pytest.skip("loopback degraded")
+        from xssentinel.core import passive_proxy as pp
+        monkeypatch.setattr(pp, "_BODY_DRAIN_DEADLINE_S", 2.0,
+                            raising=False)
+        srv, proxy = self._origin()
+        try:
+            import socket
+            s = socket.create_connection(("127.0.0.1", proxy.port),
+                                         timeout=8)
+            s.settimeout(8)
+            try:
+                head = (f"POST http://127.0.0.1:{srv.server_address[1]}/up "
+                        f"HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                        f"Content-Type: text/plain\r\n"
+                        f"Content-Length: 10000000\r\n"
+                        f"Connection: close\r\n\r\n").encode()
+                # Declare 10 MB; send 100 bytes and go quiet.
+                s.sendall(head + b"x" * 100)
+                buf = b""
+                while True:
+                    try:
+                        chunk = s.recv(65536)
+                    except socket.timeout:
+                        break
+                    if not chunk:
+                        break
+                    buf += chunk
+            finally:
+                s.close()
+            status = buf.split(b"\r\n")[0] if buf else b""
+            assert b"413" in status, (
+                f"expected a BOUNDED 413 (drain deadline), got {status!r} "
+                f"after an 8s client wait -- the drain is waiting on the "
+                f"trickling client with no time bound, pinning the handler "
+                f"thread (DoS shape, OPTIMIZATION 3.6.6)")
+        finally:
+            proxy.stop()
+            srv.shutdown()
+
+    def test_trickling_chunked_body_gets_bounded_413(self, monkeypatch):
+        """The same pin, via the chunked path: a client opens a chunk and
+        never finishes it.  `_read_chunked_body` reads with no time bound
+        either; the deadline must cover it too (it lands on the existing
+        malformed-framing -> 413 path)."""
+        if not loopback_healthy():
+            pytest.skip("loopback degraded")
+        from xssentinel.core import passive_proxy as pp
+        monkeypatch.setattr(pp, "_BODY_DRAIN_DEADLINE_S", 2.0,
+                            raising=False)
+        srv, proxy = self._origin()
+        try:
+            import socket
+            s = socket.create_connection(("127.0.0.1", proxy.port),
+                                         timeout=8)
+            s.settimeout(8)
+            try:
+                head = (f"POST http://127.0.0.1:{srv.server_address[1]}/up "
+                        f"HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                        f"Transfer-Encoding: chunked\r\n"
+                        f"Content-Type: application/x-www-form-urlencoded\r\n"
+                        f"Connection: close\r\n\r\n").encode()
+                # Announce a 5-byte chunk, deliver 2 bytes, go quiet.
+                s.sendall(head + b"5\r\nab")
+                buf = b""
+                while True:
+                    try:
+                        chunk = s.recv(65536)
+                    except socket.timeout:
+                        break
+                    if not chunk:
+                        break
+                    buf += chunk
+            finally:
+                s.close()
+            status = buf.split(b"\r\n")[0] if buf else b""
+            assert b"413" in status, (
+                f"expected a BOUNDED 413 (chunked read deadline), got "
+                f"{status!r} after an 8s client wait -- the chunked body "
+                f"read waits forever on the incomplete chunk")
+        finally:
+            proxy.stop()
+            srv.shutdown()
+
 
 class TestMultipartCapture:
     """Phase 56: multipart uploads are captured -- non-file fields become

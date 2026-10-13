@@ -564,7 +564,8 @@ JS config line(那本身就是 script-string sink),四例全 confirmed、safe
    现代 Chromium 结构性不可执行)、2 个 safe 全静;range6 门禁转绿并挂 CI。
    测试 `tests/test_dom_execution_tiers.py`,反证:恢复自弹窗 ⇒ 4 红 + 门禁复红。
 
-6. **被动代理 drain 循环只有字节上限、没有时间上限(Phase 224 记候选,未做)**:
+6. ~~**被动代理 drain 循环只有字节上限、没有时间上限(Phase 224 记候选,未做)**~~
+   **已修(Phase 227)**:
    `passive_proxy.py:_relay` 对超限 body 的 drain 按
    `_BODY_LIMIT + 65536` 字节读,不设期限。声明一个大 Content-Length 却
    慢慢吐字节的客户端可以把一个 handler 线程钉住(ThreadingHTTPServer
@@ -574,6 +575,15 @@ JS config line(那本身就是 script-string sink),四例全 confirmed、safe
    基准里没有"慢速大 body"用例,先补用例再改。
    (同源背景:413 用例的 flake 是 13h 套件 ~20× 劣化下 2.1 MB 传输超 15s
    预算,Phase 224 按环境修了测试侧,产品侧这个候选仍开着。)
+   **落地(Phase 227)**:先补红用例(`test_trickling_oversized_body_gets_bounded_413`
+   / `test_trickling_chunked_body_gets_bounded_413`——修复前两个形状都
+   **永不响应**,还带客户端断开后的 WinError 10053),然后
+   `_BODY_DRAIN_DEADLINE_S = 30.0` 同时罩住 drain 与 chunked 读:超时照发 413、
+   硬界替代无限等待;chunked 超时还置 `_body_read_timed_out`,让 drain 不再对
+   已知停摆的客户端原地再等一轮。30s 的取值依据=劣化主机上 2.1MB 实测最坏
+   (Phase 224 测 >15s)与硬界的折中;测试以 monkeypatch 注入秒级值。
+   **残留(明示未修)**:未超限(≤2MB)的 CL 读同样无时间上限,修它要引入
+   408 形状的状态码决策、会把 200 路径的语义一起动,单独一轮。
 8. **三个 raw-read hash 用例的"vulnerable"标签在现代浏览器下已过期(Phase 226 记
    候选,未动)**:`pos-dom-01`(`innerHTML = location.hash.slice(1)`)、`pos-dom-04`
    (`document.write(location.hash.slice(1))`)、`pos-dom-05`(jQuery `.html`)的

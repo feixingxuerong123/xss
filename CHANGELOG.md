@@ -36,6 +36,19 @@
 
 ### Fixed
 
+- **被动代理:慢速大 body 钉死 handler 线程(DoS 形状,Phase 227)**:drain 循环
+  (Phase 74 加的"发 413 前先读净未读数据")与 `_read_chunked_body` 都只有**字节**
+  上限、没有**时间**上限——声明 10MB 却只吐几字节的 trickler、或不把 chunk 写完的
+  客户端会把 handler 线程**永久**钉住(ThreadingHTTPServer 一线程一连接)。
+  先补红用例(两条 trickler 在修复前**永不响应**,客户端 8s 预算超时后还留下
+  断开時的 WinError 10053),再加 `_BODY_DRAIN_DEADLINE_S = 30.0`:
+  drain 与 chunked 读共用该截止时间,超时照发 413(走私安全语义不变,依然
+  不截断转发);chunked 超时置 `_body_read_timed_out`,drain 对已知停摆的客户端
+  不再原地再等一轮;`finally` 恢复阻塞模式,keep-alive 不背残留超时。
+  30s=劣化主机上 2.1MB 实测最坏(>15s)与硬界的折中;测试用 monkeypatch 注入
+  秒级值。反证:禁用两处 setttimeout ⇒ 两条用例复红。**残留(明示)**:
+  未超限(≤2MB)的 CL 读仍无时间上限,需 408 形状的状态码决策,单独一轮。
+
 - **DOM 层"执行"声明的循环自证(Phase 226,range6 量出的第三条红因,已修)**:
   `dom_dynamic` 的 `browser-executed`/"marker executed"/`outcome: fired` 此前
   **全是常量**——探针注入裸标记(不是可执行载荷);插桩 `hit()` 在标记到达任何

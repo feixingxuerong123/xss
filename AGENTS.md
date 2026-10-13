@@ -2767,3 +2767,37 @@ safe 孪生:neg-dom-07/08 全静。
 **给未来的教训**:P1 修完不是"把一个布尔改成测量"那么简单——载波一上线就暴露了
 两个**独立存在多年、从未被测到**的量具缺陷(fragment 导航语义、PM 投递归属)。
 **新的测量层会把旧测量层的盲区当噪音放大器**:先跑靶场/矩阵,再相信机制。
+
+## Phase 227:被动代理的慢速大 body —— 先补红用例,再给 drain/chunked 读上时间界
+
+OPTIMIZATION 3.6.6(Phase 224 记的候选)。条目自己写了"先补用例再改",照做:
+
+### 1. 先复现,而且让红**展示真缺陷**
+
+新增两条用例(`tests/test_passive_proxy.py::TestRequestBodyHandling`):
+声明 10MB 只吐 100 字节的 **trickler**、和不把 chunk 写完的 **chunked trickler**。
+超时值走模块常量 `_BODY_DRAIN_DEADLINE_S`,测试用 `monkeypatch.setattr(...,
+raising=False)` 注入 2s —— `raising=False` 是要点:**修复前 patch 不生效,测试跑的是
+真行为**——两个形状都**永不响应**(客户端 8s 预算耗尽,客户端断开后代理侧还留下
+`WinError 10053`)。红得有内容,不是红在"参数不存在"。
+
+### 2. 修法:一条常量,罩住两处读
+
+`_BODY_DRAIN_DEADLINE_S = 30.0`:
+- `_relay` 的 drain(发 413 前读净未读数据)——超时照发 413,**走私安全语义不变**
+  (仍然不截断转发);对**已知停摆**的客户端直接跳过 drain(chunked 超时置
+  `_body_read_timed_out`),不然就是原地再等一轮;
+- `_read_chunked_body` —— 超时落到与 malformed framing 相同的 413 路径;
+- 两处 `finally` 恢复 `settimeout(None)`:keep-alive 连接不能背残留超时。
+
+**30s 的取值是量的**:劣化主机上 2.1MB 传输实测最坏 >15s(Phase 224),30s 覆盖
+它,同时把"无限"变成"硬界"。取舍写进代码注释:超时后的 413 对**那一刻还在上传的**
+客户端是尽力而为(未读净→close 可能 RST),有界资源优先。
+
+### 3. 反证与残留
+
+- 反证:把两处 `setttimeout(_BODY_DRAIN_DEADLINE_S)` 禁用 ⇒ 两条 trickler 用例
+  复红(2 failed),恢复后 `test_passive_proxy.py` **49 passed**;mitm 邻居
+  12 passed/1 skipped;pyflakes 净。
+- **残留(明示,已写回 OPTIMIZATION)**:未超限(≤2MB)的 CL 读也没有时间上限。
+  修它要引入 408 形状的响应码决策、会动 200 路径语义——**独立一轮,别顺手**。

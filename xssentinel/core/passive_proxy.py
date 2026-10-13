@@ -62,6 +62,30 @@ _SKIP_FORWARD_HEADERS = {
     "content-length",  # recomputed from body by requests
 }
 
+# Phase 227 (OPTIMIZATION 3.6.6): time cap for reading a request body.
+#
+# The body reads were always capped in BYTES (the 2 MB limit and the
+# drain-to-cap before a 413), but never in TIME: a client that declares an
+# oversized Content-Length and then trickles -- or opens a chunk and never
+# closes it -- held its handler thread forever.  ThreadingHTTPServer is one
+# thread per connection, so a handful of slow clients is a thread-exhaustion
+# DoS.  Measured before the fix: both trickler shapes received NOTHING until
+# the client gave up (tests/test_passive_proxy.py::test_trickling_*).
+#
+# 30s default: long enough for a legitimate oversized upload on a ~20x
+# degraded host (Phase 224 measured a 2.1 MB loopback transfer over 15s
+# there -- the drain portion is part of that), and still a HARD bound where
+# there used to be none.  Tests monkeypatch this to seconds.
+#
+# Trade-off, stated: a client still mid-upload when the deadline expires
+# gets its 413 anyway, but the unread remainder means the close may RST and
+# delivery of that response is best-effort for THAT client -- bounded
+# resources win over best-effort delivery to an abandoned slow upload.
+# Known residual (not fixed here, needs its own response-code decision):
+# the under-cap Content-Length read (<= 2 MB) has no time cap either; a
+# 408-style path would be the shape, and it changes a 200-path's semantics.
+_BODY_DRAIN_DEADLINE_S = 30.0
+
 
 def endpoint_signature(method: str, url: str, params: dict, data: dict) -> str:
     """Return a de-dup signature for one captured endpoint.
@@ -228,6 +252,12 @@ class _ProxyHandler(BaseHTTPRequestHandler):
         unread remainder would be parsed as the next keep-alive request
         (classic request-smuggling shape).  Instead the connection is marked
         for close and an empty body is returned so the caller sends 413.
+
+        Phase 227: the SIZE caps below have always been here; the TIME cap
+        (_BODY_DRAIN_DEADLINE_S) now bounds the same reads, because a
+        client that declares a body and then trickles used to pin a handler
+        thread forever (one thread per connection -- measured red in
+        tests/test_passive_proxy.py::test_trickling_*).
         """
         te = (self.headers.get("Transfer-Encoding") or "").lower()
         if te == "chunked":
@@ -242,33 +272,60 @@ class _ProxyHandler(BaseHTTPRequestHandler):
         return self.rfile.read(length)
 
     def _read_chunked_body(self) -> bytes:
-        """Read a Transfer-Encoding: chunked body (RFC 7230 framing)."""
+        """Read a Transfer-Encoding: chunked body (RFC 7230 framing).
+
+        Phase 227: bounded in TIME as well as bytes.  An incomplete chunk
+        within _BODY_DRAIN_DEADLINE_S bails to the same 413 path as
+        malformed framing -- the thread is freed instead of waiting on a
+        client that may never finish (or is deliberately not finishing).
+        """
         buf = b""
-        while True:
-            line = self.rfile.readline(4096)
-            if not line:
-                break
+        try:
+            self.connection.settimeout(_BODY_DRAIN_DEADLINE_S)
+        except OSError:
+            pass
+        try:
+            while True:
+                line = self.rfile.readline(4096)
+                if not line:
+                    break
+                try:
+                    size = int(line.split(b";", 1)[0].strip(), 16)
+                except ValueError:
+                    self._body_too_large = True   # malformed framing -> bail
+                    self.close_connection = True
+                    break
+                if size == 0:
+                    while True:                    # consume trailers
+                        t = self.rfile.readline(4096)
+                        if t in (b"\r\n", b"\n", b""):
+                            break
+                    break
+                if len(buf) + size > self._BODY_LIMIT:
+                    self._body_too_large = True
+                    self.close_connection = True
+                    break
+                chunk = self.rfile.read(size)
+                if not chunk:
+                    break
+                buf += chunk
+                self.rfile.read(2)                 # trailing CRLF
+        except socket.timeout:
+            # Trickling/abandoned chunked upload: refuse like the framing
+            # errors above rather than holding the connection open.  The
+            # flag also tells _relay to skip its drain -- draining a
+            # known-stalled client is just the same wait again.
+            self._body_too_large = True
+            self._body_read_timed_out = True
+            self.close_connection = True
+        finally:
             try:
-                size = int(line.split(b";", 1)[0].strip(), 16)
-            except ValueError:
-                self._body_too_large = True   # malformed framing -> bail
-                self.close_connection = True
-                break
-            if size == 0:
-                while True:                    # consume trailers
-                    t = self.rfile.readline(4096)
-                    if t in (b"\r\n", b"\n", b""):
-                        break
-                break
-            if len(buf) + size > self._BODY_LIMIT:
-                self._body_too_large = True
-                self.close_connection = True
-                break
-            chunk = self.rfile.read(size)
-            if not chunk:
-                break
-            buf += chunk
-            self.rfile.read(2)                 # trailing CRLF
+                # Restore blocking mode: a leftover timeout would cut off
+                # later keep-alive reads on a connection that completes
+                # normally.
+                self.connection.settimeout(None)
+            except OSError:
+                pass
         return buf
 
     def _forward_headers(self):
@@ -291,14 +348,36 @@ class _ProxyHandler(BaseHTTPRequestHandler):
             # which can destroy the 413 response before the client reads
             # it (intermittent "connection reset" instead of 413 -- the
             # test-suite flake and a real-client hazard alike).
+            #
+            # Phase 227: the drain is bounded in time too (see
+            # _BODY_DRAIN_DEADLINE_S); a client still mid-upload when the
+            # deadline expires gets the 413 now, best-effort.  When the
+            # body read itself ALREADY timed out (chunked trickler), the
+            # drain is skipped outright -- draining a known-stalled client
+            # is just the same wait again.
+            if getattr(self, "_body_read_timed_out", False):
+                self.send_error(413, "request body read timed out")
+                return
             try:
                 cap = self._BODY_LIMIT + 65536
                 drained = 0
-                while drained < cap:
-                    chunk = self.rfile.read(min(cap - drained, 65536))
-                    if not chunk:
-                        break
-                    drained += len(chunk)
+                try:
+                    self.connection.settimeout(_BODY_DRAIN_DEADLINE_S)
+                except OSError:
+                    pass
+                try:
+                    while drained < cap:
+                        chunk = self.rfile.read(min(cap - drained, 65536))
+                        if not chunk:
+                            break
+                        drained += len(chunk)
+                except socket.timeout:
+                    pass  # client still trickling: answer 413 now
+                finally:
+                    try:
+                        self.connection.settimeout(None)
+                    except OSError:
+                        pass
             except Exception:
                 pass  # client vanished mid-drain -- nothing to salvage
             self.send_error(413, "request body too large")
