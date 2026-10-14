@@ -3071,3 +3071,37 @@ Tier-1)。oracle 线闭环。产物 `benchmark/results/fn_net_browser_check_2026
 
 **playwright python 细节**:Dialog.message 是**属性**不是方法(handler 内
 `d.message()` 抛 TypeError,且会在 page.close() 才冒出——极难归因)。
+
+## Phase 236:登录态复测 —— auth-aware 的边界被精确量化(HTTP 层真,浏览器层假)
+
+### 1. 测量(Juice Shop 20.2.0,admin JWT,`--login-token`)
+
+| 臂 | 结果 | 对照(匿名 232) |
+|---|---|---|
+| sync | Token accepted;**1 条 dom_dynamic high/high browser-executed** @ #/track-result(874/1053 请求) | 1 条,同 URL |
+| async | Token accepted;1 条 | 1 条 |
+
+**浏览器侧实测(Playwright 直查)**:localStorage token = **None**(有无
+Authorization header 都一样)——SPA 前端只从 localStorage 读 JWT,HTTP header
+认证写不进前端会话 ⇒ **DOM 引擎在"登录态"扫描里看到的页面与匿名逐字节同构**,
+findings 相同是必然而非巧合。
+
+### 2. 这量出了什么
+
+- **HTTP 层认证是真的**:CLI 预检 "Token accepted",爬取/扫描请求带
+  Authorization——API 面的登录态数据可达;
+- **浏览器会话桥接缺失**:header → 前端会话(localStorage/cookie)的注入
+  不存在——登录后才渲染的 sink(用户面板、照片墙等)对 DOM 引擎不可见;
+- 附带实测:Juice Shop 的 whoami 对 header 形态认证的响应也非显然
+  (in-page fetch 返回空 user)——桥接方案必须按靶的前端会话机制定制,
+  没有"通用一招"。
+
+### 3. 新工作项(本条从"复测"长出来的真战线)
+
+**auth-aware 浏览器桥接**:① 表单登录路径(--login-url)在 headless 阶段
+走真浏览器登录(填表提交 → localStorage/cookie 自然建立,通用性最好);
+② header/token 路径按靶注入(localStorage.setItem + cookie 双写,至少
+localStorage key 需可配)。验收:登录态下 DOM 引擎能看到登录后视图
+(以 Juice Shop 为靶:登录后可达的 sink 至少有一条被 browser-executed 确认,
+且零假阳性不破)。这是 auth-aware 主张(项目验收基线第一条)第一次被
+端到端量化——HTTP 层兑现了,浏览器层还没有。
