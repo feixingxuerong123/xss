@@ -174,6 +174,12 @@ class StoredBlindMixin:
                     vresp = None
                     v = None
                     hit_view = None
+                    # Phase 244: when the BROWSER is what confirmed (an SPA
+                    # viewer), that evidence must reach the finding's
+                    # headless field -- otherwise the grading machinery sees
+                    # "no browser evidence" and correctly but uselessly
+                    # downgrades a fired payload to low.
+                    browser_evidence = None
                     for cand in views:
                         try:
                             vresp = view_req.get(cand, cache_get=False)
@@ -186,6 +192,34 @@ class StoredBlindMixin:
                         if cand_v.get("confirmed"):
                             v, hit_view = cand_v, cand
                             break
+                        # Phase 244: an SPA viewer renders the stored value
+                        # in the browser, so the HTML just judged never
+                        # contained it.  Ask the browser -- but only when the
+                        # operator asked for headless, since this is a
+                        # browser per candidate view.
+                        if getattr(self, "use_headless", False) and \
+                                cand != inject_url:
+                            bres = verifier.verify_token_in_browser(
+                                cand, token,
+                                headers=dict(getattr(
+                                    getattr(self.req, "session", None),
+                                    "headers", {}) or {}),
+                                auth_local_storage=getattr(
+                                    self, "auth_local_storage", None))
+                            # Only "fired" counts.  "rendered" means the
+                            # token sits in the live DOM without executing,
+                            # which is delivery evidence -- reporting it
+                            # would turn every app that echoes user input
+                            # into a text node into a stored finding.
+                            if bres.get("outcome") == "fired":
+                                v = {"confirmed": True,
+                                     "detail": bres.get("detail")}
+                                browser_evidence = {
+                                    "outcome": "fired", "available": True,
+                                    "detail": bres.get("detail"),
+                                    "method": "browser_render"}
+                                hit_view = cand
+                                break
                 except Exception:
                     continue
                 view_url = hit_view or view_url
@@ -219,7 +253,7 @@ class StoredBlindMixin:
                         "severity": "high", "confidence": _conf,
                         "detail": _det,
                         "evidence_class": _cls,
-                        "headless": None,
+                        "headless": browser_evidence,
                         "proof": {"view_url": view_url, "token": token,
                                   "fresh_session": bool(fresh_session and
                                                         view_req is not req),

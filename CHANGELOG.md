@@ -54,6 +54,14 @@
 
 ### Fixed
 
+- **stored 确认新增浏览器臂,SPA 视图不再是盲区(Phase 244)**:跨页确认此前
+  是纯 HTML 判定,而现代应用把存储值**客户端渲染**——那份 HTML 里根本没有它,
+  于是"上一轮刚学会访问的路由"恰恰是确认看不见的。`verify_token_in_browser`
+  渲染视图并严格区分两档:**`fired`**(dialog 带着我们的 token ⇒ 执行)与
+  **`rendered`**(token 在活 DOM 里但没弹 ⇒ 只是投递)。**只有 fired 转
+  finding**,否则任何把输入回显进文本节点的应用都会变成 stored 发现。
+  浏览器确认的证据会进 finding 的 `headless` 字段,分级机制据此给档。
+
 - **stored 的持久性改为跨页证明(Phase 243)**:SPA 写面往返此前把视图页设成
   写面自己,在 SPA 上答案**永远**是 medium 的"同会话自视"——那是关于"我们恰好
   看了哪里"的证据,不是关于应用的证据。`scan_stored` 增 `extra_view_urls`

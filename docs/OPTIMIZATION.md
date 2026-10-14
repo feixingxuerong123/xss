@@ -782,6 +782,10 @@ ephemeral 绑定把机制本身去掉了。
         往返;同一靶上 L4_stored 由 **0 次 → 1 次运行**、零假阳性;离线门 9 例
         含否决词表/opt-out/变异反证;顺带修掉 Phase 196 名字收割对 Material
         应用失效的缺陷)。原始测量:Phase 240 在真实靶上量到的最大缺口:
+        **确认的浏览器臂已补(Phase 244)**:SPA 视图由客户端渲染,纯 HTML 判定
+        看不见它;观察器严格区分 fired(执行)/rendered(仅投递),只有 fired 转
+        finding,且证据进 headless 字段供分级。**JS 语义实测**:innerHTML 插入的
+        `<script>` 按规范不执行(真正让 SPA 查看页弹的是 `"><img onerror=...>`)。
         **跨页持久性已实现(Phase 243)**:SPA 写面往返的视图不再只有写面自己,
         `--discover` 发现的路由作为候选视图,首个渲染出 token 的页面即证明
         持久性(high 置信);真靶(Juice Shop)机制跑通但该应用对 complaint
