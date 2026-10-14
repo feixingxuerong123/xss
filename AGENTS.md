@@ -3199,3 +3199,36 @@ message 的转义文本。**该靶缺验收对象**:唯一执行点仍是 admin 
 - **变异反证**:把 scanner.py 的 4 处 `auth_local_storage=self...` 改成
   None ⇒ **种子的臂红** ⇒ 门真承重(依赖 237 的修复)。
 opt-in `XSSENTINEL_AUTH_SINK_GATE=1`,3 例 35 秒。
+
+## Phase 240:认证态 stored 往返的真实靶测量 —— 最高价值的缺口与可行性证明
+
+### 1. 测量(admin 会话 + --discover + 桥接,7974 请求/60 端点)
+
+| 层 | 运行次数 | 判读 |
+|---|---|---|
+| **L4_stored / L4_stored_dom / L4_second_order** | **0 / 60 missing** | 整个 stored 家族从未启动 |
+| **L9_form_miner** | **0** | 写面发现为零 |
+| L1_reflected | 1/60 | 只有哈希路由一处反射 |
+| L3_dom_static / L6_dom_dynamic | 55 / 53 | 页面层在 58 个页面上正常跑 |
+
+findings 仍是那条已知的 #/track-result —— **这不是漏检,是能力缺口**。
+
+### 2. 根因(真靶 DOM 逐路由实测)
+
+四条登录后路由:`forms=1` 但 **`forms_with_action=0`**(Angular 模板式
+表单,提交走组件 JS),输入名却齐备(`complaintMessage`/`email`/`file`)——
+**写面存在于应用代码里,不存在于任何 HTML 属性里**。`--discover` 的 harvest
+只收输入名(并入挖掘词表)+ XHR 资源端点 + 哈希路由,**从不收写面**;
+stored 层的写面前提(form action / 可发现的写 URL)在现代 SPA 上结构性缺席。
+
+### 3. 修复可行性:已证明(design-grade,不是猜测)
+
+marker 驱动交互探针:填 `complaintMessage` + 点 Send → **页面自己发出**
+`fetch POST ./api/Complaints/` 且 **body 含 marker**
+(`{"message":"complaint WFMARK7QX"}`)。即写面可被**观测**(method+url+字段),
+sound 的发现面成立;socket.io 的 POST 被 marker-in-body 过滤天然排除。
+
+**下一轮的实现形状(证据已备,不动判定语义)**:`harvest()` 增写面收割
+(marker + 有界交互 + 请求日志,按 marker-in-body 过滤)→ 把观测到的
+(method, url, field) 三元组交给 stored 层;验收 = Juice Shop 认证态下
+L4_stored 有运行次数且零假阳性 + benchmark 193 例矩阵不破。

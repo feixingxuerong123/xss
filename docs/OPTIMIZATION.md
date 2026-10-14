@@ -777,6 +777,12 @@ ephemeral 绑定把机制本身去掉了。
         localStorage 种子[4 调用点接线 + 种子正反证测试];管线本体 Phase 150
         早已建成[--browser-local-storage],236 的 None 是操作者没用它;
         真靶实锤 localStorage 带上 JWT)
+新增(最高优先): **SPA 写面发现**(Phase 240 在真实靶上量到的最大缺口:
+        认证态 --discover 跑 60 端点,**L4_stored/L4_stored_dom/L4_second_order
+        0 次运行、L9_form_miner 0 次**;根因实测=Angular 表单无 action 属性,
+        写面只存在于应用代码)。**修复可行性已证明**:marker 驱动交互让页面
+        自己发出 `POST /api/Complaints/` 且 body 含 marker ⇒ 写面可观测。
+        形状与验收见 AGENTS 240。
 已完成: **auth-aware 验收门兑现**(Phase 239:Juice Shop 遍历 = 负结果
         [review message/作者双 sanitize、六路由+产品详情无渲染,该靶缺
         可确认对象——Phase 238 的 admin 表是唯一执行点且预置 stored 载荷

@@ -216,6 +216,15 @@
 
 ### Verified
 
+- **认证态 stored 能力在真实 SPA 上的首次测量(Phase 240)**:Juice Shop
+  admin 会话 + `--discover` + 桥接(7974 请求 / 60 端点)——
+  **L4_stored / L4_stored_dom / L4_second_order 各 0 次运行、L9_form_miner
+  0 次**:整个 stored 家族在现代应用上从未启动。根因实测:Angular 模板式
+  表单**无 `action` 属性**(`forms=1, forms_with_action=0`),写面只存在于
+  应用代码。**修复可行性已证明**:marker 驱动交互让页面自己发出
+  `POST /api/Complaints/`(body 含 marker)⇒ 写面可观测。已登记为最高优先
+  工作项。
+
 - **auth-aware 验收门兑现(Phase 239)**:fixture 页的反射 sink 仅在
   localStorage 带会话 token 时渲染——扫描器带种子(sync **与 async**)
   给出 `dom_dynamic` **browser-executed**(登录后 sink 首次被确认),
