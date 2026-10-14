@@ -3416,3 +3416,33 @@ fired 载荷被分级机制判成 low("无浏览器证据")。这个坑记在代
 变异试了 5 倍视图列表居然还绿)。**变异反证**:把视图列表 ×5 ⇒ 门红。
 `test_spa_stored_browser_view.py` 4 例全绿;相关回归 32 passed;全量套件 **204/204 文件全绿**(四批 48+58+47+51,418+987+999+302s,
 零失败;19 个 skip 是环境门)。;ruff 净。
+
+## Phase 246:浏览器臂伸到 second-order 层(同一个盲区,同一套修法)
+
+### 1. 边界与修法(与 244 逐字同构)
+
+`check_viewers` 判响应文本(`if token not in text: continue`)——SPA 视图的
+存储值由客户端渲染,HTML 里根本没有它。**同一个盲区,同一套修法**:
+渲染每个查看页一次,只问一个问题——**我们**的 token 有没有在那里**执行**。
+"只是出现在 DOM 里"(rendered)不算执行,不报告(Phase 226 分级 doctrine 的
+同一层推论)。**一个查看页只渲染一次**(渲染才是贵的那头,注入不是——
+Phase 245 的成本结论)。
+
+### 2. 接线
+
+`scan_second_order`:HTML 通道确认过就短路(原逻辑);**没有确认且开了
+headless** 才进浏览器臂,记下全部已注入 (payload, token) 由一次渲染统一
+裁决;finding 带 `context=browser_render` 与 `browser_evidence`
+(与 244 的证据契约一致)。
+
+### 3. 门
+
+`tests/test_second_order_browser_view.py` 3 例:SPA 查看页执行 ⇒
+**browser_render + fired**;同 fixture **关 headless ⇒ 零**(HTML 路径确实盲,
+这个差值就是本轮的差值);转义查看页 ⇒ token 只 rendered ⇒ **零 finding**。
+**变异反证**:关掉浏览器臂 ⇒ 正例红。相关回归 15 passed。
+**fixture 自己先踩了一个坑**:second-order 层注入是 **form 编码**
+(`req.request(..., data={param: payload})`),JSON-only 的 fixture 把载荷
+存成了空串——正例红的原因不在产品在 fixture;已改成两种形态都容错。
+全量套件 **205/205 文件全绿**(分四批:48+58+49+50,872+805+1209+414s,
+零失败;9 个 skip 是环境门)。

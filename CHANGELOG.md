@@ -54,6 +54,12 @@
 
 ### Fixed
 
+- **浏览器臂伸到 second-order 层(Phase 246)**:与 stored 同一个盲区、同一套修法
+  ——`check_viewers` 判响应文本,而 SPA 查看页的存储值由客户端渲染,HTML 里
+  根本没有它。现在渲染每个查看页**一次**,只问"**我们**的 token 有没有在那里
+  执行";"只是出现在 DOM 里"不算执行、不报告。finding 带
+  `context=browser_render` 与 `browser_evidence`(证据契约与 stored 一致)。
+
 - **stored 浏览器臂的成本上界(Phase 245)**:浏览器渲染原在变体循环内,默认语料
   × 8 条视图 ⇒ 单个写面一次往返超过 20 分钟。现在**注入循环结束后每视图只渲染
   一次**,一次判全部 token(命中即精确 attribution)。实测同一组合:

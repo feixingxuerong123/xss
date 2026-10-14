@@ -786,6 +786,8 @@ ephemeral 绑定把机制本身去掉了。
         全部 token",1 写面×8 视图×默认矩阵由 >20 分钟降到 16.6 秒 / 9 次渲染;
         上界有常驻用例+变异反证。**写门时别让上界空洞通过**(会弹窗的查看页会让
         循环首条即返回,变异都测不出来)。
+        **浏览器臂已覆盖 second-order(Phase 246)**:同一盲区同一修法,一个查看页
+        只渲染一次(渲染才是贵的那头),finding 带 browser_render/browser_evidence。
         **确认的浏览器臂已补(Phase 244)**:SPA 视图由客户端渲染,纯 HTML 判定
         看不见它;观察器严格区分 fired(执行)/rendered(仅投递),只有 fired 转
         finding,且证据进 headless 字段供分级。**JS 语义实测**:innerHTML 插入的
