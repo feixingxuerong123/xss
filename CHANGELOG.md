@@ -7,6 +7,13 @@
 
 ### Added
 
+- **stored 管线的 CLI 级验收门(Phase 247,opt-in `XSSENTINEL_STORED_E2E=1`)**:整条
+  现代应用 stored 链(写面观测 → 认证桥接 → 多视图 → 浏览器臂)第一次放进产品
+  自己的 CLI 里端到端跑通——`stored`/high/proof 指向查看页/`browser-executed`。
+  附带**修正 Phase 242 的一个负结果**:写面收割此前只作用于基页,而操作者对
+  SPA 指向的是**应用根**、写面在路由上 ⇒ 基页收割完全失明;现在收割范围 =
+  基页 + 发现到的路由(前 5 条,每条一次渲染)。
+
 - **基准边界用例 `pos-dom-09`(decode 兄弟页,Phase 228)**:`innerHTML =
   decodeURIComponent(location.hash.slice(1))`——与 pos-dom-01 只差一行,实测档位
   **翻转**:raw-read = Tier-2 投递档(现代 Chromium 在三条投递路径上强制编码

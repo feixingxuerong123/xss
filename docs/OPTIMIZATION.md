@@ -792,6 +792,12 @@ ephemeral 绑定把机制本身去掉了。
         看不见它;观察器严格区分 fired(执行)/rendered(仅投递),只有 fired 转
         finding,且证据进 headless 字段供分级。**JS 语义实测**:innerHTML 插入的
         `<script>` 按规范不执行(真正让 SPA 查看页弹的是 `"><img onerror=...>`)。
+        **CLI 级验收门 + 路由收割(Phase 247)**:`XSSENTINEL_STORED_E2E=1` 三例
+        (全管线确认 / 无 discover 零 / 无认证种子零);**242 的"多路由收割负结果"
+        被修正**——该问的不是"能多几个写面"而是"主写面是否就在路由上"(实测:
+        是,基页收割对应用根完全失明);收割=基页+前 5 条路由(相对 href 先
+        absolutize)。**旗标的边际价值被精确界定**:写面对 discover 不可见时
+        才不可替代(写 API 可见时经典端点扫描同样能确认,实测)。
         **跨页持久性已实现(Phase 243)**:SPA 写面往返的视图不再只有写面自己,
         `--discover` 发现的路由作为候选视图,首个渲染出 token 的页面即证明
         持久性(high 置信);真靶(Juice Shop)机制跑通但该应用对 complaint

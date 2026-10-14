@@ -448,7 +448,30 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
                     print(f"[*] Discover: {len(_discovered_urls)} same-origin "
                           f"endpoint(s) the page itself fetched -- they will "
                           f"be scanned after the main target")
-                _spa_write_faces = _res.get("write_faces") or []
+                # Phase 247: reap the base page AND the routes it links.
+                # Phase 242 measured multi-route reaping as low-value on
+                # Juice Shop (only one extra face) -- but that asked "how
+                # many MORE faces", and the measurement that matters is the
+                # opposite one: on a route-based app the PRIMARY write face
+                # lives on a route, so base-only reaping finds nothing at
+                # all when the operator points at the app root (measured).
+                # Bounded: one render per route, renders are the cost.
+                _spa_write_faces = list(_res.get("write_faces") or [])
+                from urllib.parse import urljoin as _urljoin
+                for _route in _spa_routes[:5]:
+                    # Routes are relative hrefs ("#/write"); harvest opens a
+                    # fresh page, so they must be absolutised against the
+                    # target or the navigation has no base to resolve to.
+                    try:
+                        _rf = _disc.harvest(_urljoin(base_url, _route),
+                                            write_faces=True)
+                    except Exception as _e:
+                        _log.debug("route write-face harvest failed (%s): %s",
+                                   _route, _e)
+                        continue
+                    for _f in (_rf.get("write_faces") or []):
+                        if _f not in _spa_write_faces:
+                            _spa_write_faces.append(_f)
                 if _spa_write_faces:
                     print(f"[*] Discover: {len(_spa_write_faces)} SPA write "
                           f"face(s) OBSERVED by driving the page's own UI "
