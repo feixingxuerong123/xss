@@ -207,6 +207,13 @@
 
 ### Verified
 
+- **FN 网裁决的浏览器闭环(Phase 235)**:Phase 231 行为网的 99 个
+  (上下文 x 转义)组合全部经真 Chromium 复核——61 个"验证器确认可执行"
+  **全部弹窗**(零过声称,双档语义地基实证)、38 个"验证器拒绝"**全部
+  静默**(零欠声称)。验证器裁决与浏览器 99/99 一致;途中 15 个/2 个
+  mismatch 均为复核器自身的交互模拟缺口(hover/focus)与 flaky,非验证器
+  缺陷(诊断脚本 DOM 级实锤)。
+
 - **商业工具 × 真实第三方靶首轮对跑(Phase 234,OPTIMIZATION 1.0 最后一块)**:
   OWASP Juice Shop 20.2.0 同起点下,nuclei v3.11.1(dast/xss 全套含 headless
   dom-xss,`-headless -dast`)与 dalfox v2.13.0(--deep-domxss,BASE + API 反射面)

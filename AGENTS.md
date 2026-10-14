@@ -3038,3 +3038,36 @@ dast/xss 目录(196b 同口径),不代表其全部 XSS 模板面。
 产物:`dev/_js_out/p234_nuclei_v3.jsonl`、`p234_dalfox.json`、
 `p234_dalfox_api.json`、`p234_crossrun_summary.json`(nuclei 轮)、
 对跑脚本 `dev/_p234_crossrun_js.py`。
+
+## Phase 235:FN 网裁决的浏览器闭环 —— 99/99 全一致(oracle 线独立完成)
+
+### 1. 接手与扩展
+
+并行会话的 oracle 复核(dev/fn_net_oracle.py,WIP 停滞 3 小时+)只覆盖了
+38 个"验证器拒绝"中的 6 个;本轮独立完成(新文件
+`dev/fn_net_browser_check.py`,不碰其文件),并把**更重要的一半**补上:
+61 个"验证器确认活"的组合此前从未被浏览器复核——若浏览器对其不弹,
+验证器就是过声称,Phase 226 的双档语义地基会塌。
+
+### 2. 方法与三轮迭代
+
+每行(99 组合):mark 语料载荷 → /fuzz/render 渲染 → Playwright Chromium
+dialog 监听(load + click + **hover/focus** 三阶段)→ 与 231 的 `verified`
+对账。三轮迭代本身就是教材:
+- 第一轮 agree=84/disagree=15:全部是 `attr_sq`/`attr_bare` 的**交互型
+  事件载荷**(onmouseover/onfocus)——复核器只模拟了 click。**修法=补
+  hover/focus 阶段**;差点误读成"验证器过声称"。
+- 第二轮 agree=97/disagree=2:诊断脚本(_p235_diag.py)逐个 DOM 级复核,
+  **两个组合在诊断里都弹**(DOM 里 onmouseover 活着/script 标签活着)
+  ——大网的 2 次 silent 是复核器 flaky(交互时序),验证器正确。
+- 第三轮 **agree=99/disagree=0**:验证器裁决与真浏览器 100% 一致。
+
+### 3. 定案
+
+Phase 231 的"验证器当真相"从方法论声明变成**浏览器实测背书**:61 确认
+全弹(零过声称,双档地基实证)、38 拒绝全静(零欠声称,无 Tier-2 该升
+Tier-1)。oracle 线闭环。产物 `benchmark/results/fn_net_browser_check_20261014.json`
+(入库),脚本入库可复跑。
+
+**playwright python 细节**:Dialog.message 是**属性**不是方法(handler 内
+`d.message()` 抛 TypeError,且会在 page.close() 才冒出——极难归因)。

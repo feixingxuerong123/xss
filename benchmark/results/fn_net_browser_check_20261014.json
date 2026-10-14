@@ -1,0 +1,831 @@
+{
+  "meta": {
+    "net": "D:\\qoder\\xssentinel\\benchmark\\results\\fn_net_20261014.json",
+    "generated": "2026-10-14 13:30:54"
+  },
+  "agree": 99,
+  "disagree": 0,
+  "mismatches": [],
+  "rows": [
+    {
+      "ctx": "text",
+      "esc": "raw",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk0"
+      ]
+    },
+    {
+      "ctx": "text",
+      "esc": "html",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "text",
+      "esc": "attr",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "text",
+      "esc": "strip_script",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk3"
+      ]
+    },
+    {
+      "ctx": "text",
+      "esc": "encode_angles",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "text",
+      "esc": "encode_quotes",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk5"
+      ]
+    },
+    {
+      "ctx": "text",
+      "esc": "strip_tags",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "text",
+      "esc": "strip_handlers",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk7"
+      ]
+    },
+    {
+      "ctx": "text",
+      "esc": "entity_decode",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk8"
+      ]
+    },
+    {
+      "ctx": "text",
+      "esc": "escape_lt_only",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "text",
+      "esc": "strip_script_recursive",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk10"
+      ]
+    },
+    {
+      "ctx": "attr_dq",
+      "esc": "raw",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk11"
+      ]
+    },
+    {
+      "ctx": "attr_dq",
+      "esc": "html",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "attr_dq",
+      "esc": "attr",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "attr_dq",
+      "esc": "strip_script",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk14",
+        "bchk14"
+      ]
+    },
+    {
+      "ctx": "attr_dq",
+      "esc": "encode_angles",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk15",
+        "bchk15"
+      ]
+    },
+    {
+      "ctx": "attr_dq",
+      "esc": "encode_quotes",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "attr_dq",
+      "esc": "strip_tags",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk17",
+        "bchk17"
+      ]
+    },
+    {
+      "ctx": "attr_dq",
+      "esc": "strip_handlers",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk18"
+      ]
+    },
+    {
+      "ctx": "attr_dq",
+      "esc": "entity_decode",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk19"
+      ]
+    },
+    {
+      "ctx": "attr_dq",
+      "esc": "escape_lt_only",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk20",
+        "bchk20"
+      ]
+    },
+    {
+      "ctx": "attr_dq",
+      "esc": "strip_script_recursive",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk21",
+        "bchk21"
+      ]
+    },
+    {
+      "ctx": "attr_sq",
+      "esc": "raw",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk22"
+      ]
+    },
+    {
+      "ctx": "attr_sq",
+      "esc": "html",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "attr_sq",
+      "esc": "attr",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "attr_sq",
+      "esc": "strip_script",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk25"
+      ]
+    },
+    {
+      "ctx": "attr_sq",
+      "esc": "encode_angles",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk26"
+      ]
+    },
+    {
+      "ctx": "attr_sq",
+      "esc": "encode_quotes",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "attr_sq",
+      "esc": "strip_tags",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk28"
+      ]
+    },
+    {
+      "ctx": "attr_sq",
+      "esc": "strip_handlers",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk29"
+      ]
+    },
+    {
+      "ctx": "attr_sq",
+      "esc": "entity_decode",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk30"
+      ]
+    },
+    {
+      "ctx": "attr_sq",
+      "esc": "escape_lt_only",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk31"
+      ]
+    },
+    {
+      "ctx": "attr_sq",
+      "esc": "strip_script_recursive",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk32"
+      ]
+    },
+    {
+      "ctx": "attr_bare",
+      "esc": "raw",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk33"
+      ]
+    },
+    {
+      "ctx": "attr_bare",
+      "esc": "html",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk34"
+      ]
+    },
+    {
+      "ctx": "attr_bare",
+      "esc": "attr",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk35"
+      ]
+    },
+    {
+      "ctx": "attr_bare",
+      "esc": "strip_script",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk36"
+      ]
+    },
+    {
+      "ctx": "attr_bare",
+      "esc": "encode_angles",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk37"
+      ]
+    },
+    {
+      "ctx": "attr_bare",
+      "esc": "encode_quotes",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk38"
+      ]
+    },
+    {
+      "ctx": "attr_bare",
+      "esc": "strip_tags",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk39"
+      ]
+    },
+    {
+      "ctx": "attr_bare",
+      "esc": "strip_handlers",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk40"
+      ]
+    },
+    {
+      "ctx": "attr_bare",
+      "esc": "entity_decode",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk41"
+      ]
+    },
+    {
+      "ctx": "attr_bare",
+      "esc": "escape_lt_only",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk42"
+      ]
+    },
+    {
+      "ctx": "attr_bare",
+      "esc": "strip_script_recursive",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk43"
+      ]
+    },
+    {
+      "ctx": "script_dq",
+      "esc": "raw",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk44"
+      ]
+    },
+    {
+      "ctx": "script_dq",
+      "esc": "html",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "script_dq",
+      "esc": "attr",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "script_dq",
+      "esc": "strip_script",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk47"
+      ]
+    },
+    {
+      "ctx": "script_dq",
+      "esc": "encode_angles",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk48"
+      ]
+    },
+    {
+      "ctx": "script_dq",
+      "esc": "encode_quotes",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "script_dq",
+      "esc": "strip_tags",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk50"
+      ]
+    },
+    {
+      "ctx": "script_dq",
+      "esc": "strip_handlers",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk51"
+      ]
+    },
+    {
+      "ctx": "script_dq",
+      "esc": "entity_decode",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk52"
+      ]
+    },
+    {
+      "ctx": "script_dq",
+      "esc": "escape_lt_only",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk53"
+      ]
+    },
+    {
+      "ctx": "script_dq",
+      "esc": "strip_script_recursive",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk54"
+      ]
+    },
+    {
+      "ctx": "script_sq",
+      "esc": "raw",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk55"
+      ]
+    },
+    {
+      "ctx": "script_sq",
+      "esc": "html",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "script_sq",
+      "esc": "attr",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "script_sq",
+      "esc": "strip_script",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk58"
+      ]
+    },
+    {
+      "ctx": "script_sq",
+      "esc": "encode_angles",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk59"
+      ]
+    },
+    {
+      "ctx": "script_sq",
+      "esc": "encode_quotes",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "script_sq",
+      "esc": "strip_tags",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk61"
+      ]
+    },
+    {
+      "ctx": "script_sq",
+      "esc": "strip_handlers",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk62"
+      ]
+    },
+    {
+      "ctx": "script_sq",
+      "esc": "entity_decode",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk63"
+      ]
+    },
+    {
+      "ctx": "script_sq",
+      "esc": "escape_lt_only",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk64"
+      ]
+    },
+    {
+      "ctx": "script_sq",
+      "esc": "strip_script_recursive",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk65"
+      ]
+    },
+    {
+      "ctx": "href",
+      "esc": "raw",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "href",
+      "esc": "html",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "href",
+      "esc": "attr",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "href",
+      "esc": "strip_script",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "href",
+      "esc": "encode_angles",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "href",
+      "esc": "encode_quotes",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "href",
+      "esc": "strip_tags",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "href",
+      "esc": "strip_handlers",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "href",
+      "esc": "entity_decode",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "href",
+      "esc": "escape_lt_only",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "href",
+      "esc": "strip_script_recursive",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "svg",
+      "esc": "raw",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk77"
+      ]
+    },
+    {
+      "ctx": "svg",
+      "esc": "html",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "svg",
+      "esc": "attr",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "svg",
+      "esc": "strip_script",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk80"
+      ]
+    },
+    {
+      "ctx": "svg",
+      "esc": "encode_angles",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "svg",
+      "esc": "encode_quotes",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk82"
+      ]
+    },
+    {
+      "ctx": "svg",
+      "esc": "strip_tags",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "svg",
+      "esc": "strip_handlers",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk84"
+      ]
+    },
+    {
+      "ctx": "svg",
+      "esc": "entity_decode",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk85"
+      ]
+    },
+    {
+      "ctx": "svg",
+      "esc": "escape_lt_only",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "svg",
+      "esc": "strip_script_recursive",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk87"
+      ]
+    },
+    {
+      "ctx": "comment",
+      "esc": "raw",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk88"
+      ]
+    },
+    {
+      "ctx": "comment",
+      "esc": "html",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "comment",
+      "esc": "attr",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "comment",
+      "esc": "strip_script",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk91"
+      ]
+    },
+    {
+      "ctx": "comment",
+      "esc": "encode_angles",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "comment",
+      "esc": "encode_quotes",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk93"
+      ]
+    },
+    {
+      "ctx": "comment",
+      "esc": "strip_tags",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "comment",
+      "esc": "strip_handlers",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk95"
+      ]
+    },
+    {
+      "ctx": "comment",
+      "esc": "entity_decode",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk96"
+      ]
+    },
+    {
+      "ctx": "comment",
+      "esc": "escape_lt_only",
+      "verified": false,
+      "browser_fired": false,
+      "dialogs": []
+    },
+    {
+      "ctx": "comment",
+      "esc": "strip_script_recursive",
+      "verified": true,
+      "browser_fired": true,
+      "dialogs": [
+        "bchk98"
+      ]
+    }
+  ]
+}
