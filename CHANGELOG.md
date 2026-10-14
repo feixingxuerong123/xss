@@ -207,6 +207,13 @@
 
 ### Verified
 
+- **auth-aware 的边界首次端到端量化(Phase 236)**:Juice Shop 登录态双臂
+  (`--login-token`,admin JWT)——HTTP 层认证兑现(CLI 预检 "Token accepted",
+  API 请求带认证),但浏览器侧实测 `localStorage.token = None`:SPA 前端
+  只认 localStorage,header 认证写不进前端会话 ⇒ DOM 引擎在登录态看到的
+  页面与匿名逐字节同构(findings 与匿名一致是必然)。登录后才渲染的 sink
+  对 DOM 引擎不可见——已列为新的最高优先工作项(auth-aware 浏览器桥接)。
+
 - **FN 网裁决的浏览器闭环(Phase 235)**:Phase 231 行为网的 99 个
   (上下文 x 转义)组合全部经真 Chromium 复核——61 个"验证器确认可执行"
   **全部弹窗**(零过声称,双档语义地基实证)、38 个"验证器拒绝"**全部

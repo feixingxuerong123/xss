@@ -773,6 +773,12 @@ ephemeral 绑定把机制本身去掉了。
         nuclei v3.11.1/dalfox 同起点各 0 findings,我方双臂各 1 条真阳;
         引擎-模板版本错配已修[v3.11.1 自建];管线打通、限定见 234 记录——
         匿名面+单靶,不是 9 挑战全集对决)
+新增(最高优先): **auth-aware 浏览器桥接**(Phase 236 量出的真缺口:HTTP 层
+        认证已兑现[Token accepted],但 header → 浏览器前端会话的桥接缺失
+        [localStorage None]⇒ DOM 引擎在登录态看到的仍是匿名视图,登录后
+        sink 不可见。修法与验收见 AGENTS 236:表单登录走真浏览器 / token
+        注入 localStorage+cookie;门="登录后 sink 首次被 browser-executed
+        确认且零假阳性不破")
 顺手:  3.x 随对应模块改动时一并处理
 程序性: 每次改判定语义后重跑对应那条门(232 的真实靶复测、230 的 parity 复跑
         都是这个纪律);开工前 git log + git status 看并行 WIP(231 撞车教训)
