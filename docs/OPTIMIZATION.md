@@ -776,9 +776,12 @@ ephemeral 绑定把机制本身去掉了。
 已完成: **auth-aware 浏览器桥接**(Phase 237:确认层 verify_headless 补
         localStorage 种子[4 调用点接线 + 种子正反证测试];管线本体 Phase 150
         早已建成[--browser-local-storage],236 的 None 是操作者没用它;
-        真靶实锤 localStorage 带上 JWT。**后续**:载荷用户名注册实验——
-        在有登录后 stored sink 的 setup 下兑现"登录后 sink 首次被
-        browser-executed 确认"的门)
+        真靶实锤 localStorage 带上 JWT)
+进行中: **载荷会话 stored 实验**(Phase 238:载荷 email 注册可行、单引号
+        崩登录、admin 用户表 4 连弹实锤;**架构边界实测**——扫描器只确认
+        自己注入的载荷,预置 stored 载荷不报是零假阳性设计的固有面。
+        门修正为"自己写的 stored 载荷在登录视图被确认":review 写面
+        PUT 201 已打通,渲染确认与扫描臂兑现是下一步)
 顺手:  3.x 随对应模块改动时一并处理
 程序性: 每次改判定语义后重跑对应那条门(232 的真实靶复测、230 的 parity 复跑
         都是这个纪律);开工前 git log + git status 看并行 WIP(231 撞车教训)

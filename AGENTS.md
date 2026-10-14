@@ -3141,3 +3141,36 @@ localStorage key 需可配)。验收:登录态下 DOM 引擎能看到登录后�
 - **诚实记账**:验收门"登录后 sink 首次被 browser-executed 确认"在本靶
   上无对象可确认(登录后挑战多为 stored/逻辑型,需要注入式 setup——
   载荷用户名注册是下一个实验)。桥接层本身已被 4/4 测试 + 动态实锤锁定。
+
+## Phase 238:载荷用户名注册实验 —— stored 发现的架构边界被实测钉出
+
+### 1. 载荷会话的搭建(三轮二分)
+
+`POST /api/Users` 接受**任意 email 字符串**(无 @ 也行,服务端无格式校验——
+客户端校验假象的又一例)。登录二分:plain/`<`/`<iframe>`/`javascript:` 全部
+200,**唯独 `alert('X')` 的单引号崩 500**(无引号 alert(1) 正常)——
+最终工作会话:`p238f<iframe src=javascript:alert(1)>…@juice-sh.local`。
+
+### 2. 两个关键实测
+
+- **admin 视图渲染实锤**:admin 种子(#/administration)下用户表渲染**四个
+  载荷用户的 iframe 全部执行**(dialogs: P238XSS/P238B/X/1 连发)——
+  桥接 + stored 载荷的真实执行链被肉眼可见地验证;
+- **但扫描臂 0 findings**(-u #/administration,11 秒):扫描器只确认
+  **自己注入的载荷**;对 setup 预置的 stored 载荷(页面自弹、无扫描器
+  marker)不报——这不是缺陷,是零假阳性设计的固有面(无法归属的弹窗
+  不能报)。**发现"第三方预置的 stored 载荷"是架构级新能力**,不在
+  现有 L4_stored(自己写入→自己确认闭环)语义内。
+
+### 3. 验收门形状修正(237 门的可兑现版本)
+
+"登录后 sink 首次被 browser-executed 确认"的正确形状 =
+**扫描器自己写的 stored 载荷在登录视图被确认**。写面已打通:
+`PUT /rest/products/1/reviews` 201(载荷 message,载荷 email 作者;
+note:该端点不接受 POST——Unexpected path 又一次)。渲染确认(产品
+详情面板对全员可见)与扫描臂兑现 = 下一轮开场。
+
+产物:dev/_js_out/findings_p238_payload_sync.json(载荷会话臂,仍
+#/track-result 一条——载荷 email 不在 customer 可见渲染面)、
+p238_admin_sync.json(admin 臂 0 finding=架构边界的测量)、
+p238_token.txt(admin+载荷两份)。
