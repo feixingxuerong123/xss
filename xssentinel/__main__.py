@@ -443,6 +443,18 @@ def build_parser():
                             " endpoints the page itself fetched are scanned"
                             " after the main target (bounded).  Requires"
                             " playwright; sync engine only.")
+    g_det.add_argument("--spa-write-faces", dest="spa_write_faces",
+                       action="store_true",
+                       help="With --discover: drive the rendered SPA's own UI "
+                            "(fill its fields with a marker, click its submit "
+                            "button) and treat the write requests the page "
+                            "emits as OBSERVED write faces, then run the "
+                            "stored round-trip over them.  Opt-in: it clicks "
+                            "real UI, so the button set is deny-listed "
+                            "(delete/logout/reset/cancel...).  Today's SPAs "
+                            "carry no <form action>, so without this the "
+                            "stored layer never engages on them (measured: 0 "
+                            "runs over 60 Juice Shop endpoints).")
     g_det.add_argument("--upload-field", dest="upload_field", default=None,
                        action="append",
                        help="Name of a file-upload form field to multipart-"

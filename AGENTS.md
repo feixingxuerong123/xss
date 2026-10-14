@@ -3232,3 +3232,49 @@ sound 的发现面成立;socket.io 的 POST 被 marker-in-body 过滤天然排�
 (marker + 有界交互 + 请求日志,按 marker-in-body 过滤)→ 把观测到的
 (method, url, field) 三元组交给 stored 层;验收 = Juice Shop 认证态下
 L4_stored 有运行次数且零假阳性 + benchmark 193 例矩阵不破。
+
+## Phase 241:SPA 写面发现落地 —— 240 的缺口补上(stored 家族在现代应用上首次启动)
+
+### 1. 实现(五处,不动判定语义)
+
+1. `dom_engine`:**写面收割**——装 fetch/XHR 请求日志 → 用字段标识
+   (name > formcontrolname > id)给每个文本控件填入 marker → **只点一个**
+   "最像提交"且不在导航栏/否决词表里的按钮 → 按 **body 含 marker** 过滤
+   (socket.io/分析类流量天然被排除)。点击有真实副作用,所以**默认关闭**
+   (`harvest(url, write_faces=False)`),CLI 旗标 `--spa-write-faces`。
+2. **顺带修掉 Phase 196 的一个真缺陷**:名字收割只选 `[name]`,而实测
+   Juice Shop 4 个控件 **0 个带 name**(只有 id)——它对自己要服务的现代
+   应用是瞎的。现在 `name` → `formcontrolname` → `id` 三级,框架生成 id
+   (mat-/cdk-/ng-/input-)不入词表(是噪音)。
+3. **字段归属解析 body 而非控件名**(实测:控件 id `complaintMessage`,
+   API 字段 `message`)——JSON/嵌套 JSON/form 三种形态都解析;嵌套体先看
+   叶子(诚实限制已记:平面注入无法复现嵌套体,确认不到就是确认不到)。
+4. `scanner_stored`:`scan_stored` 增 `data_json`(观测到的写面是
+   application/json,form 编码会静默写不进去 = 必然漏检)+ 新的
+   `scan_spa_write_faces()` 驱动。
+5. `cli_runner`:发现在前、往返在**主扫描之后**(scan_stored 依赖主循环
+   初始化的每轮状态;先前放在 Scanner 构造之后抛异常,又被
+   `--log-level error` 吞掉,表现就是"L4_stored runs: 0"且无任何报错)。
+
+### 2. 验收(Phase 240 定的门:认证态下 L4_stored 要有运行)
+
+Juice Shop admin 会话 + `--discover --spa-write-faces`:
+```
+[*] Discover: 1 SPA write face(s) OBSERVED by driving the page's own UI
+[*] SPA write faces: ran the stored round-trip over 1/1 observed face(s)
+L4_stored runs: 1 | missing: 12        <- 此前 0 runs / 60 全 missing
+findings: 1 requests: 866              <- 唯一 finding 是已知真阳,零假阳性
+```
+观测到的面:`POST /api/Complaints/`,字段 `message`,编码 `json`。
+
+### 3. 门
+
+`tests/test_spa_write_faces.py` 9 例:发现(真面四元组)/否决词表(Delete
+按钮绝不点,服务端日志为证)/opt-out(不开旗标页面零交互)/归属解析 5 例/
+Material 控件命名。**变异反证**:关掉收割 ⇒ 发现用例红。
+全量套件 **202/202 文件全绿**(分四批:48+56+47+51,802+1328+1135+249s,
+零失败;19 个 skip 是环境门)。**本轮的两条 harness 教训**(自己踩的):
+① 批处理运行器**只对失败/重试文件写 .log**,目录里 log 数不是进度——我据此
+误判"全量跑卡死"并**误杀了一次健康的全量跑**(浪费 ~1h),正确判据是等
+完成通知;② 该脚本**把任何 argv 当测试文件过滤器**,`--help` 会直接启动
+一次全量跑。

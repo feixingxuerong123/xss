@@ -882,6 +882,128 @@ _MAX_SEARCH_PARAM_PROBES = 4
 # is actually enabled.
 _DOM_SETTLE_MS = 700
 
+# Phase 241: write-face reaping.  A modern SPA has no <form action> -- its
+# write requests are emitted by component code when the operator clicks
+# something.  So the face is OBSERVED, not inferred: fill the page's named
+# inputs with a marker, click a bounded set of buttons, and keep the
+# requests whose body carries the marker.  Measured on OWASP Juice Shop
+# (Phase 240): 60 endpoints, L4_stored ran 0 times because every form had
+# no action; this probe recovered POST /api/Complaints/ + field
+# "message" from the page's own fetch call.
+#
+# Clicking is a REAL side effect (an admin session's "delete user" button
+# is destructive), so this is opt-in and the button set is deny-listed.
+_WRITE_FACE_MARK = "wf7k"
+_WRITE_FACE_DENY = (
+    "delete", "remove", "logout", "log out", "sign out", "signout",
+    "reset", "clear", "cancel", "close", "discard", "revoke",
+)
+_WRITE_FACE_SETTLE_MS = 900
+_WRITE_FACE_MAX_FACES = 20
+
+# The request log: installed on the page after load and BEFORE any click,
+# so it captures the requests the interaction causes.  Read once, discarded
+# with the page.
+_WRITE_FACE_LOGGER_JS = r"""
+(function(){
+  if (window.__wf_log) { return; }
+  window.__wf_log = [];
+  var push = function(kind, method, url, body, ct){
+    try {
+      window.__wf_log.push({kind: kind, method: String(method||'GET').toUpperCase(),
+        url: String(url||''), body: String(body||'').slice(0, 400),
+        ct: String(ct||'')});
+    } catch(e){}
+  };
+  var of = window.fetch;
+  window.fetch = function(input, init){
+    try {
+      var u = (typeof input === 'string') ? input : (input && input.url);
+      var b = (init && init.body !== undefined && init.body !== null)
+        ? (typeof init.body === 'string' ? init.body : '[nonstring]')
+        : '';
+      var h = (init && init.headers) ? init.headers : null;
+      var ct = (h && (h.get ? h.get('content-type') : h['Content-Type'])) || '';
+      push('fetch', (init && init.method) || 'GET', u, b, ct);
+    } catch(e){}
+    return of.apply(this, arguments);
+  };
+  var oo = XMLHttpRequest.prototype.open;
+  var os = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function(m, u){ this.__wf_m = m; this.__wf_u = u; return oo.apply(this, arguments); };
+  XMLHttpRequest.prototype.send = function(b){
+    try {
+      var ct = '';
+      try { ct = this.getResponseHeader('content-type') || ''; } catch(e){}
+      push('xhr', this.__wf_m, this.__wf_u,
+           (typeof b === 'string' ? b : ''), ct);
+    } catch(e){}
+    return os.apply(this, arguments);
+  };
+})();
+"""
+
+# Fills every named text control with a marker derived from its field name,
+# so a body can be attributed to the field that carried it.  The harness
+# flag mirrors Phase 193's interaction dispatch: our own writes must not be
+# recorded as page-initiated script execution.
+_WRITE_FACE_FILL_JS = r"""
+(function(mark){
+  var out = [];
+  var ctrls = document.querySelectorAll(
+    "input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea");
+  ctrls.forEach(function(el){
+    var id = el.getAttribute('name') || el.getAttribute('formcontrolname')
+             || el.id || '';
+    if (!id) return;
+    var v = mark + String(id).replace(/[^A-Za-z0-9]/g, '');
+    try { el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); } catch(e){}
+    out.push(String(id));
+  });
+  try { window.__xss_dom_harness = 1; } catch(e){}
+  return out;
+})(%s)
+"""
+
+# Picks and clicks ONE button -- the most submit-like one outside the
+# navigation chrome.  Phase 241: clicking several in a loop was measured to
+# be wrong twice over: the first six buttons on a Material page are the nav
+# bar (so the submit button was never reached), and an SPA navigates away
+# after the first click anyway.  One click, best candidate, is both safer
+# and sufficient -- the log is read after it.
+_WRITE_FACE_PICK_JS = r"""
+(function(deny){
+  var btns = Array.from(document.querySelectorAll(
+    "button, [role=button], input[type=submit]"));
+  var SUBMIT = ['send', 'submit', 'save', 'post', 'apply', 'confirm',
+                'create', 'add', 'register', 'sign up', 'update'];
+  var best = null, bestScore = -1;
+  btns.forEach(function(b){
+    if (b.disabled) return;
+    if (b.closest('nav, header, mat-toolbar, mat-drawer, .navbar, footer')) return;
+    var txt = ((b.textContent || '') + ' ' +
+               (b.getAttribute('aria-label') || '') + ' ' +
+               (b.getAttribute('title') || '')).toLowerCase();
+    for (var d = 0; d < deny.length; d++) {
+      if (txt.indexOf(deny[d]) >= 0) return;      // deny-listed: never
+    }
+    var score = 0;
+    for (var s = 0; s < SUBMIT.length; s++) {
+      if (txt.indexOf(SUBMIT[s]) >= 0) { score += 10; break; }
+    }
+    if ((b.getAttribute('type') || '') === 'submit') score += 5;
+    if (b.tagName === 'MAT-FLAT-BUTTON' || b.tagName === 'MAT-RAISED-BUTTON'
+        || b.tagName === 'MAT-BUTTON' || b.tagName === 'BUTTON') score += 2;
+    if (b.closest('form')) score += 3;
+    if (score > bestScore) { bestScore = score; best = b; }
+  });
+  if (!best) return '';
+  try { window.__xss_dom_harness = 1; best.click(); } catch(e){}
+  try { window.__xss_dom_harness = 0; } catch(e){}
+  return ((best.textContent || '').trim().slice(0, 40) || '(icon)');
+})(%s)
+"""
+
 # Phase 147: total wall-clock budget for probing ONE url.
 #
 # Each goto probe waits up to ``timeout`` seconds for its own navigation, so
@@ -1142,7 +1264,129 @@ class DynamicDomAnalyzer:
         # of any third-party origin the page embeds.
         self.auth_local_storage: dict = dict(auth_local_storage or {})
 
-    def harvest(self, url: str) -> dict:
+    @staticmethod
+    def _marker_field(body: str, marker: str) -> str:
+        """The API field that carried the marker, parsed out of the body.
+
+        JSON and form bodies both work, and a wrong answer here is worse
+        than none: the stored layer injects INTO this field name, and the
+        control's own id is often not the API field (Juice Shop: control id
+        "complaintMessage", API field "message").
+        """
+        if not body or marker not in body:
+            return ""
+        import json as _json
+        from urllib.parse import parse_qs
+        text = body.strip()
+        if text[:1] in ("{", "["):
+            try:
+                data = _json.loads(text)
+            except Exception:
+                data = None
+            if isinstance(data, dict):
+                # Nested leaves are checked BEFORE the top level: a marker
+                # inside {"user":{"bio":...}} also matches str({"bio":...}),
+                # and the leaf is where the marker actually travelled.
+                # (Honest limit, recorded: the stored layer injects a flat
+                # {field: payload} body, so a nested face may not reproduce
+                # the shape on injection -- the round-trip then confirms
+                # nothing, which is the correct outcome.)
+                for k, v in data.items():
+                    if isinstance(v, dict):
+                        for k2, v2 in v.items():
+                            if marker in str(v2):
+                                return str(k2)
+                for k, v in data.items():
+                    if marker in str(v):
+                        return str(k)
+        try:
+            for k, vals in parse_qs(text, keep_blank_values=True).items():
+                if any(marker in str(v) for v in vals):
+                    return str(k)
+        except Exception:
+            pass
+        return ""
+
+    def _reap_write_faces(self, page, page_url: str, host: str) -> list:
+        """Phase 241: observe the write requests the page emits for itself.
+
+        Fills every named text control with a marker derived from the field
+        name, clicks a deny-list-filtered bounded set of buttons, and keeps
+        the requests whose BODY carries the marker.  Attribution is by
+        marker presence (the socket.io/analytics traffic that also flows
+        through has no marker), so what comes back is evidence, not a guess.
+
+        Returns ``[{"method","url","field","encoding"}]``, same-origin only.
+        """
+        import json as _json
+        from urllib.parse import urljoin, urlparse
+        faces: list = []
+        try:
+            page.evaluate(_WRITE_FACE_LOGGER_JS)
+        except Exception as e:
+            _log.debug("dom: write-face logger install failed (%s)",
+                       type(e).__name__, exc_info=True)
+            return faces
+        try:
+            filled = page.evaluate(
+                _WRITE_FACE_FILL_JS % _json.dumps(_WRITE_FACE_MARK))
+        except Exception as e:
+            _log.debug("dom: write-face fill failed (%s)",
+                       type(e).__name__, exc_info=True)
+            return faces
+        if not filled:
+            return faces
+        try:
+            clicked = page.evaluate(
+                _WRITE_FACE_PICK_JS % _json.dumps(list(_WRITE_FACE_DENY)))
+            page.wait_for_timeout(_WRITE_FACE_SETTLE_MS)
+            if clicked:
+                _log.debug("dom: write-face probe clicked %r on %s",
+                           clicked, page_url)
+        except Exception as e:
+            _log.debug("dom: write-face interaction failed (%s)",
+                       type(e).__name__, exc_info=True)
+        try:
+            log = page.evaluate("window.__wf_log || []") or []
+        except Exception:
+            log = []
+        if not isinstance(log, list):
+            return faces
+        seen: set = set()
+        for entry in log:
+            if not isinstance(entry, dict):
+                continue
+            body = entry.get("body") or ""
+            if _WRITE_FACE_MARK not in body:
+                continue                     # not our write
+            method = (entry.get("method") or "GET").upper()
+            if method in ("GET", "HEAD", "OPTIONS"):
+                continue                     # a read, not a write face
+            try:
+                abs_url = urljoin(page_url, entry.get("url") or "")
+                p = urlparse(abs_url)
+            except Exception:
+                continue
+            if p.scheme not in ("http", "https") or p.netloc.lower() != host:
+                continue                     # same-origin rule (Phase 176l)
+            field = self._marker_field(body, _WRITE_FACE_MARK)
+            if not field:
+                for name in filled:
+                    if name and name in body:
+                        field = name
+                        break
+            encoding = "json" if body.lstrip()[:1] in ("{", "[") else "form"
+            key = (method, abs_url, field, encoding)
+            if key in seen:
+                continue
+            seen.add(key)
+            faces.append({"method": method, "url": abs_url, "field": field,
+                          "encoding": encoding})
+            if len(faces) >= _WRITE_FACE_MAX_FACES:
+                break
+        return faces
+
+    def harvest(self, url: str, write_faces: bool = False) -> dict:
         """Phase 196: render ``url`` once and harvest the input face the
         RENDERED page exposes.
 
@@ -1221,10 +1465,23 @@ class DynamicDomAnalyzer:
 (function(){
   var names = [];
   try {
+    // Phase 241 fix: formcontrolname too.  Angular template-driven forms
+    // bind controls by formcontrolname and often carry no name attribute
+    // at all -- measured on Juice Shop (4 controls, 0 with name), where
+    // the name-only selector made this harvest blind on a modern Material
+    // app, which is exactly what it exists for.  ids are NOT collected:
+    // mat-input-1 in a mining wordlist is noise.
     document.querySelectorAll(
-      "input[name],textarea[name],select[name],button[name]"
+      "input[name],textarea[name],select[name],button[name],"
+      + "input[formcontrolname],textarea[formcontrolname],"
+      + "select[formcontrolname],input[id],textarea[id],select[id]"
     ).forEach(function(e){
-      var n = e.getAttribute("name");
+      var n = e.getAttribute("name") || e.getAttribute("formcontrolname");
+      if (!n) {
+        n = e.getAttribute("id") || '';
+        // Framework-generated ids are noise in a mining wordlist.
+        if (/^(mat|cdk|ng|input|elec)-/i.test(n)) return;
+      }
       if (n) names.push(n);
     });
   } catch(e) {}
@@ -1246,12 +1503,20 @@ class DynamicDomAnalyzer:
 """)
             except Exception:
                 return empty
+            faces: list = []
+            if write_faces:
+                # Phase 241: opt-in (clicking real UI has side effects).
+                from urllib.parse import urlparse as _up
+                faces = self._reap_write_faces(
+                    page, page.url, _up(url).netloc.lower())
         finally:
             try:
                 page.close()
             except Exception:
                 pass
-        return _normalize_harvest(raw, url)
+        result = _normalize_harvest(raw, url)
+        result["write_faces"] = faces
+        return result
 
     @staticmethod
     def available() -> bool:

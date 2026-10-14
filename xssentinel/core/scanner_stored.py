@@ -44,7 +44,8 @@ class StoredBlindMixin:
     def scan_stored(self, inject_url: str, view_url: str | None = None,
                     method: str = "POST", param: str = "q",
                     req: Requester | None = None,
-                    fresh_session: bool = False):
+                    fresh_session: bool = False,
+                    data_json: bool = False):
         """Inject a payload, then re-fetch a 'view' page to detect persisted
         (stored) XSS. The view page must render previously stored entries.
 
@@ -130,7 +131,15 @@ class StoredBlindMixin:
                 seen_variants.add(key)
                 try:
                     if method.upper() == "POST":
-                        req.request(method, inject_url, data={param: variant})
+                        # Phase 241: data_json sends the injection as a JSON
+                        # body, matching the encoding the page itself used
+                        # for this field (an observed SPA write face).
+                        if data_json:
+                            req.request(method, inject_url,
+                                        json={param: variant})
+                        else:
+                            req.request(method, inject_url,
+                                        data={param: variant})
                     else:
                         req.request(method, inject_url, params={param: variant})
                     self._bump()
@@ -190,6 +199,41 @@ class StoredBlindMixin:
                                   "snippet": _safe_snippet(vresp.text, token)}}))
                     return True
         return False
+
+    def scan_spa_write_faces(self, faces: list, page_url: str,
+                             req: Requester | None = None) -> list:
+        """Phase 241: run the stored round-trip over OBSERVED SPA write faces.
+
+        ``faces`` are the triples the browser harvest observed: the page
+        itself emitted ``(method, url, field)`` while we were driving its
+        own UI, so these are evidence, not guesses.  Each face is injected
+        and then viewed at ``page_url`` -- the page that owns the form --
+        which keeps scan_stored's honest same-session self-view downgrade
+        (medium confidence, explicit note) instead of inventing persistence
+        we did not prove.
+
+        Returns the faces that were actually run.
+        """
+        ran: list = []
+        req = req or self.req
+        for face in faces or []:
+            if not isinstance(face, dict):
+                continue
+            url = face.get("url")
+            field = face.get("field")
+            method = (face.get("method") or "POST").upper()
+            if not url or not field or method in ("GET", "HEAD", "OPTIONS"):
+                continue
+            encoding = (face.get("encoding") or "form").lower()
+            try:
+                self.scan_stored(url, view_url=page_url, method=method,
+                                 param=field, req=req,
+                                 data_json=(encoding == "json"))
+                ran.append(face)
+            except Exception as e:
+                _log.warning("spa write face %s %s (%s) failed: %s",
+                             method, url, field, e, exc_info=self.verbose)
+        return ran
 
     @staticmethod
     def _fresh_session_view_req(req):

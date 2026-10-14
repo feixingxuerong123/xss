@@ -410,6 +410,7 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
     # target.  Best-effort: a missing browser or a dead page degrades to
     # the static wordlist, never to a failed scan.
     _discovered_urls: list[str] = []
+    _spa_write_faces: list = []
     if getattr(args, "discover", False):
         try:
             from .core.dom_engine import DynamicDomAnalyzer
@@ -419,7 +420,10 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
                                        auth_cookies=_c or [],
                                        auth_local_storage=_ls or {})
             if _disc.available():
-                _res = _disc.harvest(base_url)
+                _res = _disc.harvest(
+                    base_url,
+                    write_faces=bool(getattr(args, "spa_write_faces",
+                                             False)))
                 _names = _res.get("names") or []
                 if _names:
                     _param_wl = list(dict.fromkeys(
@@ -442,6 +446,11 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
                     print(f"[*] Discover: {len(_discovered_urls)} same-origin "
                           f"endpoint(s) the page itself fetched -- they will "
                           f"be scanned after the main target")
+                _spa_write_faces = _res.get("write_faces") or []
+                if _spa_write_faces:
+                    print(f"[*] Discover: {len(_spa_write_faces)} SPA write "
+                          f"face(s) OBSERVED by driving the page's own UI "
+                          f"(the stored round-trip will run over them)")
             else:
                 print("[!] Discover: playwright/chromium not available -- "
                       "continuing with the static wordlist")
@@ -473,6 +482,7 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
     # Phase 46: JSON-carrier mode (see _run_scan docstring above).
     if json_body is not None:
         scanner.json_body = json_body
+
 
     # Fuzzer pre-flight (Phase 17 + Phase 22-4): if --fuzz is set, run the
     # response-difference fuzzer on the endpoint's params before the main
@@ -591,6 +601,22 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
     # Phase 44 standalone fast checks (--sqli-check / --check-outdated-js).
     _maybe_run_fast_checks(args, requester, base_url, args.method,
                            params, data, scanner.findings)
+
+    # Phase 241: run the stored round-trip over the SPA write faces
+    # observed while driving the rendered page (opt-in via
+    # --spa-write-faces).  It lives HERE, after the main scan, because
+    # scan_stored needs the per-scan state the main loop initialises -- an
+    # earlier placement (right after Scanner construction) raised and the
+    # warning was swallowed by --log-level error, which is exactly how the
+    # first acceptance run showed 'L4_stored runs: 0' with no error text.
+    if _spa_write_faces:
+        try:
+            ran = scanner.scan_spa_write_faces(_spa_write_faces, base_url)
+            print(f"[*] SPA write faces: ran the stored round-trip over "
+                  f"{len(ran)}/{len(_spa_write_faces)} observed face(s)")
+        except Exception as e:
+            _log.warning("SPA write-face round-trip failed (continuing): %s",
+                         e, exc_info=args.verbose)
 
     if args.stored_inject:
         if getattr(args, "stored_dom", False):

@@ -54,6 +54,20 @@
 
 ### Fixed
 
+- **SPA 写面发现(`--spa-write-faces`,Phase 241)**:现代 SPA 的表单没有
+  `action` 属性——写请求由组件代码发出,于是整个 stored 家族在现代应用上
+  从不启动(实测:Juice Shop 60 端点里 **L4_stored 运行 0 次**)。新开关让
+  扫描器**驱动页面自己的 UI**(按字段标识填 marker、点一个最像提交的按钮,
+  否决 delete/logout/reset/cancel),把 **body 含 marker 的请求**当作
+  **观测到的写面**(method/url/field/encoding),再对它们跑 stored 往返。
+  **opt-in**:点击真实 UI 有副作用,默认关闭。验收:同一靶上 L4_stored
+  由 0 次变为 1 次运行、零假阳性;离线门 9 例含否决词表/opt-out/归属解析
+  与变异反证。
+- **顺带修复:Phase 196 的名字收割对现代应用是瞎的**(它只选 `[name]`,
+  而实测 Juice Shop 4 个控件 **0 个带 name**)。现在 `name` →
+  `formcontrolname` → `id` 三级,框架生成的 id(mat-/cdk-/ng-/input-)
+  不进词表。
+
 - **auth-aware 浏览器桥接补上确认层(Phase 237,236 量出的缺口的修复)**:
   `verify_headless`(逐 finding 的浏览器确认)现在接受 `auth_local_storage`
   并以 origin-scoped init script 种子——此前登录态反射 sink 的确认页面

@@ -777,7 +777,11 @@ ephemeral 绑定把机制本身去掉了。
         localStorage 种子[4 调用点接线 + 种子正反证测试];管线本体 Phase 150
         早已建成[--browser-local-storage],236 的 None 是操作者没用它;
         真靶实锤 localStorage 带上 JWT)
-新增(最高优先): **SPA 写面发现**(Phase 240 在真实靶上量到的最大缺口:
+已完成: **SPA 写面发现**(Phase 241 落地:`--spa-write-faces`[opt-in]驱动
+        页面自己的 UI,把 body 含 marker 的请求当观测写面,交给 stored 层跑
+        往返;同一靶上 L4_stored 由 **0 次 → 1 次运行**、零假阳性;离线门 9 例
+        含否决词表/opt-out/变异反证;顺带修掉 Phase 196 名字收割对 Material
+        应用失效的缺陷)。原始测量:Phase 240 在真实靶上量到的最大缺口:
         认证态 --discover 跑 60 端点,**L4_stored/L4_stored_dom/L4_second_order
         0 次运行、L9_form_miner 0 次**;根因实测=Angular 表单无 action 属性,
         写面只存在于应用代码)。**修复可行性已证明**:marker 驱动交互让页面
