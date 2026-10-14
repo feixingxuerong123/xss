@@ -3105,3 +3105,39 @@ localStorage key 需可配)。验收:登录态下 DOM 引擎能看到登录后�
 (以 Juice Shop 为靶:登录后可达的 sink 至少有一条被 browser-executed 确认,
 且零假阳性不破)。这是 auth-aware 主张(项目验收基线第一条)第一次被
 端到端量化——HTTP 层兑现了,浏览器层还没有。
+
+## Phase 237:auth-aware 浏览器桥接落地 —— 确认层种子 + 既有管线的重新发现
+
+### 1. 侦察的教训:缺口比 Phase 236 写的小,但更隐蔽
+
+动手前 grep 全链发现:**桥接管线 Phase 150 早已建完**——CLI 已有
+`--browser-local-storage K=V`(→ auth_state[2] → Scanner.auth_local_storage
+→ DOMEngine 的 origin-scoped init script,analyze/harvest 两处都消费)。
+236 的 localStorage None 是因为**操作者(我)不知道要用它**——只给了
+--login-token。真正缺的一层:**verify_headless(逐 finding 的确认)没有
+种子**——登录态反射 sink 的确认页面仍是匿名渲染。
+
+### 2. 本轮改动(小而准)
+
+- `verifier.verify_headless` 加 `auth_local_storage` 参数:new_page 后
+  init script 种子(origin-scoped,镜像 dom_engine 的 Phase 150 模式);
+- 4 个调用点接线(scanner.py ×3 缩进各异、async_scanner_verify ×1);
+- **CLI 不加新参数、--login-token 不自动猜 key**:前端的 localStorage key
+  是靶特定的(Juice Shop 用 "token"),自动猜错是静默 FN——操作者显式
+  `--browser-local-storage token=<jwt>`(已在 236/237 的真靶跑法里验证)。
+- 测试 `tests/test_auth_browser_bridge.py` 4 例:**种子正反证**(fixture
+  页面只在 localStorage 有会话 token 时 alert;种→confirmed,不种→不
+  confirmed,证明种子是承重的不是装饰)+ 双引擎构造接线。**fixture 自己
+  先踩了 %r 的 bytes repr 陷阱**(b'"T"' 进 JS 成 ReferenceError)——
+  改 replace 避开 % 格式化。
+
+### 3. 真靶证据
+
+- 动态实锤:扫描器同款 init script 下,`localStorage.token` = **JWT 全文**
+  (236 时是 None)——前端 JS 可读,扫描进入登录视图;
+- seed 臂(--login-token + --browser-local-storage token=JWT)完成:
+  1 条 dom_dynamic high browser-executed(与匿名同 URL——Juice Shop 的
+  fragment sink 在登录视图下不变,该靶登录后无新增可确认 sink);
+- **诚实记账**:验收门"登录后 sink 首次被 browser-executed 确认"在本靶
+  上无对象可确认(登录后挑战多为 stored/逻辑型,需要注入式 setup——
+  载荷用户名注册是下一个实验)。桥接层本身已被 4/4 测试 + 动态实锤锁定。

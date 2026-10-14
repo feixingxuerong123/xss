@@ -54,6 +54,15 @@
 
 ### Fixed
 
+- **auth-aware 浏览器桥接补上确认层(Phase 237,236 量出的缺口的修复)**:
+  `verify_headless`(逐 finding 的浏览器确认)现在接受 `auth_local_storage`
+  并以 origin-scoped init script 种子——此前登录态反射 sink 的确认页面
+  仍按匿名视图渲染(Phase 236 实测 localStorage.token=None)。DOM 引擎侧
+  的同款管线(Phase 150 的 `--browser-local-storage`)原样可用,操作者显式
+  传 `--browser-local-storage token=<jwt>`(key 按靶前端而定,不自动猜——
+  猜错是静默 FN)。真靶实锤:同款 init script 下 localStorage 带上 JWT,
+  前端 JS 可读。测试 4 例含种子正反证(种→confirmed,不种→不 confirmed)。
+
 - **被动代理:未超限 body 的慢速读也钉死 handler(Phase 229,227 的残留)**:
   `_read_body` 的未超限 Content-Length 读同样只有字节前提——声明 1MB 却只吐
   100 字节的 trickler 曾让 handler **永久**阻塞在 `rfile.read(length)`

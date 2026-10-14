@@ -60,7 +60,8 @@ def scanner(monkeypatch):
     s.req = _Req()
     calls: list = []
 
-    def _fake_verify(url, method, params, data, headers, token, timeout=20):
+    def _fake_verify(url, method, params, data, headers, token,
+                     timeout=20, auth_local_storage=None):
         calls.append({"url": url, "params": params, "token": token})
         return {"available": True, "confirmed": True, "outcome": "fired",
                 "detail": "dialog fired"}

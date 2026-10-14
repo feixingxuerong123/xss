@@ -1157,7 +1157,8 @@ def _mxss_confirm(response_text: str, token: str, idx: int) -> dict | None:
 
 def verify_headless(url: str, method: str, params: dict | None,
                     data: dict | None, headers: dict | None,
-                    token: str, timeout: int = 20) -> dict:
+                    token: str, timeout: int = 20,
+                    auth_local_storage: dict | None = None) -> dict:
     """Best-effort headless confirmation via Playwright. Returns status dict.
 
     For GET: encode params into the URL, set extra HTTP headers, then navigate.
@@ -1166,6 +1167,13 @@ def verify_headless(url: str, method: str, params: dict | None,
 
     Phase 38 (P1-6): reuses a thread-bound shared Chromium instead of
     launching a fresh browser for every confirmation (~1-2s saved each).
+
+    Phase 237: ``auth_local_storage`` (key -> value) is seeded via an init
+    script SCOPED to the target origin, mirroring dom_engine's Phase 150
+    session replication.  Without it a SPA frontend that reads its session
+    from localStorage renders the ANONYMOUS view during confirmation -- the
+    Phase 236 Juice Shop measurement (localStorage.token = None under
+    --login-token) is exactly this hole, on the confirmation layer too.
     """
     try:
         from .dom_engine import get_shared_browser
@@ -1179,6 +1187,19 @@ def verify_headless(url: str, method: str, params: dict | None,
     try:
         browser = get_shared_browser()
         page = browser.new_page()
+        if auth_local_storage:
+            # Seed BEFORE navigation, scoped to the target origin (an init
+            # script runs in every frame; localStorage is per-origin).
+            import json as _json
+            from urllib.parse import urlparse as _up
+            origin = "{0.scheme}://{0.netloc}".format(_up(url))
+            pairs = "; ".join(
+                "try { window.localStorage.setItem(%s, %s); } catch (e) {}"
+                % (_json.dumps(k), _json.dumps(v))
+                for k, v in auth_local_storage.items())
+            page.add_init_script(
+                "if (location.origin === %s) { %s }"
+                % (_json.dumps(origin), pairs))
         fired: list[str] = []
 
         def on_dialog(dialog):

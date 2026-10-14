@@ -103,7 +103,8 @@ class AsyncHeadlessVerifyMixin:
                     params=None if is_body else {param: payload},
                     data={param: payload} if is_body else None,
                     headers=self._verify_headers(),
-                    token=token))
+                    token=token,
+                    auth_local_storage=self.auth_local_storage))
         except Exception as e:
             _log.warning("headless verification failed for %s: %s",
                          url, e, exc_info=getattr(self, "verbose", False))

@@ -46,7 +46,8 @@ def _scanner(monkeypatch, findings, verifier=None, cap=1, **kw):
     calls = {"n": 0, "args": [], "max_concurrent": 0, "_live": 0}
     lock = threading.Lock()
 
-    def fake_verify(url, method, params, data, headers, token, timeout=20):
+    def fake_verify(url, method, params, data, headers, token,
+                    timeout=20, auth_local_storage=None):
         with lock:
             calls["n"] += 1
             calls["_live"] += 1
