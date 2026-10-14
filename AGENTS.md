@@ -3490,3 +3490,24 @@ discover 可见(`/api/notes` 作为同源端点被扫),经典端点扫描同样�
 路径),重写成"一个外壳 + 真哈希路由"。
 全量套件 **206/206 文件全绿**(分四批:49+58+49+50,722+1076+1958+289s,
 零失败;12 个 skip 是环境门)。
+
+## Phase 248:路由收割修复的真靶验证(Juice Shop 应用根,正常调用)
+
+Phase 247 的路由收割是在 fixture 上量出来并修的;本轮在**真实靶的正常调用
+方式**上验证:CLI 指向 **Juice Shop 应用根**(不是 `/#/complain`)+
+`--discover --spa-write-faces` + 认证桥接:
+
+```
+[*] Discover: 6 hash route(s) / 44 same-origin endpoint(s) / 5 bundle-declared
+[*] Discover: 1 SPA write face(s) OBSERVED by driving the page's own UI
+[*] SPA write faces: ran the stored round-trip over 1/1 observed face(s)
+L4_stored runs: 1        findings: 1 (dom_dynamic high) -- 零假阳性
+```
+
+**修复前(247 的测量)同一调用 = 0 个写面**:基页 `/` 没有任何输入控件,写面在
+路由上。**修复后 = 1 个**,往返正常跑。即"指向应用根"这个**正常调用方式**从
+完全失明变成可用——这正是 247 修的那个缺口在真靶上的确认。
+
+stored finding 仍为 0:**诚实**——Juice Shop 对 complaint message 做转义
+(239 在同一处实测过同一转义),靶上没有可确认对象;机制本身已被 247 的 CLI 级门
+锁定。

@@ -792,6 +792,10 @@ ephemeral 绑定把机制本身去掉了。
         看不见它;观察器严格区分 fired(执行)/rendered(仅投递),只有 fired 转
         finding,且证据进 headless 字段供分级。**JS 语义实测**:innerHTML 插入的
         `<script>` 按规范不执行(真正让 SPA 查看页弹的是 `"><img onerror=...>`)。
+        **真靶验证(Phase 248)**:CLI 指向 Juice Shop **应用根**(正常调用)+
+        `--discover --spa-write-faces` + 认证 ⇒ **1 个写面被路由收割观测到**
+        (修复前同一调用 = 0)、往返运行、L4_stored 1 次、零假阳性;stored 0 条是
+        靶的事实(complaint 被转义,239 实测过),机制由 247 的 CLI 门锁定。
         **CLI 级验收门 + 路由收割(Phase 247)**:`XSSENTINEL_STORED_E2E=1` 三例
         (全管线确认 / 无 discover 零 / 无认证种子零);**242 的"多路由收割负结果"
         被修正**——该问的不是"能多几个写面"而是"主写面是否就在路由上"(实测:
