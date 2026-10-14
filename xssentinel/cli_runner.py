@@ -411,6 +411,7 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
     # the static wordlist, never to a failed scan.
     _discovered_urls: list[str] = []
     _spa_write_faces: list = []
+    _spa_routes: list[str] = []
     if getattr(args, "discover", False):
         try:
             from .core.dom_engine import DynamicDomAnalyzer
@@ -436,6 +437,7 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
                 # first; the rest stay informational (see _discover_scan_order
                 # for the measurement that reversed my first ordering).
                 _routes = _res.get("routes") or []
+                _spa_routes = list(_routes)
                 if _routes:
                     _discovered_urls = _discover_scan_order(_routes,
                                                            _discovered_urls)
@@ -611,7 +613,12 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
     # first acceptance run showed 'L4_stored runs: 0' with no error text.
     if _spa_write_faces:
         try:
-            ran = scanner.scan_spa_write_faces(_spa_write_faces, base_url)
+            # Phase 243: the discovered routes are the VIEWER candidates --
+            # on an SPA the stored payload becomes visible on another route,
+            # not on the write page, so viewing only the write page made the
+            # medium self-view downgrade the common case by construction.
+            ran = scanner.scan_spa_write_faces(
+                _spa_write_faces, base_url, view_urls=_spa_routes[:8])
             print(f"[*] SPA write faces: ran the stored round-trip over "
                   f"{len(ran)}/{len(_spa_write_faces)} observed face(s)")
         except Exception as e:

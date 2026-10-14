@@ -45,7 +45,8 @@ class StoredBlindMixin:
                     method: str = "POST", param: str = "q",
                     req: Requester | None = None,
                     fresh_session: bool = False,
-                    data_json: bool = False):
+                    data_json: bool = False,
+                    extra_view_urls: list | None = None):
         """Inject a payload, then re-fetch a 'view' page to detect persisted
         (stored) XSS. The view page must render previously stored entries.
 
@@ -58,6 +59,9 @@ class StoredBlindMixin:
         * ``fresh_session=True`` re-fetches the view page from a cookie-free
           clone (same auth headers, no session cookies) -- if the payload is
           still rendered, persistence is proven from an independent viewer.
+        * Phase 243: ``extra_view_urls`` are additional viewer pages tried
+          in order after the primary one (deduped, capped at 9 total).
+          Stored XSS is about the payload being visible to OTHER viewers.
         * When the view page is the inject page itself (no explicit
           --stored-view), the finding is downgraded to confidence=medium
           with an explicit "same-session self-view" note, so operators can
@@ -156,13 +160,36 @@ class StoredBlindMixin:
                     # `verify_semantic` then could not find the newer token, and
                     # the whole stored pass could report "not stored" having
                     # really tested one payload out of ~n.
-                    vresp = view_req.get(view_url, cache_get=False)
-                    self._bump()
+                    # Phase 243: the primary view first, then the extra
+                    # candidates (deduped, capped).  The first one that
+                    # renders the token is the viewer page that proves
+                    # persistence -- which is the whole point of stored XSS:
+                    # on an SPA the viewer is usually another route, so the
+                    # self-view downgrade used to be the common case BY
+                    # CONSTRUCTION rather than by evidence.
+                    views = [view_url]
+                    for u in (extra_view_urls or []):
+                        if u and u not in views and len(views) < 9:
+                            views.append(u)
+                    vresp = None
+                    v = None
+                    hit_view = None
+                    for cand in views:
+                        try:
+                            vresp = view_req.get(cand, cache_get=False)
+                            self._bump()
+                        except Exception:
+                            continue
+                        cand_v = verifier.verify_semantic(
+                            vresp.text, token,
+                            response_headers=dict(vresp.headers))
+                        if cand_v.get("confirmed"):
+                            v, hit_view = cand_v, cand
+                            break
                 except Exception:
                     continue
-                v = verifier.verify_semantic(vresp.text, token,
-                                             response_headers=dict(vresp.headers))
-                if v["confirmed"]:
+                view_url = hit_view or view_url
+                if v is not None and v.get("confirmed"):
                     if fresh_session and view_req is not req:
                         confidence = "high"
                         note = ("persistence CONFIRMED from a fresh "
@@ -201,7 +228,8 @@ class StoredBlindMixin:
         return False
 
     def scan_spa_write_faces(self, faces: list, page_url: str,
-                             req: Requester | None = None) -> list:
+                             req: Requester | None = None,
+                             view_urls: list | None = None) -> list:
         """Phase 241: run the stored round-trip over OBSERVED SPA write faces.
 
         ``faces`` are the triples the browser harvest observed: the page
@@ -228,7 +256,8 @@ class StoredBlindMixin:
             try:
                 self.scan_stored(url, view_url=page_url, method=method,
                                  param=field, req=req,
-                                 data_json=(encoding == "json"))
+                                 data_json=(encoding == "json"),
+                                 extra_view_urls=list(view_urls or []))
                 ran.append(face)
             except Exception as e:
                 _log.warning("spa write face %s %s (%s) failed: %s",

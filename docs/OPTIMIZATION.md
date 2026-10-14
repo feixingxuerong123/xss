@@ -782,6 +782,12 @@ ephemeral 绑定把机制本身去掉了。
         往返;同一靶上 L4_stored 由 **0 次 → 1 次运行**、零假阳性;离线门 9 例
         含否决词表/opt-out/变异反证;顺带修掉 Phase 196 名字收割对 Material
         应用失效的缺陷)。原始测量:Phase 240 在真实靶上量到的最大缺口:
+        **跨页持久性已实现(Phase 243)**:SPA 写面往返的视图不再只有写面自己,
+        `--discover` 发现的路由作为候选视图,首个渲染出 token 的页面即证明
+        持久性(high 置信);真靶(Juice Shop)机制跑通但该应用对 complaint
+        转义 ⇒ 无可确认对象,如实记账。**async 无需跟进**:矩阵里 stored/so2/
+        scn 全是 engines:['sync'],async 本就没有 stored 层,241 只接 sync
+        符合架构(负结果记账,免得日后误修)。
         **跨路由收割实测为负结果**(Phase 242:10 条路由共 2 个写面,多出的
         那个是认证端点,检测价值低)⇒ 暂不实现,不为构建而构建。
         认证态 --discover 跑 60 端点,**L4_stored/L4_stored_dom/L4_second_order

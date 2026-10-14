@@ -3312,3 +3312,37 @@ ruff 全绿;真靶复测:complain 仍 1 面、login 1 面、forgot-password 0 �
 (此前是"点了个没用的图标")。
 全量套件 **202/202 文件全绿**(分四批:48+56+47+51,473+950+1500+276s,
 零失败;15 个 skip 是环境门)。
+
+## Phase 243:stored 的另一半 —— 跨页持久性证明(以及一条"不是缺口"的负结果)
+
+### 0. 先排除一个假缺口:async 不是 parity 漏项
+
+矩阵里全部 stored/so2/scn 用例都是 `engines: ['sync']`,async 引擎**本就没有
+stored 层**(只有 stored_upload)。所以 241 只接 sync 是符合架构的,**不修**
+——记在册,免得日后有人去"补"一个不存在的 parity 缺口。
+
+### 1. 问题:自视降级是**结构性的**,不是证据
+
+241 的往返把视图页设成写面自己 ⇒ 在 SPA 上答案**永远**是 medium 的
+"same-session self-view"。那不是关于应用的证据,是关于"我们恰好看了哪里"的
+证据。stored XSS 的定义就是**被别人看到**,而在 SPA 上别人看的是**另一条路由**。
+
+**修法**:`scan_stored` 增 `extra_view_urls`(去重,总数封顶 9)——注入后依次
+访问候选视图,**首个渲染出 token 的页面就是持久性的证人**(high 置信 + proof
+记录该视图 URL);`scan_spa_write_faces` 接受 `view_urls`,runner 把
+`--discover` 发现的哈希路由(前 8 条)传进去。
+
+### 2. 门
+
+`tests/test_spa_stored_persistence.py` 3 例(写页 + **原样渲染**的查看页 ⇒
+high 置信且 proof 指向该视图;**转义**查看页 ⇒ 一条 finding 都不出;
+无候选视图 ⇒ 不得出现 high 置信)。**变异反证**:关掉额外视图 ⇒ 正例红。
+相关回归 29 passed;ruff 净。
+
+### 3. 真靶:机制跑通,靶上没有可确认的东西(诚实)
+
+Juice Shop 认证态:观测写面 1 → 往返 1/1 → **L4_stored 运行 1 次** →
+**stored finding 0 条**——该应用对 complaint 做了转义(Phase 239 在同一处
+实测过同一转义)。即机制可用而该靶无可确认对象,如实记账。
+全量套件 **203/203 文件全绿**(分四批:48+57+47+51,407+895+1868+828s,
+零失败;17 个 skip 是环境门)。
