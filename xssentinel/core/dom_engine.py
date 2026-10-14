@@ -977,7 +977,8 @@ _WRITE_FACE_PICK_JS = r"""
     "button, [role=button], input[type=submit]"));
   var SUBMIT = ['send', 'submit', 'save', 'post', 'apply', 'confirm',
                 'create', 'add', 'register', 'sign up', 'update'];
-  var best = null, bestScore = -1;
+  var MIN_SCORE = 5;   // submit-like text, type=submit, or inside a form
+  var best = null, bestScore = MIN_SCORE - 1;
   btns.forEach(function(b){
     if (b.disabled) return;
     if (b.closest('nav, header, mat-toolbar, mat-drawer, .navbar, footer')) return;
@@ -991,10 +992,16 @@ _WRITE_FACE_PICK_JS = r"""
     for (var s = 0; s < SUBMIT.length; s++) {
       if (txt.indexOf(SUBMIT[s]) >= 0) { score += 10; break; }
     }
-    if ((b.getAttribute('type') || '') === 'submit') score += 5;
-    if (b.tagName === 'MAT-FLAT-BUTTON' || b.tagName === 'MAT-RAISED-BUTTON'
-        || b.tagName === 'MAT-BUTTON' || b.tagName === 'BUTTON') score += 2;
+    var isSubmit = (b.getAttribute('type') || '') === 'submit';
+    if (isSubmit) score += 5;
     if (b.closest('form')) score += 3;
+    if (b.tagName === 'MAT-FLAT-BUTTON' || b.tagName === 'MAT-RAISED-BUTTON'
+        || b.tagName === 'MAT-BUTTON' || b.tagName === 'BUTTON') score += 1;
+    // Phase 242: an icon-only control with no accessible name is never the
+    // write action -- clicking it is useless at best and a destructive icon
+    // at worst.  It must ALSO be a submit: an empty-text button inside a
+    // form is plausible; an empty-text button outside one is not.
+    if (!txt.trim() && !(isSubmit && b.closest('form'))) score = 0;
     if (score > bestScore) { bestScore = score; best = b; }
   });
   if (!best) return '';

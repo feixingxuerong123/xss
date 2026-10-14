@@ -59,6 +59,35 @@ document.getElementById('del').addEventListener('click', function(){
 </script></body></html>"""
 
 
+_ICON_ONLY_PAGE = b"""<html><body>
+<textarea name="msg"></textarea>
+<button id="ico" aria-hidden="true"><svg width="16" height="16"></svg></button>
+<script>
+// A control with NO accessible name -- the shape Phase 242 measured on
+// Juice Shop's /#/forgot-password, where the real submit ("Change") was
+// disabled and the picker fell through to a nameless icon button.
+// Clicking it is useless at best and a destructive icon at worst.
+document.getElementById('ico').addEventListener('click', function(){
+  fetch('/api/unexpected', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({msg: document.querySelector('textarea').value})});
+});
+</script></body></html>"""
+
+_LIGATURE_PAGE = b"""<html><body>
+<textarea name="msg"></textarea>
+<button id="ico"><span class="material-icons">send</span></button>
+<script>
+// The same icon control WITH a Material ligature: its textContent is
+// "send", so it IS the submit action and clicking it is correct -- the
+// zero-score rule applies to unnamed controls only.
+document.getElementById('ico').addEventListener('click', function(){
+  fetch('/api/feedback', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({msg: document.querySelector('textarea').value})});
+});
+</script></body></html>"""
+
 def _server(pages: dict):
     """pages: path -> html bytes.  Records every request the fixture got."""
     seen: list = []
@@ -150,6 +179,47 @@ class TestWriteFaceDiscovery:
             assert res.get("write_faces") == [], res.get("write_faces")
             assert not any(m == "DELETE" for m, _, _ in seen), (
                 f"the deny-listed Delete button was clicked: {seen}")
+        finally:
+            srv.shutdown()
+            dem.shutdown_thread_browser()
+
+    def test_icon_only_button_is_never_clicked(self):
+        """Phase 242: with the real submit disabled, the picker used to
+        fall through to an icon-only control.  That click is useless at
+        best and destructive at worst, so an unnamed button now scores
+        zero -- unless it is a submit inside a form."""
+        if not loopback_healthy():
+            pytest.skip("loopback degraded")
+        from xssentinel.core import dom_engine as dem
+
+        srv, holder, seen = _server({"/icon": _ICON_ONLY_PAGE})
+        try:
+            url = f"http://127.0.0.1:{holder['p']}/icon"
+            res = dem.DynamicDomAnalyzer(timeout=20).harvest(
+                url, write_faces=True)
+            assert res.get("write_faces") == [], res.get("write_faces")
+            assert not any("/api/unexpected" in p for _, p, _ in seen), (
+                f"an icon-only button was clicked: {seen}")
+        finally:
+            srv.shutdown()
+            dem.shutdown_thread_browser()
+
+    def test_material_ligature_button_is_still_clicked(self):
+        """The counterpart: a Material icon button carries its ligature as
+        text ("send"), so it is a legitimate submit and must be clicked --
+        the zero-score rule is for UNNAMED controls, not icon-shaped ones."""
+        if not loopback_healthy():
+            pytest.skip("loopback degraded")
+        from xssentinel.core import dom_engine as dem
+
+        srv, holder, seen = _server({"/lig": _LIGATURE_PAGE})
+        try:
+            url = f"http://127.0.0.1:{holder['p']}/lig"
+            res = dem.DynamicDomAnalyzer(timeout=20).harvest(
+                url, write_faces=True)
+            faces = res.get("write_faces") or []
+            assert len(faces) == 1, faces
+            assert faces[0]["field"] == "msg", faces
         finally:
             srv.shutdown()
             dem.shutdown_thread_browser()

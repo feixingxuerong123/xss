@@ -54,6 +54,13 @@
 
 ### Fixed
 
+- **写面发现的按钮选择更安全(Phase 242)**:当页面真正的提交按钮不可用
+  (实测 Juice Shop `/#/forgot-password` 的 `Change` 因多步挑战而 disabled),
+  选择器会退而点击一个**无名图标按钮**——毫无产出,且无名图标可能是破坏性
+  图标。现在无名控件记 0 分(除非它是 `type=submit` 且在 `<form>` 内)并设
+  最低分 5:没有达标候选就**不点**。Material **ligature** 按钮
+  (`<span>send</span>`,textContent 即 "send")仍是正当提交,照点不误杀。
+
 - **SPA 写面发现(`--spa-write-faces`,Phase 241)**:现代 SPA 的表单没有
   `action` 属性——写请求由组件代码发出,于是整个 stored 家族在现代应用上
   从不启动(实测:Juice Shop 60 端点里 **L4_stored 运行 0 次**)。新开关让
