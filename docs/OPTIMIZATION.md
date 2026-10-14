@@ -777,11 +777,14 @@ ephemeral 绑定把机制本身去掉了。
         localStorage 种子[4 调用点接线 + 种子正反证测试];管线本体 Phase 150
         早已建成[--browser-local-storage],236 的 None 是操作者没用它;
         真靶实锤 localStorage 带上 JWT)
-进行中: **载荷会话 stored 实验**(Phase 238:载荷 email 注册可行、单引号
-        崩登录、admin 用户表 4 连弹实锤;**架构边界实测**——扫描器只确认
-        自己注入的载荷,预置 stored 载荷不报是零假阳性设计的固有面。
-        门修正为"自己写的 stored 载荷在登录视图被确认":review 写面
-        PUT 201 已打通,渲染确认与扫描臂兑现是下一步)
+已完成: **auth-aware 验收门兑现**(Phase 239:Juice Shop 遍历 = 负结果
+        [review message/作者双 sanitize、六路由+产品详情无渲染,该靶缺
+        可确认对象——Phase 238 的 admin 表是唯一执行点且预置 stored 载荷
+        按架构边界不报];门改在 fixture 上成立——`test_auth_sink_gate.py`
+        sync+async 双臂 browser-executed 确认 + 无种子反证 + 变异反证
+        [摘掉 237 的接线 ⇒ 红],opt-in 35 秒)
+        架构边界保留在册(Phase 238):扫描器只确认自己注入的载荷;"发现第三方
+        预置 stored 载荷"是架构级新能力,不在 L4_stored 语义内
 顺手:  3.x 随对应模块改动时一并处理
 程序性: 每次改判定语义后重跑对应那条门(232 的真实靶复测、230 的 parity 复跑
         都是这个纪律);开工前 git log + git status 看并行 WIP(231 撞车教训)

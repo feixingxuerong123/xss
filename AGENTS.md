@@ -3174,3 +3174,28 @@ note:该端点不接受 POST——Unexpected path 又一次)。渲染确认(产�
 #/track-result 一条——载荷 email 不在 customer 可见渲染面)、
 p238_admin_sync.json(admin 臂 0 finding=架构边界的测量)、
 p238_token.txt(admin+载荷两份)。
+
+## Phase 239:auth-aware 验收门兑现 —— Juice Shop 无对象,门在 fixture 上成立
+
+### 1. Juice Shop 渲染点遍历 = 负结果(诚实记录)
+
+载荷 review 的渲染实测:message 位被 Angular **转义**(`&lt;iframe...&gt;`
+文本)、作者 `<cite>` 同样被 sanitize(cite 显示 "p238",**DOM 里 0 个活
+iframe**);六条登录后路由(basket/contact/about/privacy/administration/
+search)全无渲染;产品详情面板(关掉 welcome overlay 后点开卡片)——只有
+message 的转义文本。**该靶缺验收对象**:唯一执行点仍是 admin 用户表(238
+的 4 连弹),而预置 stored 载荷本就不该被报(238 的架构边界)。
+
+### 2. 门在 fixture 上兑现(本轮交付)
+
+`tests/test_auth_sink_gate.py`:fixture 页的反射 sink **仅当 localStorage
+带会话 token 时才渲染**(innerHTML = q)——精确建模"登录后 sink"形状。
+两臂都走 CLI 子进程(矩阵计分的同一路径):
+- **种子的臂(sync + async 参数化)**:dom_dynamic 且 evidence_class =
+  **browser-executed** ⇒ **登录后 sink 首次被 browser-executed 确认**
+  (async 侧 237 的接线也首次得到端到端覆盖);
+- **不种子的反证臂**:零 dom_dynamic(匿名视图无 sink=普通 FN,正是 236
+  的洞)。
+- **变异反证**:把 scanner.py 的 4 处 `auth_local_storage=self...` 改成
+  None ⇒ **种子的臂红** ⇒ 门真承重(依赖 237 的修复)。
+opt-in `XSSENTINEL_AUTH_SINK_GATE=1`,3 例 35 秒。

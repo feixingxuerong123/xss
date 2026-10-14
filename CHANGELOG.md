@@ -216,6 +216,14 @@
 
 ### Verified
 
+- **auth-aware 验收门兑现(Phase 239)**:fixture 页的反射 sink 仅在
+  localStorage 带会话 token 时渲染——扫描器带种子(sync **与 async**)
+  给出 `dom_dynamic` **browser-executed**(登录后 sink 首次被确认),
+  无种子臂零 dom_dynamic(匿名视图的普通 FN),变异反证(摘掉 237 的接线)
+  必红。opt-in `XSSENTINEL_AUTH_SINK_GATE=1`,3 例 35 秒。Juice Shop 侧的
+  遍历是**负结果**(review message/作者双 sanitize、六条登录后路由无渲染)
+  ——该靶没有可确认对象,诚实记账。
+
 - **auth-aware 的边界首次端到端量化(Phase 236)**:Juice Shop 登录态双臂
   (`--login-token`,admin JWT)——HTTP 层认证兑现(CLI 预检 "Token accepted",
   API 请求带认证),但浏览器侧实测 `localStorage.token = None`:SPA 前端
