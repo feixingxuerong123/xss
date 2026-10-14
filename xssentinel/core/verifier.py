@@ -1158,7 +1158,14 @@ def _mxss_confirm(response_text: str, token: str, idx: int) -> dict | None:
 def verify_token_in_browser(url: str, token: str,
                             headers: dict | None = None,
                             auth_local_storage: dict | None = None,
-                            timeout: int = 20) -> dict:
+                            timeout: int = 20,
+                            tokens: list | None = None) -> dict:
+    # Phase 245: ``tokens`` lets ONE render answer for every injected
+    # variant.  Rendering per (variant, view) cost 24 variants x 8 views
+    # x ~2.5s -- measured at well over 20 minutes for a single write face.
+    # Injecting is cheap; rendering is not, so the loops are inverted.
+    wanted = [t for t in ([token] if token else []) + list(tokens or [])
+              if t]
     """Phase 244: did OUR stored token execute, or merely appear, on a page
     that renders itself in the browser?
 
@@ -1213,17 +1220,20 @@ def verify_token_in_browser(url: str, token: str,
             page.wait_for_timeout(1200)   # let the SPA render its route
         except Exception:
             pass
-        if any(token in m for m in fired):
-            return {"available": True, "confirmed": True,
-                    "outcome": "fired",
-                    "detail": f"a dialog carried our token on {url}"}
+        hit = next((t for t in wanted
+                    if any(t in m for m in fired)), None)
+        if hit:
+            return {"available": True, "confirmed": True, "outcome": "fired",
+                    "detail": f"a dialog carried our token on {url}",
+                    "token": hit}
         try:
             html = page.evaluate("document.documentElement.outerHTML") or ""
         except Exception:
             html = ""
-        if token in html:
+        seen = next((t for t in wanted if t in html), None)
+        if seen:
             return {"available": True, "confirmed": False,
-                    "outcome": "rendered",
+                    "outcome": "rendered", "token": seen,
                     "detail": ("the token is in the live DOM but nothing "
                                f"fired -- delivery evidence only ({url})")}
         return {"available": True, "confirmed": False,

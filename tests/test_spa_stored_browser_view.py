@@ -177,6 +177,52 @@ class TestBrowserRenderedViewer:
         finally:
             srv.shutdown()
 
+    def test_render_count_is_bounded_by_views_not_by_payloads(self):
+        """Phase 245: the browser arm used to render per (variant, view) --
+        24 variants x 8 views x ~2.5s, measured well over 20 minutes for one
+        write face.  Injections are cheap and renders are not, so the loops
+        are inverted: the render count must track the VIEWS, not the corpus.
+        """
+        if not loopback_healthy():
+            pytest.skip("loopback degraded")
+        from xssentinel.core import dom_engine as dem, verifier
+        from xssentinel.core.requester import Requester
+        from xssentinel.core.scanner import Scanner
+
+        # The ESCAPING viewer on purpose: nothing fires, so the loop walks
+        # every candidate view.  With a firing viewer it returns on the
+        # first one and the bound would pass vacuously (measured: a mutation
+        # that quintupled the view list still passed that version of the
+        # test).
+        srv, holder = _server(_SPA_ESCAPED)
+        try:
+            base = f"http://127.0.0.1:{holder['p']}"
+            faces = dem.DynamicDomAnalyzer(timeout=20).harvest(
+                base + "/write", write_faces=True).get("write_faces") or []
+            assert faces, "fixture broken"
+            calls = {"n": 0}
+            orig = verifier.verify_token_in_browser
+
+            def counted(*a, **k):
+                calls["n"] += 1
+                return orig(*a, **k)
+            verifier.verify_token_in_browser = counted
+            try:
+                views = [base + "/spa", base + "/write"]
+                sc = Scanner(requester=Requester(timeout=8),
+                             dom_engine="off", verbose=False,
+                             use_headless=True)      # DEFAULT corpus (~24)
+                sc.scan_spa_write_faces(faces, base + "/write",
+                                        view_urls=views)
+            finally:
+                verifier.verify_token_in_browser = orig
+            assert calls["n"] <= len(views), (
+                f"{calls['n']} renders for {len(views)} views -- the browser "
+                "arm is scaling with the payload matrix again")
+        finally:
+            srv.shutdown()
+            dem.shutdown_thread_browser()
+
     def test_escaping_spa_viewer_produces_no_finding(self):
         """Delivery is not execution: the token renders into the DOM as
         text, nothing fires, and NO stored finding appears."""

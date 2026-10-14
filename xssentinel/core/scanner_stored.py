@@ -111,6 +111,10 @@ class StoredBlindMixin:
         # Both filters are verdict-neutral: a pair that cannot confirm only
         # ever returns "not confirmed".  Cost went 1176 -> 400 requests.
         seen_variants: set = set()
+        # Phase 245: remember every (variant, token) we wrote, so the browser
+        # arm can judge them all in ONE render per view instead of one render
+        # per (variant, view).
+        injected: list = []
         for base in bases:
             token = "xssv_" + secrets.token_hex(4)
             marked = verifier.mark(base["payload"], token)
@@ -146,6 +150,7 @@ class StoredBlindMixin:
                                         data={param: variant})
                     else:
                         req.request(method, inject_url, params={param: variant})
+                    injected.append((variant, token, tset))
                     self._bump()
                     # Phase 21-3: invalidate any cached GET for the view URL
                     # so the next fetch actually sees the just-stored payload.
@@ -192,34 +197,10 @@ class StoredBlindMixin:
                         if cand_v.get("confirmed"):
                             v, hit_view = cand_v, cand
                             break
-                        # Phase 244: an SPA viewer renders the stored value
-                        # in the browser, so the HTML just judged never
-                        # contained it.  Ask the browser -- but only when the
-                        # operator asked for headless, since this is a
-                        # browser per candidate view.
-                        if getattr(self, "use_headless", False) and \
-                                cand != inject_url:
-                            bres = verifier.verify_token_in_browser(
-                                cand, token,
-                                headers=dict(getattr(
-                                    getattr(self.req, "session", None),
-                                    "headers", {}) or {}),
-                                auth_local_storage=getattr(
-                                    self, "auth_local_storage", None))
-                            # Only "fired" counts.  "rendered" means the
-                            # token sits in the live DOM without executing,
-                            # which is delivery evidence -- reporting it
-                            # would turn every app that echoes user input
-                            # into a text node into a stored finding.
-                            if bres.get("outcome") == "fired":
-                                v = {"confirmed": True,
-                                     "detail": bres.get("detail")}
-                                browser_evidence = {
-                                    "outcome": "fired", "available": True,
-                                    "detail": bres.get("detail"),
-                                    "method": "browser_render"}
-                                hit_view = cand
-                                break
+                        # The browser arm is NOT here any more: rendering
+                        # per (variant, view) is 24 x 8 x ~2.5s (measured well
+                        # over 20 minutes for one face).  It runs once per
+                        # view after the injection loop -- see below.
                 except Exception:
                     continue
                 view_url = hit_view or view_url
@@ -258,6 +239,49 @@ class StoredBlindMixin:
                                   "fresh_session": bool(fresh_session and
                                                         view_req is not req),
                                   "snippet": _safe_snippet(vresp.text, token)}}))
+                    return True
+
+        # Phase 245: one browser render per candidate view, judging EVERY
+        # injected token at once.  Cheap injections, expensive renders --
+        # so the loops are inverted.  Still opt-in via --headless, and still
+        # only "fired" counts: "rendered" is delivery, and reporting it
+        # would flag every app that echoes input into a text node.
+        if getattr(self, "use_headless", False) and injected:
+            views = [view_url]
+            for u in (extra_view_urls or []):
+                if u and u not in views and len(views) < 9:
+                    views.append(u)
+            all_tokens = [t for _v, t, _t in injected]
+            for cand in views:
+                bres = verifier.verify_token_in_browser(
+                    cand, None, tokens=all_tokens,
+                    headers=dict(getattr(getattr(self.req, "session", None),
+                                         "headers", {}) or {}),
+                    auth_local_storage=getattr(self, "auth_local_storage",
+                                               None))
+                if bres.get("outcome") != "fired":
+                    continue
+                fired_token = bres.get("token")
+                for variant, tok, tset in injected:
+                    if tok != fired_token:
+                        continue
+                    browser_evidence = {"outcome": "fired", "available": True,
+                                        "detail": bres.get("detail"),
+                                        "method": "browser_render"}
+                    _d0 = (f"payload persisted and was EXECUTED in the "
+                           f"browser on {cand} ({bres.get('detail')})")
+                    _cls, _conf, _det = _grade_evidence(browser_evidence,
+                                                        "high", _d0)
+                    self._add(Finding(**{
+                        "url": inject_url, "method": method, "param": param,
+                        "type": "stored", "context": "stored_view",
+                        "payload": variant, "transform": tset,
+                        "severity": "high", "confidence": _conf,
+                        "detail": _det, "evidence_class": _cls,
+                        "headless": browser_evidence,
+                        "proof": {"view_url": cand, "token": fired_token,
+                                  "fresh_session": bool(fresh_session),
+                                  "snippet": ""}}))
                     return True
         return False
 
