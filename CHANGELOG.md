@@ -61,6 +61,11 @@
 
 ### Fixed
 
+- **HTML 报告补上查看页 URL(Phase 250)**:stored/second-order 的载荷执行在
+  **查看页**而非注入 URL,复现需要它;此前只有 JSON 导出带
+  `proof["viewer_url"]`,HTML 汇只顺带出现在自由文本里。现在详情列固定渲染
+  一行 `viewer (where the payload executed)`(escape-first),无 viewer 时不留空行。
+
 - **交付面一致性:浏览器证据统一到 `headless` 键(Phase 249)**:second-order 的
   浏览器确认此前放在私有键 `browser_evidence` 下,报告汇总表只读 `headless`
   ——于是一行"浏览器已确认"的 finding 在汇总里写着"未做浏览器检查"(证据文本

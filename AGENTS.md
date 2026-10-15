@@ -3545,3 +3545,17 @@ second_order 形状 ⇒ 同样 "browser executed")、**反证**(证据放回旧�
 本轮改的那条契约测试(断言旧键,已随修),重跑 49/50 的失败换成
 `test_vuln_server_concurrency.py`,**单跑 6/6 过**(loopback 抖动,与本改动
 无关)。受影响面(second_order/report 两族)单独复跑 **83 passed**。
+
+## Phase 250:查看页 URL 进 HTML(交付面审计再钻一层)
+
+249 修的是汇总行;本轮把同一审计**再往下钻一层**:单条 finding 的详情列。
+量到:stored/second-order 的载荷**执行在查看页**而非注入 URL,操作者复现
+需要那个 URL——它在 `proof["viewer_url"]` 里,JSON 导出带,HTML 汇总**不带**
+(只有自由文本 detail 顺带提了一句)。
+
+**修法**:详情列在 detail 之后加一行 `viewer (where the payload executed):
+<code>…</code>`,**escape-first**(查看页 URL 是靶控文本)。无 viewer 的
+finding 不加空行。
+
+门(`tests/test_report.py::TestViewerUrlReachesTheHtml` 3 例):渲染/恶意
+URL 转义/无 viewer 干净。受影响面 74 passed;ruff 净。

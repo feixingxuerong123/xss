@@ -593,3 +593,33 @@ class TestBrowserEvidenceReachesTheSummaryRow:
         html = report.build_html([d], "http://t", META)
         assert "browser executed" not in html
         assert "no browser check" in html
+
+
+class TestViewerUrlReachesTheHtml:
+    """Phase 250: the viewer page is where a stored/second-order payload
+    EXECUTES, so the operator needs that URL to reproduce.  It lives in
+    proof["viewer_url"], which the JSON export shipped but the HTML summary
+    dropped -- only the free-text detail mentioned it, if at all."""
+
+    def _f(self, viewer=None):
+        d = _f(ftype="second_order", ctx="browser_render",
+                detail="a dialog carried our token")
+        d["headless"] = {"outcome": "fired", "available": True,
+                         "detail": "a dialog carried our token"}
+        d["proof"] = ({"viewer_url": viewer} if viewer else {})
+        return d
+
+    def test_viewer_url_is_rendered(self):
+        html = report.build_html([self._f("http://t/viewer")], "http://t", META)
+        assert "viewer (where the payload executed)" in html
+        assert "http://t/viewer" in html
+
+    def test_hostile_viewer_url_is_escaped(self):
+        """escape-first: the viewer URL is target-controlled text."""
+        html = report.build_html(
+            [self._f('"><script>alert(1)</script>')], "http://t", META)
+        assert "<script>alert(1)</script>" not in html
+
+    def test_no_viewer_no_empty_line(self):
+        html = report.build_html([self._f(None)], "http://t", META)
+        assert "viewer (where" not in html
