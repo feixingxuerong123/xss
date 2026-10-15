@@ -3511,3 +3511,37 @@ L4_stored runs: 1        findings: 1 (dom_dynamic high) -- 零假阳性
 stored finding 仍为 0:**诚实**——Juice Shop 对 complaint message 做转义
 (239 在同一处实测过同一转义),靶上没有可确认对象;机制本身已被 247 的 CLI 级门
 锁定。
+
+## Phase 249:交付面一致性 —— 同一份浏览器证据,不该有两个键
+
+### 1. 量出来的不一致
+
+stored 路径(244)把浏览器证据放进 `headless`,second-order 路径(246)放进
+私有键 `browser_evidence`。而 `report.py` 的汇总表只读 `headless`:
+
+| 格式 | 证据文本可见? |
+|---|---|
+| html/sarif/json/csv/markdown | ✅(经 `detail` 字段) |
+| HTML 汇总行的"浏览器状态"列 | ❌ second-order 的行显示 **"no browser check"** |
+
+即:证据**文本**经由 detail 到达了所有格式(先量过,不是隐形数据),但
+**结构化状态**对 second-order 是瞎的——一行"浏览器已确认"的 finding 在汇总
+表里写着"未做浏览器检查",这正是 Phase 207 交付面审计要防的那类自相矛盾。
+
+### 2. 修法(一个契约)
+
+`second_order.py` 的浏览器臂 finding 改用**同一个 `headless` 键**,并补
+`evidence_class: browser-executed`(与 226 的词表一致,汇总行的 OOB 特例
+逻辑也认它)。一份证据、一条代码路径。
+
+### 3. 门
+
+`tests/test_report.py::TestBrowserEvidenceReachesTheSummaryRow` 3 例:
+正控制(`headless` 键 ⇒ 汇总行 "browser executed")、回归(246/249 的
+second_order 形状 ⇒ 同样 "browser executed")、**反证**(证据放回旧私有键 ⇒
+行显示 "no browser check"——谁再把私有键引进来,这条就红)。
+相关回归 73 passed / 3 skipped;ruff 净。
+全量套件:批次 0/1/2 全绿(49+58+49);批次 3 首轮 49/50——唯一的失败正是
+本轮改的那条契约测试(断言旧键,已随修),重跑 49/50 的失败换成
+`test_vuln_server_concurrency.py`,**单跑 6/6 过**(loopback 抖动,与本改动
+无关)。受影响面(second_order/report 两族)单独复跑 **83 passed**。

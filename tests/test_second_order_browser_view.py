@@ -12,7 +12,7 @@ delivery, not execution, and is not reported.
 
 Gates:
   * a second-order write whose viewer executes the payload -> a finding
-    with context=browser_render and browser_evidence (headless on);
+    with context=browser_render and headless evidence (headless on);
   * the SAME fixture with headless off -> no finding (the HTML path is
     blind -- that difference is the point);
   * an escaping viewer -> the token renders, nothing fires, no finding.
@@ -145,8 +145,14 @@ class TestSecondOrderBrowserView:
                 "second-order layer confirmed nothing")
             hit = results[0]
             assert hit.get("context") == "browser_render", hit
-            assert (hit.get("browser_evidence") or {}).get(
-                "outcome") == "fired", hit
+            # Phase 249: the evidence lives under the SAME key the stored
+            # path uses, so report.py's summary table can see it.  The old
+            # private key must be gone -- that rename is the fix.
+            assert (hit.get("headless") or {}).get("outcome") == "fired", hit
+            assert "browser_evidence" not in hit, (
+                "the private key is back -- the report's summary table "
+                "cannot see it and will say 'no browser check'")
+            assert hit.get("evidence_class") == "browser-executed", hit
         finally:
             srv.shutdown()
 

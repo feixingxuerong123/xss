@@ -786,6 +786,9 @@ ephemeral 绑定把机制本身去掉了。
         全部 token",1 写面×8 视图×默认矩阵由 >20 分钟降到 16.6 秒 / 9 次渲染;
         上界有常驻用例+变异反证。**写门时别让上界空洞通过**(会弹窗的查看页会让
         循环首条即返回,变异都测不出来)。
+        **证据契约统一(Phase 249)**:second-order 的浏览器证据此前的私有键
+        `browser_evidence` 报告汇总表不读 ⇒ "已确认"的行显示"未检查";改与 stored
+        同一 `headless` 键 + evidence_class=browser-executed,契约测试三例。
         **浏览器臂已覆盖 second-order(Phase 246)**:同一盲区同一修法,一个查看页
         只渲染一次(渲染才是贵的那头),finding 带 browser_render/browser_evidence。
         **确认的浏览器臂已补(Phase 244)**:SPA 视图由客户端渲染,纯 HTML 判定

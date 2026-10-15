@@ -545,3 +545,51 @@ class TestWriteNucleiDir:
         out = str(tmp_path / "empty")
         assert report.write_nuclei_dir([], "http://t", META, out) == []
         assert os.path.isdir(out)
+
+
+class TestBrowserEvidenceReachesTheSummaryRow:
+    """Phase 249: one evidence contract, one key.
+
+    The stored path puts its browser evidence under ``headless`` and the
+    summary table reads it ("browser executed").  The second-order path
+    first used a private ``browser_evidence`` key -- the table read nothing
+    and the row said "no browser check" next to a finding the browser HAD
+    confirmed.  The evidence text still reached the reader through
+    ``detail`` (measured: all six formats), so this was a structural
+    inconsistency rather than invisible data -- fixed by unifying the key.
+    """
+
+    EVID = {"outcome": "fired", "available": True,
+            "detail": "a dialog carried our token on http://t/viewer",
+            "method": "browser_render"}
+
+    def _row(self, html: str) -> str:
+        i = html.find("browser executed")
+        assert i != -1, "the summary row never says 'browser executed'"
+        return html[max(0, i - 400):i + 200]
+
+    def test_headless_key_renders_the_state(self):
+        d = _f(ftype="stored", detail="a dialog carried our token")
+        d["headless"] = dict(self.EVID)
+        html = report.build_html([d], "http://t", META)
+        assert "browser executed" in html
+
+    def test_second_order_shape_renders_the_state(self):
+        """The regression: the finding exactly as Phase 246/249 emits it."""
+        d = _f(ftype="second_order", ctx="browser_render",
+               detail="a dialog carried our token")
+        d["headless"] = dict(self.EVID)
+        d["evidence_class"] = "browser-executed"
+        html = report.build_html([d], "http://t", META)
+        assert "browser executed" in html
+
+    def test_old_private_key_was_invisible(self):
+        """Counter-proof: with the evidence under the OLD key the row says
+        "no browser check" -- which is what the contract test must catch if
+        anyone reintroduces a private key."""
+        d = _f(ftype="second_order", ctx="browser_render",
+               detail="a dialog carried our token")
+        d["browser_evidence"] = dict(self.EVID)
+        html = report.build_html([d], "http://t", META)
+        assert "browser executed" not in html
+        assert "no browser check" in html

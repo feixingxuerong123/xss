@@ -300,7 +300,15 @@ def scan_second_order(scanner, inject_url: str, param: str = "q",
                     "context": "browser_render",
                     "detail": hit.get("detail"),
                     "snippet": "", "payload": payload, "token": token,
-                    "browser_evidence": hit["browser_evidence"],
+                    # Phase 249: the SAME key the stored path uses
+                    # (scan_stored puts its browser evidence under
+                    # "headless").  One evidence contract, one code path in
+                    # report.py -- with a private "browser_evidence" key the
+                    # summary table read nothing and the row said "no
+                    # browser check" next to a finding the browser HAD
+                    # confirmed.
+                    "headless": hit["browser_evidence"],
+                    "evidence_class": "browser-executed",
                 })
                 break
     return results

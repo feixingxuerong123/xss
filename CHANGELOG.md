@@ -61,6 +61,13 @@
 
 ### Fixed
 
+- **交付面一致性:浏览器证据统一到 `headless` 键(Phase 249)**:second-order 的
+  浏览器确认此前放在私有键 `browser_evidence` 下,报告汇总表只读 `headless`
+  ——于是一行"浏览器已确认"的 finding 在汇总里写着"未做浏览器检查"(证据文本
+  本身经 `detail` 仍可达所有格式,先量过)。现在同一份证据同一个键,并补
+  `evidence_class=browser-executed`;契约测试三例含反证(旧私有键 ⇒ 行显示
+  "no browser check")。
+
 - **浏览器臂伸到 second-order 层(Phase 246)**:与 stored 同一个盲区、同一套修法
   ——`check_viewers` 判响应文本,而 SPA 查看页的存储值由客户端渲染,HTML 里
   根本没有它。现在渲染每个查看页**一次**,只问"**我们**的 token 有没有在那里
