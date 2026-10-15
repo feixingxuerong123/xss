@@ -101,6 +101,43 @@ def _init_script(marker: str) -> str:
     };
   }
 
+  // Phase 251: the 2024 native HTML-parsing sinks (Chrome 124+ / Firefox 123+
+  // / Safari 17.4).  These are METHODS, so the marker arrives as an argument
+  // and the property-setter hooks above cannot see them.  Delivery only, like
+  // every hook here -- the execution tier still comes from the page's own
+  // dialog during the carrier wave (Phase 226).  Each wrap is inside its own
+  // try: a throw in this script would silently blind every later sink.
+  try {
+    if (window.Element && Element.prototype.setHTMLUnsafe){
+      var oESHU = Element.prototype.setHTMLUnsafe;
+      Element.prototype.setHTMLUnsafe = function(html){
+        if (has(html)) hit('Element.setHTMLUnsafe', html);
+        return oESHU.apply(this, arguments);
+      };
+    }
+  } catch(e){}
+  try {
+    if (window.ShadowRoot && ShadowRoot.prototype.setHTMLUnsafe){
+      var oSSHU = ShadowRoot.prototype.setHTMLUnsafe;
+      ShadowRoot.prototype.setHTMLUnsafe = function(html){
+        if (has(html)) hit('ShadowRoot.setHTMLUnsafe', html);
+        return oSSHU.apply(this, arguments);
+      };
+    }
+  } catch(e){}
+  try {
+    // parseHTMLUnsafe is STATIC on Document (measured: Document.parseHTMLUnsafe
+    // is a function, document.parseHTMLUnsafe is undefined).  Hooking the
+    // prototype would wrap a property that no page ever calls.
+    if (window.Document && Document.parseHTMLUnsafe){
+      var oDPHU = Document.parseHTMLUnsafe;
+      Document.parseHTMLUnsafe = function(html){
+        if (has(html)) hit('Document.parseHTMLUnsafe', html);
+        return oDPHU.apply(this, arguments);
+      };
+    }
+  } catch(e){}
+
   // Phase 163: URL property sinks.  Phase 167 CORRECTED the list by MEASURING
   // executability instead of assuming it (benchmark/sink_execution.py, headless
   // Chromium; the sentinel is document.title and every shape below runs in the

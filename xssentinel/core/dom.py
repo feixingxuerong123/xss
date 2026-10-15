@@ -31,6 +31,10 @@ SOURCES = [
 # Sinks: writing data into an executable context.
 SINKS = [
     r"\.innerHTML", r"\.outerHTML", r"\.insertAdjacentHTML",
+    # Phase 251: the 2024 native HTML-parsing sinks (Chrome 124+).  They parse
+    # with no sanitizer, like innerHTML; measured executable on a third-party
+    # lab (XSSMaze htmlunsafe levels 1/2/4/5, /beacon oracle).
+    r"\.setHTMLUnsafe\s*\(", r"\.parseHTMLUnsafe\s*\(",
     r"document\.write(?:ln)?", r"\.src\s*=", r"\.href\s*=",
     r"\.data\s*=", r"eval\s*\(", r"setTimeout\s*\(", r"setInterval\s*\(",
     r"new\s+Function\s*\(", r"\.appendChild\s*\(", r"\.html\s*\(",

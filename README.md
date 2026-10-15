@@ -92,18 +92,19 @@ python benchmark/portswigger_corpus_coverage.py --html pw.html \
     --json benchmark/results/portswigger_corpus_coverage.json
 ```
 
-当前结果（822 条向量，对照 `payloads.json` / `svg_xss.json` / `framework_xss.json`）：
+当前结果（822 条向量，对照 `payloads.json` / `svg_xss.json` / `framework_xss.json`；**本表数字为 2026-10-16 重跑 `benchmark/portswigger_corpus_coverage.py` 取得**，此前这一行的"需用户交互 15.4%"是 Phase 192 之前的陈旧刻度）：
 
 | 分组 | 向量数 | 事件处理器覆盖 | 标签覆盖 | 协议覆盖 |
 |---|---|---|---|---|
-| **无需用户交互**（主指标） | 57 | **100%**（52/52，Phase 192 补齐 40 个缺失事件） | 100%（21/21，Phase 192 补齐 6 个缺失标签） | 100%（1/1） |
-| 需用户交互（仅参考） | 520 | 15.4%（16/104） | 74.4%（29/39） | 100%（2/2） |
+| **无需用户交互**（主指标） | 57 | **100%**（52/52，Phase 192 补齐 40 个缺失事件） | **100%**（21/21，Phase 192 补齐 6 个缺失标签） | 100%（1/1） |
+| 需用户交互（仅参考） | 520 | **73.1%**（76/104，Phase 193/195 交互事件派发落地，原 15.4%） | 74.4%（29/39） | 100%（2/2） |
 | 其他（标签 / 框架 / 协议类） | 245 | **100%**（14/14，Phase 192） | 71.2%（37/52） | 100%（3/3） |
 
 **为什么只把"无需用户交互"当主指标**：cheat sheet 穷举了浏览器整个事件面，其中一大半
 （pointerdown / mousemove / mouseenter …）必须用户交互才触发，把它们算进分母会得出一个
-误导性的低数字（三组混算只有 15.4%）。公平口径是看注入即执行的那一组——Phase 192 起该组
-**三维全部 100%**。
+误导性的低数字。公平口径是看注入即执行的那一组——Phase 192 起该组**三维全部 100%**；
+交互组则从 15.4% 升到 73.1%，靠的是 Phase 193/195 的"有界事件派发"（`isTrusted=false`
+只会欠测不会过报）。
 
 **这个数字不能说明什么**（别拿它自欺）：
 
@@ -111,9 +112,11 @@ python benchmark/portswigger_corpus_coverage.py --html pw.html \
 - 覆盖 ≠ 能检出：这只测"检测面有没有提到这项技术"，不测端到端检出率；
 - 忽略 PortSwigger 标注的浏览器支持差异。
 
-缺口 top（`no_interaction` 组，按 PortSwigger 使用频次）：`beforematch`、`durationchange`、
-`scrollend`、`beforeprint`、`webkitanimationiteration`、`scrollsnapchange`、`popstate`、
-`transitionrun` 等 40 个事件处理器；标签侧缺 `slot`、`address`、`camera`、`span`、`br`、`b`。
+剩余缺口（2026-10-16 实测）：交互组尚有 28 个事件不可诚实派发——`pageswap`、`location`、
+`mousewheel`、`dragexit`、`beforecut`、`formdata`、`promptdismiss`、`webkitmouseforce*`、
+`webkitfullscreenchange` 等（设备传感器 / 导航生命周期 / prompt 类 / Safari 私有手势）；
+标签侧缺 `param`、`geolocation`、`noembed`、`noframes`、`xmp` 等；`other` 组标签缺 `x`、
+`teleport`、`tbody`、`frameset` 等异形标签。记账不追。
 
 
 ## 外部参照：同类开源扫描器同靶跑分（2026-10-04）
@@ -144,7 +147,8 @@ python benchmark/run_cross_tool.py --sample 60 \
 **这张表的三条限定，缺一条就会被误读**：
 
 - **目标仍是我们自己构造的**。判定语料（nuclei 模板、DalFox 载荷与挖掘策略）来自第三方，
-  靶场不是——所以"别人出的题"只到位一半。真正的独立验证（真实应用、商业工具对跑）仍未做。
+  靶场不是——所以"别人出的题"只到位一半。真正的独立验证见下一节（第三方 XSS 基准
+  XSSMaze）与「外部参照：真实应用」一节（Juice Shop）；**商业工具对跑仍未做**。
 - **我方唯一那条 FN 是打分口径，不是漏检**：XS-Leaks 审计层按设计产出 low/firm 结论，
   而这里"检出"定义为 high/medium/critical 的 XSS 级 finding；这一层两个第三方工具根本没有。
 - **速度不是单向优势**：nuclei 用 49s 拿到 0.839，比我们先完成 7 倍。任何"性能优于同类"的
@@ -152,6 +156,50 @@ python benchmark/run_cross_tool.py --sample 60 \
 
 ERR 记的是"没测到"（超时 / 该工具结构上无法接收这条用例的输入形状），不计入 TN/FN——
 一次没跑成的扫描不该伪装成一个否证结论。
+
+## 外部参照：第三方 XSS 基准 XSSMaze（2026-10-16）
+
+前面那张表的限定里最重的一条是"靶场不是别人写的"。[`hahwul/xssmaze`](https://github.com/hahwul/xssmaze)
+v0.3.0（DalFox 作者维护，MIT）补的就是这一格：**1064 端点 / 175 类别，每个端点自带结构化元数据
+与答案键**（`/map/json`、`/solutions.json`），并自带**执行神谕** `/beacon/<token>`——载荷必须真的
+在浏览器里跑起来才会被记录。分母、对照例处理、检出契约全部采用靶作者的定义，本仓不自行判分母。
+
+```bash
+docker run -d --name xssmaze -p 127.0.0.1:3001:3000 ghcr.io/hahwul/xssmaze:main
+python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --scanner none \
+  --custom-scanner "python dev/xssmaze_scan.py {URL}" --custom-scanner-name XSSentinel \
+  --detect-json "findings[].url" --scanner-timeout 240 --json run.json
+```
+
+`dev/xssmaze_scan.py` 只做形状桥接（我们把 JSON 报告写文件，它的契约读 stdout），**不筛、不判、
+不改档**；扫描配置在产物里声明（14 载荷 / 12 变形 / 2 线程 / 10s）。逐例的 findings / 错误 / 耗时
+另落 `XSSMAZE_INVLOG`——否则"超时没测成"会被读成"测过且干净"。
+
+| 群体（靶自己的分母） | 分母 | TP | FN | FP | precision | recall | f1 | 墙钟 |
+|---|---|---|---|---|---|---|---|---|
+| `--reach server`，不开 headless（与 request-only 工具同口径） | 1013 | 913 | 100 | 13 | 0.986 | 0.901 | **0.942** | 5067s |
+| `--reach client`，开 headless（fragment / postMessage / window.name 只有浏览器能投递） | 24 | 24 | **0** | 13 | 0.649 | **1.000** | 0.787 | 432s |
+
+**这张表必须连着四条读，缺一条就会被当成"我们赢了"或"我们很差"**：
+
+- **client 群体上同类结构上是 0**：这一群的投递通道只存在于浏览器里，request-only 扫描器一条都
+  喂不进去。我方 24/24 说明"静态收敛 → 浏览器确认"这条中间地带的主张第一次被第三方靶背书。
+  同时它也说明分母不是我们挑软柿子——server 群体（同类能做的那一群）我方 recall 是 0.901，不是 1.0。
+- **13 条 FP 全部落在靶故意设置的 27 个"近似命中"控制例上**，且两次独立长跑是**同一批端点**
+  （稳定行为，不是噪声）。逐条取 type 级读数后是**三种病 + 一条口径差**：① 跨文档误归属——跟
+  `302 Location: /` 到落地页后，把别人的文档当成控制例的结论报了出来；② 高级层不看 CSP——
+  `mutation_xss` / `dom_clobber` 在 `script-src 'self'` 这种内联被禁的页面上开 high；③ `csp_bypass`
+  误判可绕。content-type 那 4 条我们报的是 `reflected / low`——**那是计分口径差**（靶：控制例上一切
+  检出即 FP；本仓门：只按 high/medium/critical 计），不改判定去凑分。
+- **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
+  而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
+- **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例
+  有 ground truth），后者才是外部表现。项目历史上每一次"精度提升"都只报前者——从今天起两者并列。
+
+产物入库：`benchmark/results/xssmaze_server_20261016.json`、`xssmaze_client_before/after_20261016.json`
+（client 群在补 `setHTMLUnsafe`/`parseHTMLUnsafe` sink 前后各一份：TP22/FN2 → TP24/FN0）、
+`xssmaze_control_evidence_20261016.json`（控制例的靶侧证据：状态码 / `Content-Type` / CSP / sink 代码）、
+`xssmaze_control_types_20261016.json`（我方在每条控制例上实际报了什么）。
 
 ## Range #3 —— 第三方意见应用靶场
 

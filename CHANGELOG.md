@@ -7,6 +7,13 @@
 
 ### Added
 
+- **外部效度:采纳第三方 XSS 基准 XSSMaze(Phase 251)** —— `hahwul/xssmaze` v0.3.0(MIT)
+  1064 端点 / 175 类别,**分母、对照例、检出契约全部用靶作者自己的** `scripts/benchmark.py`
+  (入库为 `dev/xssmaze_benchmark.py`,加来源与许可头,逻辑一字未改),并用它自带的
+  `/beacon` **执行神谕**与 `/solutions.json` 答案键。`dev/xssmaze_scan.py` 只做形状桥接
+  (我们把 JSON 写文件、契约读 stdout),**不筛不判不改档**;逐例 findings/错误/耗时另落
+  `XSSMAZE_INVLOG`,避免"超时没测成"被读成"测过且干净"。本机实测:
+  **server 群 1013 例 F1 0.942(P 0.986 / R 0.901),client 群 24 例 R 1.000 / F1 0.787**。
 - **stored 管线的 CLI 级验收门(Phase 247,opt-in `XSSENTINEL_STORED_E2E=1`)**:整条
   现代应用 stored 链(写面观测 → 认证桥接 → 多视图 → 浏览器臂)第一次放进产品
   自己的 CLI 里端到端跑通——`stored`/high/proof 指向查看页/`browser-executed`。
@@ -61,6 +68,17 @@
 
 ### Fixed
 
+- **2024 原生 HTML 解析 sink 补齐(Phase 251)**:`Element.setHTMLUnsafe` /
+  `ShadowRoot.setHTMLUnsafe` / 静态 `Document.parseHTMLUnsafe` 此前在全仓**任何表里都不存在**,
+  导致 XSSMaze `htmlunsafe` level1/2/5 被判 FN(client 群 2 FN 全部此因)。静态 `dom.SINKS`
+  与浏览器 `_init_script` 各补三处 hook(方法型,marker 以实参抵达),补后六级全部
+  `dom_dynamic high / browser-executed`,client 群 recall **0.917 → 1.000**。
+  **同时推翻 Phase 197 的一条旧账**:它记 `document.parseHTMLUnsafe + append -> does NOT
+  execute` 并据此拒绝加该 sink;两头核对(浏览器 `typeof` + 靶源码)发现探针有两处构造错误
+  (该方法是 Document 的**静态**方法,`document.parseHTMLUnsafe` 为 `undefined`;
+  `...doc` 展开 Document 必然 TypeError)——**它从未成功调用过被测 API,所以什么都没测到**。
+  新门 `tests/test_phase251_htmlunsafe_sinks.py` 7 例含反向对照(`append(...doc)` 必须只算
+  投递档,防"更正"翻成另一个方向的错)与变异反证(摘掉 hook 即红)。
 - **HTML 报告补上查看页 URL(Phase 250)**:stored/second-order 的载荷执行在
   **查看页**而非注入 URL,复现需要它;此前只有 JSON 导出带
   `proof["viewer_url"]`,HTML 汇只顺带出现在自由文本里。现在详情列固定渲染
@@ -393,6 +411,15 @@
 
 ### Known limitations
 
+- **第三方靶量出三条真缺陷,本轮只登记未修(Phase 251,详见 `docs/OPTIMIZATION.md` 1.6)**:
+  ① **跨文档误归属**——跟随 `302 Location: /` 后对**落地页**跑页面层,却把 finding 记在请求
+  URL 上(XSSMaze redirect-level1..4 四条控制例 × 6 条 FP 的真实来源,且报告 URL 不可复现);
+  ② **高级层不看 CSP**——`mutation_xss high` / `dom_clobber high` 出现在 `script-src 'self'`
+  这类内联被禁的页面上,189/196b 建的 CSP 家族判定没传导到这两个层;
+  ③ **`csp_bypass` 误判可绕**——在"无 inline / 无 host / 无 nonce 源"的策略上声称存在绕过路径。
+  另有**一条计分口径差**(不是缺陷):content-type 族 4 条控制例我方报的是 `reflected / low`
+  (189 降置信正常工作),而靶把"控制例上一切检出"计为 FP——对外 precision 按靶口径、内部门按
+  本仓口径,两者并列引用,不改判定去凑分。
 - **`docs/OPTIMIZATION.md` 1.5 的三类病因已各自改掉,但两条一般规则没立**(Phase 210b):
   ① 静态层一律 `proof=None` —— "不可核对的高危"应当被门拒绝,这需要跨**全部**静态层的
   证据形状门;② "无浏览器证据 + 无 proof ⇒ 至多 medium" 的**通用**降档规则,需要自己的

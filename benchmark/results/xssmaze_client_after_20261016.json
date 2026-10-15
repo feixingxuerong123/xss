@@ -1,0 +1,149 @@
+{
+  "target": "http://127.0.0.1:3001",
+  "generated_at": "2026-10-15T17:09:08Z",
+  "reach_mode": "client",
+  "catalog": {
+    "total": 1064,
+    "controls": 27,
+    "exploitable_by_reach": {
+      "server": 1013,
+      "client": 24
+    },
+    "scored_population": 24,
+    "categories": 175
+  },
+  "scanners": [
+    {
+      "name": "XSSentinel",
+      "skipped": false,
+      "execution_time": 432.052,
+      "reported_findings": 37,
+      "population": 24,
+      "true_positives": 24,
+      "false_negatives": 0,
+      "false_positives": 13,
+      "false_positives_on_controls": 13,
+      "false_positives_unmatched": 0,
+      "unscored_hits": 0,
+      "precision": 0.648649,
+      "recall": 1.0,
+      "f1": 0.786885,
+      "by_reach": {
+        "client": {
+          "total": 24,
+          "detected": 24,
+          "missed": 0,
+          "rate": 100.0
+        }
+      },
+      "by_class": {
+        "dom": {
+          "total": 23,
+          "detected": 23,
+          "missed": 0,
+          "rate": 100.0
+        },
+        "prototype-pollution": {
+          "total": 1,
+          "detected": 1,
+          "missed": 0,
+          "rate": 100.0
+        }
+      },
+      "by_type": {
+        "codeexec": {
+          "total": 1,
+          "detected": 1,
+          "missed": 0,
+          "rate": 100.0
+        },
+        "dom": {
+          "total": 12,
+          "detected": 12,
+          "missed": 0,
+          "rate": 100.0
+        },
+        "domsource": {
+          "total": 2,
+          "detected": 2,
+          "missed": 0,
+          "rate": 100.0
+        },
+        "htmlunsafe": {
+          "total": 2,
+          "detected": 2,
+          "missed": 0,
+          "rate": 100.0
+        },
+        "jquery": {
+          "total": 1,
+          "detected": 1,
+          "missed": 0,
+          "rate": 100.0
+        },
+        "modern": {
+          "total": 2,
+          "detected": 2,
+          "missed": 0,
+          "rate": 100.0
+        },
+        "navsink": {
+          "total": 2,
+          "detected": 2,
+          "missed": 0,
+          "rate": 100.0
+        },
+        "taintflow": {
+          "total": 2,
+          "detected": 2,
+          "missed": 0,
+          "rate": 100.0
+        }
+      },
+      "detected": [
+        "codeexec-level3",
+        "dom-level11",
+        "dom-level13",
+        "dom-level16",
+        "dom-level18",
+        "dom-level2",
+        "dom-level20",
+        "dom-level23",
+        "dom-level3",
+        "dom-level31",
+        "dom-level35",
+        "dom-level36",
+        "dom-level7",
+        "domsource-level2",
+        "domsource-level6",
+        "htmlunsafe-level1",
+        "htmlunsafe-level5",
+        "jquery-level1",
+        "modern-bypass-level19",
+        "modern-bypass-level4",
+        "navsink-level1",
+        "navsink-level4",
+        "taintflow-level2",
+        "taintflow-level7"
+      ],
+      "missed": [],
+      "detected_controls": [
+        "bugbounty-level10",
+        "csp-bypass-level3",
+        "csp-bypass-level4",
+        "cspbypass-level3",
+        "dom-level10",
+        "json-xss-level2",
+        "json-xss-level3",
+        "nonce-level2",
+        "realworld-level6",
+        "redirect-level1",
+        "redirect-level2",
+        "redirect-level3",
+        "redirect-level4"
+      ],
+      "detected_non_mazes": [],
+      "detected_out_of_scope": []
+    }
+  ]
+}

@@ -3559,3 +3559,66 @@ finding 不加空行。
 
 门(`tests/test_report.py::TestViewerUrlReachesTheHtml` 3 例):渲染/恶意
 URL 转义/无 viewer 干净。受影响面 74 passed;ruff 净。
+
+## Phase 251:外部效度第一次落地——用第三方靶给自己打分,并因此推翻自己一条旧账
+
+前 250 轮全部精度结论都建立在我方撰写的 ground truth 上(192/193 例矩阵 + range3-6),
+唯一的外部靶 Juice Shop 只有匿名反射/DOM 面可达。本轮按 OPTIMIZATION 1.0 的"别人出的题"
+把它做成测量。**环境前提先被实测推翻**:docker 守护进程可用(29.6.1)、`juice-official`
+容器已 Up 数天占 3000、ghcr 能拉、raw.githubusercontent 当日可达——文档里"装不了第三方
+扫描器 / 跨工具对照必须换机器"那段是陈旧记账(再次证明:环境结论逐日变化,开工前复测)。
+
+**采纳的靶与口径**:`hahwul/xssmaze` v0.3.0(MIT,dalfox 作者维护,昨日仍在 push),
+1064 端点 / 175 类别,**分母/对照/检出契约全部用靶作者自己的** `scripts/benchmark.py`
+(入库为 `dev/xssmaze_benchmark.py`,加来源与许可头,逻辑一字未改);它自带答案键
+`/solutions.json` 与**执行神谕** `/beacon/<token>`(载荷必须真跑起来才记录)。
+`dev/xssmaze_scan.py` 只做形状桥接(我们写 JSON 文件、契约读 stdout),**不筛不判不改档**,
+并把逐例 findings/错误/耗时落 `XSSMAZE_INVLOG`——否则超时会被读成"测过且干净"。
+
+**本机实测(当前树)**:
+
+| 群体 | 分母 | TP | FN | FP | P | R | F1 | 墙钟 |
+|---|---|---|---|---|---|---|---|---|
+| `--reach server`(不开 headless,与 request-only 工具同口径) | 1013 | 913 | 100 | 13 | 0.986 | 0.901 | **0.942** | 5067s |
+| `--reach client`(开 headless)补 sink 前 | 24 | 22 | 2 | 13 | 0.629 | 0.917 | 0.746 | 445s |
+| `--reach client` 补 sink 后 | 24 | **24** | **0** | 13 | 0.649 | 1.000 | 0.787 | 432s |
+
+**这条旧账被推翻**:`tests/test_phase197_dom_sinks.py` 记 `document.parseHTMLUnsafe
++ append -> does NOT execute`,并据此**拒绝**加该 sink。两头核对(浏览器 `typeof` + 靶的
+真实源码)发现探针有**两处构造错误**:① `parseHTMLUnsafe` 是 **Document 的静态方法**
+(`document.parseHTMLUnsafe` 为 `undefined`),那句调用先抛"not a function";② `...doc`
+展开一个 Document 必然 TypeError。**它从未成功调用过被测 API,所以什么都没测到**。
+真实形状 `Document.parseHTMLUnsafe(v)` + `append(...d.body.childNodes)` 在靶的 beacon 上
+记录为执行。已补:静态 `dom.SINKS` 与 `dom_engine._init_script` 三处 hook
+(`Element.setHTMLUnsafe` / `ShadowRoot.setHTMLUnsafe` / 静态 `Document.parseHTMLUnsafe`),
+htmlunsafe 六级全部 `dom_dynamic high/browser-executed`。**新失效形状入册:oracle 必须先
+验"接收者对不对、调用成没成功",否则测的是自己的 JS bug。**
+
+**13 条控制例 FP 逐条取了 type 级读数(不是数条数)**,结论是三种病 + 一条口径差:
+① **跨文档误归属**——redirect-level1..4 是 `302 Location: /`,我们跟跳转落到靶的
+**索引页(385,929 字节,含 175 个类别名与 `dangerouslySetInnerHTML`/`v-html`/`WebSocket`
+等词汇)**,于是把别人的文档的框架/TT/WebSocket 模式报在控制例 URL 上(4×6 条,噪声大头,
+且报告 URL 复现不出来);② **高级层不看 CSP**——`mutation_xss high`、`dom_clobber high`
+出现在 `script-src 'self'` / `'unsafe-eval'` 无 inline 的页面上,189/196b 建的 CSP 家族
+判定没有传导到这些层;③ `csp_bypass` 在"无 inline/无 host/无 nonce"的策略上误判可绕;
+④ content-type 那 4 条我们报的是 `reflected / **low**`(189 降置信正常工作),是靶"控制例上
+一切检出即 FP"与本仓门"只按 high/medium/critical 计"的**计分口径差**,不改判定去凑分。
+
+**自己两条老规矩又被自己踩了一次,记下来**:链里 `cmd | tail; echo $?` 取的是 tail 的状态
+(range5 那步的 rc=0 无意义);`dev/_xssmaze_benchmark.py` 这种下划线名根本不会入库,
+文档一旦指向它就是指向一个别人拿不到的文件。
+
+**验收(全本机实跑)**:全量 193 例双引擎 sync **TP114 FP0 TN79 FN0 ERR0**(789s)、
+async **TP109 FP0 TN74 FN0 ERR0**(1741s)——与 Phase 228 基线逐项相同;**DOM parity 门
+4 passed**(252s,改的正是 DOM 通道,这条最敏感);全量 parity 矩阵 opt-in **4 passed**
+(1065s);range6 门绿;strict 64 例双引擎 FP0/FN0/ERR0;新门 `tests/test_phase251_htmlunsafe_sinks.py`
+7 例(静态 2 + hook 存在 1 + 真浏览器 4,**含"append(...doc) 必须只算投递档"的反向对照**,
+变异对照:摘掉 Document hook 即红、逐字节还原)。**混合归因记账**:测量窗口内树未再被动,
+但并发改动 `svg_xss.json`(SVG 模式改为按闭合标签有界)在测量前已入树,故"零退化"证的是
+合取,不单独证本轮改动。range5 首跑 `[sync] r5-neg-lit-text ERROR timeout after 180s`
+经隔离复跑 **TP1 FP0 TN1 FN0 ERR0(11.3s)** 定性为 187/200/209 记过的瞬时形态。
+
+**未做/未结**:nuclei 那一列作废(其适配器 0.4s 跑完 1013 例且 0 检出=空转),三工具同靶
+对照未成立;25 条 POST-body FN 是我喂的方式(per-URL 只给 GET query)而非能力;64 条
+query-GET 真 FN 尚未逐条落到层;FP 三病 ①②③ 未修;`--spa-write-faces` 类副作用与
+控制例常驻回归(range7)未建。

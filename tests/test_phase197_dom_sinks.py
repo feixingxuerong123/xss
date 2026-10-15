@@ -11,9 +11,18 @@ token executes:
   window['eval'](attacker)                  -> EXECUTES
   setTimeout(attacker, 50)                  -> EXECUTES
   new Function(attacker)()                  -> EXECUTES
-  document.parseHTMLUnsafe(attacker) + append -> does NOT execute
   FileReader onload -> innerHTML            -> EXECUTES (source is a Blob)
   dataTransfer / clipboard                -> not addressable from a scan
+
+  CORRECTION (2026-10-16).  An earlier revision of this docstring also claimed
+  "document.parseHTMLUnsafe(attacker) + append -> does NOT execute", and that
+  claim was used to decline the sink.  The probe measured nothing: `parseHTMLUnsafe`
+  is a STATIC method on Document (`document.parseHTMLUnsafe` is undefined), so its
+  call threw before parsing, and spreading a Document into append() throws anyway.
+  The real shape -- `Document.parseHTMLUnsafe(v)` + `append(...d.body.childNodes)`
+  -- does execute, confirmed on a third-party lab with its own execution oracle.
+  See tests/test_phase251_htmlunsafe_sinks.py, which pins both the working shape
+  and the broken one.
 
 That last set is the point: absorbing "dalfox added parseHTMLUnsafe" as a sink
 would have added a claim the browser contradicts, while the namespaced handler

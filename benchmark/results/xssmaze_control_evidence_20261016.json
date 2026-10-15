@@ -1,0 +1,109 @@
+{
+ "bugbounty-level10": {
+  "url": "/bugbounty/level10/?msg=hi",
+  "status": 200,
+  "ctype": "application/json",
+  "csp": null,
+  "sink_code": []
+ },
+ "csp-bypass-level3": {
+  "url": "/csp/level3/?query=a",
+  "status": 200,
+  "ctype": "text/html",
+  "csp": "default-src 'self'; script-src 'unsafe-eval'",
+  "sink_code": []
+ },
+ "csp-bypass-level4": {
+  "url": "/csp/level4/?query=a",
+  "status": 200,
+  "ctype": "text/html",
+  "csp": "default-src 'self'; script-src 'self'",
+  "sink_code": []
+ },
+ "cspbypass-level3": {
+  "url": "/cspbypass/level3/?query=a",
+  "status": 200,
+  "ctype": "text/html",
+  "csp": "default-src 'self'; script-src 'self' 'unsafe-eval'",
+  "sink_code": []
+ },
+ "dom-level10": {
+  "url": "/dom/level10/",
+  "status": 200,
+  "ctype": "text/html",
+  "csp": null,
+  "sink_code": []
+ },
+ "json-xss-level2": {
+  "url": "/json/level2/?query=a",
+  "status": 200,
+  "ctype": "application/json",
+  "csp": null,
+  "sink_code": []
+ },
+ "json-xss-level3": {
+  "url": "/json/level3/?query=a",
+  "status": 200,
+  "ctype": "application/json",
+  "csp": null,
+  "sink_code": []
+ },
+ "nonce-level2": {
+  "url": "/nonce/level2/?query=a",
+  "status": 200,
+  "ctype": "text/html",
+  "csp": "script-src 'nonce-f6a11c61f9e5976517d0968b45050c28' 'unsafe-hashes'",
+  "sink_code": []
+ },
+ "realworld-level6": {
+  "url": "/realworld/level6/?query=a",
+  "status": 200,
+  "ctype": "text/plain",
+  "csp": null,
+  "sink_code": []
+ },
+ "redirect-level1": {
+  "url": "/redirect/level1/?query=/",
+  "status": 200,
+  "ctype": "text/html; charset=utf-8",
+  "csp": null,
+  "sink_code": [
+   "href='/favicon.svg' type='image/svg+xml'>\n<link rel='stylesheet' ",
+   "href='/assets/index.css'>\n<script>try{var t=localStorage.getItem(",
+   "href='#cat-advanced'>advanced <i>6</i></a><a href='#cat-api'>api "
+  ]
+ },
+ "redirect-level2": {
+  "url": "/redirect/level2/?query=/",
+  "status": 200,
+  "ctype": "text/html; charset=utf-8",
+  "csp": null,
+  "sink_code": [
+   "href='/favicon.svg' type='image/svg+xml'>\n<link rel='stylesheet' ",
+   "href='/assets/index.css'>\n<script>try{var t=localStorage.getItem(",
+   "href='#cat-advanced'>advanced <i>6</i></a><a href='#cat-api'>api "
+  ]
+ },
+ "redirect-level3": {
+  "url": "/redirect/level3/?query=/",
+  "status": 200,
+  "ctype": "text/html; charset=utf-8",
+  "csp": null,
+  "sink_code": [
+   "href='/favicon.svg' type='image/svg+xml'>\n<link rel='stylesheet' ",
+   "href='/assets/index.css'>\n<script>try{var t=localStorage.getItem(",
+   "href='#cat-advanced'>advanced <i>6</i></a><a href='#cat-api'>api "
+  ]
+ },
+ "redirect-level4": {
+  "url": "/redirect/level4/?query=/",
+  "status": 200,
+  "ctype": "text/html; charset=utf-8",
+  "csp": null,
+  "sink_code": [
+   "href='/favicon.svg' type='image/svg+xml'>\n<link rel='stylesheet' ",
+   "href='/assets/index.css'>\n<script>try{var t=localStorage.getItem(",
+   "href='#cat-advanced'>advanced <i>6</i></a><a href='#cat-api'>api "
+  ]
+ }
+}

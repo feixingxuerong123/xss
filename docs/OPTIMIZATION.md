@@ -12,16 +12,17 @@
 
 ---
 
-## 0. 现状快照(2026-10-05 重取)
+## 0. 现状快照(**2026-10-16 重取** —— 上一版 2026-10-05 的数字已全面落后,列在括号里)
 
 | 维度 | 数据 |
 |---|---|
-| 核心代码 | 122 模块 / 50396 行(2026-10-05 实测;含 Phase 193–197 与 sandbox 首刀拆分) |
-| 测试 | 177 文件 / 43683 行,其中 `test_*.py` 162 文件 / 38086 行;`pytest --collect-only -q` = **2622 用例**(引用前先重跑,别抄这里的数字当活数) |
-| ruff 基线 | **0 条**(E/F/W,忽略 E501),`ruff check` 全仓实测 |
+| 核心代码 | **124 模块 / 53,940 行**(旧:122 / 50,396) |
+| 测试 | **207 个 `test_*.py` / 3,228 用例**(`pytest --collect-only -q` 实测;旧记:162 文件 / 2,622 用例)——引用前先重跑,别抄这里的数字当活数 |
+| ruff 基线 | **0 条**(E/F/W,忽略 E501),`ruff check .` 2026-10-16 全仓实测 |
 | lint 门禁 | ① CI `ruff check`(2026-09-30 落地,fail-fast 在 tests job 之前)<br>② `tests/test_noqa_hygiene.py`(2026-10-01 落地,锁"F401 抑制必须带原因") |
-| 精度 | sync 192 例 TP113/FP0/TN79/FN0,f1=1.000;async TP108/FP0/TN74/FN0(10 例 sync-only SKIP);range4 双引擎 8/8;**push 门 64 例分层切片双引擎 FP0/FN0/ERROR0** |
-| 最大模块 | scanner.py **1869** 行 / async_scanner.py **1618** 行 / __main__.py **1511** 行 / dom_engine.py **1455** 行 / report.py **1440** 行(sandbox.py 已拆为 sandbox 1320 + sandbox_parser 1125 + sandbox_common 136) |
+| 精度(自家矩阵) | sync 193 例 TP114/FP0/TN79/FN0,f1=1.000;async TP109/FP0/TN74/FN0(10 例 sync-only SKIP);push 门 64 例分层切片双引擎 FP0/FN0/ERROR0 |
+| **精度(第三方靶,2026-10-16 起)** | **XSSMaze `--reach server` 1013 例:F1 0.942(P 0.986 / R 0.901);`--reach client` 24 例:R 1.000 但 P 0.649**——两个数字必须并列读,详见 README「外部参照:第三方 XSS 基准 XSSMaze」 |
+| 最大模块 | dom_engine.py **2177** 行 / scanner.py **1983** / __main__.py **1589** / async_scanner_layers.py 1809 / report.py 1472(旧记:1455 / 1869 / 1511 —— 一年内 dom_engine 涨了 50%) |
 
 ---
 
@@ -315,6 +316,65 @@ M2 更值钱 —— 遮掉"邻居也算"的循环后我的样本**仍然全绿**
 **关联**:与 1.0(外部效度)、2.1(对等门)同源 —— 都是"实验室指标掩盖了
 真实世界的形状"。Phase 209 的模板 SSTI 假阳性是同一种病的另一个器官
 (把栈行号 `route.js:149:13` 里的 `49` 当成 `{{7*7}}` 的渲染结果)。
+
+## 1.6 Phase 251 新增:第三方靶量出来的四条(按"最伤交付面"排序)
+
+> 全部来自 XSSMaze v0.3.0 的实测与逐条 type 级读数,产物在
+> `benchmark/results/xssmaze_*_20261016.json`。**这四条都是自家 193 例矩阵结构性测不到的**
+> ——矩阵里没有"跟随跳转后的另一个文档"、没有"'unsafe-eval' 但不给 inline"这种近似命中。
+
+### 1.6.1 跨文档误归属(FP 大头,4 个控制例 × 6 条)
+
+**现状**:`/redirect/level1/?query=/` 返回 `302 Location: /`;引擎跟随重定向后对**落地页**
+(靶的索引页,385,929 字节,写满 175 个类别名与 `dangerouslySetInnerHTML`/`v-html`/`WebSocket`
+等词汇)跑页面层,却把 finding 记在**请求 URL** 上。用户按报告打开 `/redirect/level1/` 什么
+都看不到——这既是误报,也是"报告不可复现"。
+**改法**:页面层用**响应实际落地的文档**判定,并把 effective URL 写进 finding(与 `--har`/
+`--raw-request` 的 URL 语义一致);同源跳转与跨源跳转要区分处理(跨源已有 189/190 的凭据与
+授权边界,这里缺的是"文档身份"而不是"授权")。
+**验收**:redirect-level1..4 四个控制例在 XSSMaze 上归零;`--reach server` 的 FP 从 13 降到 ≤9;
+并落一条常驻门(本地 fixture:一个 302 到另一份含框架词汇的 HTML,断言 finding 的 URL 与被扫
+URL 一致或写明落地 URL)。
+**注意**:这不是"把 open_redirect_xss 改名"——读数显示这一族**一条都不是** open-redirect 层发的。
+
+### 1.6.2 高级层不看 CSP(`mutation_xss high` ×3、`dom_clobber high` ×1)
+
+**现状**:189/196b 建立的 CSP 家族/投递通道判定只接在 `verifier` 与 L7 反射路径上;
+mXSS 层与 DOM clobbering 层**从不查询 CSP**,于是在 `script-src 'self'`(内联与事件处理器都被禁)
+的页面上照旧开 high。
+**改法**:把 `csp.inline_blocked(header, family)` / `blocks_family()` 接到这两个层的**出口**
+(它们声称的是"执行",而策略证明执行不可能)——按每种投递形态各自的家族判定,不是一刀切静音;
+`'unsafe-hashes'` 之类已论证不可行的形态(3.6.2)不再借这两层复活。
+**验收**:`csp-bypass-level3/4`、`cspbypass-level3` 三条控制例不再出现 high;真阳例(mXSS 实际
+执行的 range6 pos 例)必须仍然 fired——**这是必须的阳性对照,否则"看 CSP"会退化成静音**。
+
+### 1.6.3 `csp_bypass` 在不可绕的策略上误判可绕(2 条 medium)
+
+**现状**:`script-src 'unsafe-eval'`(无 inline、无 host、无 nonce)与 `default-src 'self'` 拦掉
+`data:` iframe 两种形状被判"可绕过"。
+**改法**:绕过候选必须**逐条落在该家族实际允许的源上**才算绕过(先例:189 的家族粒度);
+不能因为"存在 unsafe-eval"就推断可执行——`unsafe-eval` 只放宽 eval/Function,不放宽内联投递。
+**验收**:上述两条控制例沉默;`pos-csp-*` 与 CSP gadget 链的用例逐位不动(全量矩阵复测)。
+
+### 1.6.4 跑分装置的三条(不是检测缺口,但会伪装成缺口)
+
+1. **nuclei 适配器空转**:官方 runner 的 `--scanner nuclei` 在 1013 个 URL 上 0.4s 完成、0 检出
+   ——那是"没跑成",不是"扫不出"。要么把它跑真(模板集 + `-dast/-headless` 口径同 234),
+   要么在报告里显式记 `not measured`。**引用第三方数字前先验装置抵达了注入点**(212/221 同一课)。
+2. **POST body 未投递**:server 群 100 条 FN 里 **25 条**的 delivery 含 `body`,而 wrapper 只喂
+   GET query。改法:按靶元数据给 POST 端点带 `-d`,重测后才谈"真 FN=64"。
+3. **控制例常驻回归**:把这 27 个第三方撰写的近似命中镜像成本地 range7(must-stay-silent),
+   ground truth 取靶的 `note` + beacon 实测。**本仓 `benchmark/server.py` 里至今留着
+   "为了让 negative 不红而改用 textContent"的注释**——当年绕开的洞今天以 FP 回到交付面。
+
+### 1.6.5 一条口径差(记账,不改判定)
+
+content-type 那 4 条控制例我方报的是 `reflected / **low**`(189 降置信正常工作)。靶的计分是
+"控制例上一切检出即 FP",本仓的门只按 high/medium/critical 计。**两边都对,但不能混着引用**:
+对外报 precision 时按靶口径(0.986/0.649),内部门禁按本仓口径。这与 `pos-xs-01` 那条
+XS-Leaks 的口径差是同一种事,处理方式也一致:**写清楚,不为了数字好看去改判定**。
+
+---
 
 ## 2. 中优先级(收益明确,可排期)
 
@@ -759,6 +819,12 @@ ephemeral 绑定把机制本身去掉了。
 
 ```
 已完成: 1.2 async 拆分(Phase 191)/ 1.0 外部效度对照(196b,60 例三工具同靶)
+已完成: **1.0 第三方 XSS 基准(Phase 251,XSSMaze v0.3.0:server 群 1013 例 F1 0.942、
+        client 群 24 例 R 1.000;分母/对照/检出契约全用靶作者的;并因此推翻 Phase 197
+        那条"parseHTMLUnsafe + append 不执行"的旧账 —— sink 已补,htmlunsafe 六级
+        全部 browser-executed)**
+**下一轮 = 1.6 四条**: ① 跨文档误归属(FP 大头) → ② mXSS/clobbering 层读 CSP →
+        ③ csp_bypass 误判可绕 → ④ 装置三条(nuclei 跑真 / POST body 投递 / range7 控制例)
 已完成: CSP 投递通道判定(header+meta、report-only 不再冒充保护)/ API 前端门对齐(196b)
 已完成: 1.0 真实靶场复跑(Phase 219,Juice Shop 20.2.0 双臂各 1 条 browser-executed)
 已完成: 1.0 真实靶场**现行性复测**(Phase 232:225/226 两次引擎大改后,219 基线逐位保持、零假阳性)
