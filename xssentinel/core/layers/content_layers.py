@@ -15,6 +15,7 @@ from .. import sanitizer_bypass as san_mod
 from .. import css_injection as cssi_mod
 from .. import dangling_markup as dml_mod
 from .. import document_kind
+from ..code_context import code_projection
 from .. import svg_xss as svg_mod
 
 from .common import _make_finding
@@ -104,6 +105,11 @@ def _scan_trusted_types(scanner, url: str, html: str, csp_header: str = "",
     scanner.coverage.touch_layer(url, "L8_trusted_types", "GET",
                                  detail="static page analysis + CSP check")
     _script_doc = document_kind.is_script_document(url, content_type)
+    if not _script_doc:
+        # Phase 252: sinks and sanitizer calls live in attributes and <script>.
+        # A page that only NAMES them in body text (a vulnerability catalog, an
+        # admin UI, our own report) is not a page that uses them.
+        html = code_projection(html)
     try:
         result = tt_mod.analyze_page(html, csp_header)
         if not result["violations"]:

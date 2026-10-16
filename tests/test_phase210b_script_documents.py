@@ -56,6 +56,14 @@ ANGULAR_UNSAFE = (
     "class e{getSafeHtml(){return this.sanitizer"
     ".bypassSecurityTrustHtml(this.raw)}}")
 
+#: The same code in a context a browser would actually run on an HTML page.
+#: Phase 252 made the page layers project away body text, and this constant is
+#: bare ES source: delivered as `text/html` it renders as visible text and
+#: Angular never executes it -- which is exactly what that guard is for.  The
+#: claim under test is about DOCUMENT KIND (page vs script), so the page case
+#: keeps its grade by sitting in a <script> block, not by being prose.
+ANGULAR_UNSAFE_PAGE = "<html><body><script>" + ANGULAR_UNSAFE + "</script></body></html>"
+
 #: A dangerous sink with no user-controlled source: the layer's `no_policy`
 #: class -- "the page registers no Trusted Types policy" -- and nothing else.
 NO_POLICY_ONLY = "<script>document.body.innerHTML = render();</script>"
@@ -170,10 +178,17 @@ def test_framework_pattern_stays_a_lead_on_a_script():
 
 def test_framework_pattern_keeps_its_grade_on_a_page():
     sc = _fake_scanner()
-    client_layers._scan_framework(sc, "http://h/", ANGULAR_UNSAFE, "text/html")
+    client_layers._scan_framework(sc, "http://h/", ANGULAR_UNSAFE_PAGE, "text/html")
     assert sc.added
     assert any(f.data["severity"] == "high" for f in sc.added), [
         (f.data["severity"], f.data["detail"][:60]) for f in sc.added]
+    # Phase 252: the same source as BODY TEXT of an HTML page is prose, and a
+    # page that only displays it runs no Angular.
+    prose = _fake_scanner()
+    client_layers._scan_framework(prose, "http://h/",
+                                  "<html><body><pre>" + ANGULAR_UNSAFE + "</pre>"
+                                  "</body></html>", "text/html")
+    assert prose.added == [], "framework patterns must not match displayed text"
     assert all("no page context" not in f.data["detail"] for f in sc.added)
 
 

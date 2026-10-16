@@ -1,0 +1,250 @@
+{
+ "meta": {
+  "generated": "2026-10-15 23:40:19",
+  "endpoint": "/fuzz/render",
+  "budgets": {
+   "max_payloads": 14,
+   "max_transforms": 12
+  },
+  "top": 3,
+  "engine": "sync"
+ },
+ "summary": {
+  "covered": 12,
+  "fn_candidates": 0,
+  "fp_candidates": 0,
+  "neutralised": 10,
+  "sinks": [
+   "none",
+   "dom"
+  ]
+ },
+ "rows": [
+  {
+   "ctx": "text",
+   "esc": "raw",
+   "sink": "none",
+   "verified": true,
+   "payload": "<script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "html",
+   "sink": "none",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "attr",
+   "sink": "none",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_script",
+   "sink": "none",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "encode_angles",
+   "sink": "none",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "encode_quotes",
+   "sink": "none",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "polyglot_reflection"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_tags",
+   "sink": "none",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_handlers",
+   "sink": "none",
+   "verified": true,
+   "payload": "<script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "entity_decode",
+   "sink": "none",
+   "verified": true,
+   "payload": "<script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "escape_lt_only",
+   "sink": "none",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_script_recursive",
+   "sink": "none",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "raw",
+   "sink": "dom",
+   "verified": true,
+   "payload": "<script>alert(1)</script>",
+   "findings": 2,
+   "types": [
+    "mutation_xss",
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "html",
+   "sink": "dom",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "attr",
+   "sink": "dom",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_script",
+   "sink": "dom",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 2,
+   "types": [
+    "mutation_xss",
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "encode_angles",
+   "sink": "dom",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "encode_quotes",
+   "sink": "dom",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 1,
+   "types": [
+    "mutation_xss"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_tags",
+   "sink": "dom",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_handlers",
+   "sink": "dom",
+   "verified": true,
+   "payload": "<script>alert(1)</script>",
+   "findings": 1,
+   "types": [
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "entity_decode",
+   "sink": "dom",
+   "verified": true,
+   "payload": "<script>alert(1)</script>",
+   "findings": 2,
+   "types": [
+    "mutation_xss",
+    "reflected"
+   ]
+  },
+  {
+   "ctx": "text",
+   "esc": "escape_lt_only",
+   "sink": "dom",
+   "verified": false,
+   "payload": null,
+   "findings": 0,
+   "types": []
+  },
+  {
+   "ctx": "text",
+   "esc": "strip_script_recursive",
+   "sink": "dom",
+   "verified": true,
+   "payload": "<svg/onload=alert(1)>",
+   "findings": 2,
+   "types": [
+    "mutation_xss",
+    "reflected"
+   ]
+  }
+ ]
+}

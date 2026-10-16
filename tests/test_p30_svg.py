@@ -680,3 +680,130 @@ class TestDedupBehavior:
         vtypes = [f["vector_type"] for f in result["findings"]]
         assert len(vtypes) == len(set(vtypes)), \
             f"duplicate vector_types in findings: {vtypes}"
+
+
+class TestPatternBoundaries:
+    """Element-scoped patterns stop at their element's boundary.
+
+    Two rounds of the same bug class:
+
+    * ``<svg>`` / ``<foreignObject>`` (Phase 252a) -- ``<svg[^>]*>[\\s\\S]*?<script\\b``
+      ran *past* the closing tag, so a ``<script>`` anywhere later in the
+      document was attributed to a (possibly empty) SVG island -- measured on
+      ``<svg></svg><div><script>alert(1)</script></div>``, which the unbounded
+      form matches and the bounded one does not.
+    * ``<set>`` / ``<animate>`` / ``<style>`` (Phase 252, residual) -- the same
+      gap one level down, e.g. ``<set...[\\s\\S]*?\\bto\\s*=`` reached a sibling
+      ``<animate ... to="javascript:...">`` and reported it as
+      ``svg_set_href_jsuri``.
+
+    The cases below are pairs: the negative half fails if the patterns are
+    widened back, the positive half fails if the bounding is done wrong.
+
+    One bound is deliberately asymmetric: the ``<style>`` body stops at
+    ``</style>`` but *not* at ``</svg>``, because HTML parsing swallows an
+    unclosed ``<style>`` to EOF -- bounding there would turn a real vector
+    into a miss (``test_unclosed_style_still_scans_to_eof`` pins that).
+    """
+
+    def test_script_after_closing_svg_tag_is_not_attributed_to_svg(self):
+        html = "<svg></svg><div><script>alert(1)</script></div>"
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_script" not in types, (
+            "a <script> outside the SVG element is not an SVG vector; "
+            f"got {types}")
+
+    def test_script_inside_svg_is_still_detected(self):
+        html = "<svg><script>alert(1)</script></svg>"
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_script" in types, f"svg_script lost: {types}"
+
+    def test_script_after_closing_foreignobject_is_not_attributed(self):
+        # The <script> is inside <svg> but outside <foreignObject>: svg_script
+        # may fire (it really is an SVG script), svg_foreignobject_script must
+        # not.
+        html = ("<svg><foreignObject></foreignObject>"
+                "<script>alert(1)</script></svg>")
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_foreignobject_script" not in types, (
+            "<script> outside the foreignObject must not be attributed to it; "
+            f"got {types}")
+
+    def test_script_inside_foreignobject_is_still_detected(self):
+        html = ("<svg><foreignObject><script>alert(1)</script>"
+                "</foreignObject></svg>")
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_foreignobject_script" in types, f"lost: {types}"
+
+    # -- <set> / <animate> / <style> element bounds (Phase 252 residual) --
+
+    def test_sibling_animate_to_is_not_attributed_to_set(self):
+        html = ('<svg><set attributeName="href"/>'
+                '<animate attributeName="href" to="javascript:alert(1)"/>'
+                '</svg>')
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_set_href_jsuri" not in types, (
+            "the to= belongs to the sibling <animate>, not the <set>; "
+            f"got {types}")
+
+    def test_sibling_animate_to_is_still_detected(self):
+        # Positive half of the pair above: the shape is live, so the silence
+        # is the bound working, not a dead sample.
+        html = ('<svg><set attributeName="href"/>'
+                '<animate attributeName="href" to="javascript:alert(1)"/>'
+                '</svg>')
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_animate_href_jsuri" in types, f"lost: {types}"
+
+    def test_set_to_jsuri_in_its_own_tag_is_still_detected(self):
+        html = ('<svg><set attributeName="xlink:href" '
+                'to="javascript:alert(1)"/></svg>')
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_set_href_jsuri" in types, f"lost: {types}"
+
+    def test_sibling_set_to_is_not_attributed_to_animate(self):
+        # Mirror of the pair above: here it is the <animate> that lacks its
+        # own to=, so the sibling <set>'s to= must not be claimed for it.
+        html = ('<svg><animate attributeName="href" dur="1s"/>'
+                '<set attributeName="xlink:href" to="javascript:alert(1)"/>'
+                '</svg>')
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_animate_href_jsuri" not in types, (
+            "the to= belongs to the sibling <set>, not the <animate>; "
+            f"got {types}")
+
+    def test_sibling_set_to_is_still_detected(self):
+        # Positive half of the pair above.
+        html = ('<svg><animate attributeName="href" dur="1s"/>'
+                '<set attributeName="xlink:href" to="javascript:alert(1)"/>'
+                '</svg>')
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_set_href_jsuri" in types, f"lost: {types}"
+
+    def test_expression_outside_style_is_not_attributed_to_it(self):
+        html = '<svg><style>rect{x:1}</style><text>expression(1)</text></svg>'
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_style_expression" not in types, (
+            f"expression( is outside the closed <style>; got {types}")
+
+    def test_expression_inside_style_is_still_detected(self):
+        html = '<svg><style>rect{x:expression(alert(1))}</style></svg>'
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_style_expression" in types, f"lost: {types}"
+
+    def test_unclosed_style_still_scans_to_eof(self):
+        # Deliberate asymmetry: an unclosed <style> is swallowed to EOF by
+        # HTML parsing, so the </style> bound must not make this a miss.
+        html = '<svg><style>a{}<text>expression(1)</text>'
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_style_expression" in types, f"lost: {types}"
+
+    def test_mozbinding_outside_style_is_not_attributed_to_it(self):
+        html = '<svg><style>rect{}</style><text>-moz-binding:x</text></svg>'
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_style_mozbinding" not in types, f"got {types}"
+
+    def test_behavior_outside_style_is_not_attributed_to_it(self):
+        html = '<svg><style>rect{}</style><text>behavior:url(x)</text></svg>'
+        types = [f["vector_type"] for f in svg.analyze_svg(html)["findings"]]
+        assert "svg_style_behavior" not in types, f"got {types}"

@@ -325,17 +325,40 @@ M2 更值钱 —— 遮掉"邻居也算"的循环后我的样本**仍然全绿**
 
 ### 1.6.1 跨文档误归属(FP 大头,4 个控制例 × 6 条)
 
-**现状**:`/redirect/level1/?query=/` 返回 `302 Location: /`;引擎跟随重定向后对**落地页**
-(靶的索引页,385,929 字节,写满 175 个类别名与 `dangerouslySetInnerHTML`/`v-html`/`WebSocket`
-等词汇)跑页面层,却把 finding 记在**请求 URL** 上。用户按报告打开 `/redirect/level1/` 什么
-都看不到——这既是误报,也是"报告不可复现"。
-**改法**:页面层用**响应实际落地的文档**判定,并把 effective URL 写进 finding(与 `--har`/
-`--raw-request` 的 URL 语义一致);同源跳转与跨源跳转要区分处理(跨源已有 189/190 的凭据与
-授权边界,这里缺的是"文档身份"而不是"授权")。
-**验收**:redirect-level1..4 四个控制例在 XSSMaze 上归零;`--reach server` 的 FP 从 13 降到 ≤9;
-并落一条常驻门(本地 fixture:一个 302 到另一份含框架词汇的 HTML,断言 finding 的 URL 与被扫
-URL 一致或写明落地 URL)。
-**注意**:这不是"把 open_redirect_xss 改名"——读数显示这一族**一条都不是** open-redirect 层发的。
+**现状(2026-10-16 三轮实测后修正——先前两条判断都不完整)**:`/redirect/level1/?query=/`
+返回 `302 Location: /`,引擎跟着跳到靶的**索引页**(385,929 字节)并在那份文档上跑页面层,
+finding 仍记在**请求 URL** 上。逐字定位过那些 token 的真实语法位置:
+
+- 该页只有 2 个 `<script>`(117 与 0 字节),所以 **token 不在脚本里**;
+- `dangerouslySetInnerHTML` 在 `<span class='desc'>` **正文**里 → Phase 252a 的
+  `code_projection` 已把它抹掉(投影后长度 385,929 不变,偏移保住);
+- `v-html` 在 `data-hay='… vue.js v-html directive injection …'` **属性值内部** → **仍匹配**;
+- `WebSocket(` 这个字面量在该页**不存在**,websocket_insecure 来自别的形状。
+
+⇒ 残余 FP 的真机制是 **"属性值被当代码"**,不是"正文被当代码"(后者已收)。
+"跟跳转落到别人的文档"只解释了这些结论**为什么出现在这个 URL 上**,不解释它们
+**为什么会被匹配**——这是本条最初的诊断错的地方。
+
+**已完成(Phase 252a)**:`xssentinel/core/code_context.py` 的 `code_projection()` 接在
+framework / websocket / trusted-types 三处**层边界**(脚本文档不投影——整份文件就是代码)。
+**靶上零 FP 减少(46→46,实测)**,收益只在"页面把这些词显示成正文"这一路(本仓自己的
+HTML 报告就属此类);内部框架/TT/层守卫族 89 例零退化。**诚实记账:这条没有解决 1.6.1。**
+
+**下一刀(1.6.1b,属性值)**:指令型模式应匹配**属性名**(`v-html=` 出现在标签内),而不是
+引号里的值——做法是投影时连属性值内部一起抹掉,只保留属性名与 `=`。
+**这一刀有真实召回代价**:`href="javascript:…"`、`srcdoc="…"`、以及把真 payload 放在 `data-*`
+里的形状都靠值判定,所以动之前要逐条过 `data/framework_xss.json` 的模式,并配 range4/5 +
+全量矩阵复测,不顺手改。
+
+**另一刀(1.6.1c,文档归属)**:页面层应知道"分析的是哪份文档",finding 携带该文档的 URL
+(与 `--har`/`--raw-request` 的 URL 语义一致)。这不改变 FP 计数(靶会把不属于任何 maze 的
+路径计成 unmatched FP),但**决定报告能不能复现**——现在打开 `/redirect/level1/` 什么都没有。
+
+**验收(1.6.1 整体)**:redirect-level1..4 在 XSSMaze 上归零;`--reach server` FP 13→≤9;
+新增常驻门:一份 302 到"含框架词汇的目录页"的 fixture,断言 (a) 属性值里的词汇不产生结论,
+(b) finding 的文档 URL 与被分析文档一致。
+**注意**:这不是"把 open_redirect_xss 改名"——type 级读数显示这一族**一条都不是**
+open-redirect 层发的(6 条 = dom / framework_react / framework_vue / websocket_insecure / TT×2)。
 
 ### 1.6.2 高级层不看 CSP(`mutation_xss high` ×3、`dom_clobber high` ×1)
 

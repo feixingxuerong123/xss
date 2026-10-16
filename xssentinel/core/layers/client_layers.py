@@ -12,6 +12,7 @@ from .. import worker_xss as worker_mod
 from .. import redirect_xss as redirect_mod
 from .. import framework_xss as fw_mod
 from .. import document_kind
+from ..code_context import code_projection
 from .. import graphql_xss as gql_mod
 from .. import websocket_xss as ws_xss_mod
 
@@ -210,6 +211,13 @@ def _scan_framework(scanner, url: str, html: str,
     scanner.coverage.touch_layer(url, "L8_framework", "GET",
                                  detail="static page analysis")
     _script_doc = document_kind.is_script_document(url, content_type)
+    if not _script_doc:
+        # Phase 252: prose is not code.  Measured on XSSMaze's index page -- a
+        # 385 KB CATALOG whose descriptions put `dangerouslySetInnerHTML` and
+        # `v-html` inside <span> text, which this layer matched as if the page
+        # were written in those frameworks.  Script documents are whole-file
+        # code, so they keep being scanned as-is.
+        html = code_projection(html)
     try:
         result = fw_mod.analyze_page(html)
         if not result["vulnerable_count"]:
@@ -441,6 +449,10 @@ def _scan_websocket(scanner, url: str, html: str) -> None:
     # Phase 26-2: record L8 websocket layer.
     scanner.coverage.touch_layer(url, "L8_websocket", "GET",
                                  detail="static page analysis")
+    if not document_kind.is_script_document(url, ""):
+        # Phase 252: `new WebSocket(url)` inside a <span> describing the class
+        # is documentation, not a page that opens a socket.
+        html = code_projection(html)
     try:
         result = ws_xss_mod.analyze_page(html)
         if not result["has_websocket"]:

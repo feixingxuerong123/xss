@@ -1,0 +1,67 @@
+{
+ "meta": {
+  "generated": "2026-10-14 01:25:11",
+  "net": "fn_net_20261014.json",
+  "top": 3
+ },
+ "anchor": {
+  "checked": 2,
+  "fired": 2
+ },
+ "rows": [
+  {
+   "ctx": "text",
+   "esc": "html",
+   "payload": "<script>alert(1)</script>",
+   "fired_on_load": false,
+   "fired_after_click": false,
+   "verifier_said": false,
+   "note": "browser agrees: inert"
+  },
+  {
+   "ctx": "text",
+   "esc": "attr",
+   "payload": "<script>alert(1)</script>",
+   "fired_on_load": false,
+   "fired_after_click": false,
+   "verifier_said": false,
+   "note": "browser agrees: inert"
+  },
+  {
+   "ctx": "attr_dq",
+   "esc": "html",
+   "payload": "\"><script>alert(1)</script>",
+   "fired_on_load": false,
+   "fired_after_click": false,
+   "verifier_said": false,
+   "note": "browser agrees: inert"
+  },
+  {
+   "ctx": "href",
+   "esc": "raw",
+   "payload": "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==",
+   "fired_on_load": false,
+   "fired_after_click": false,
+   "verifier_said": false,
+   "note": "browser agrees: inert"
+  },
+  {
+   "ctx": "href",
+   "esc": "encode_angles",
+   "payload": "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==",
+   "fired_on_load": false,
+   "fired_after_click": false,
+   "verifier_said": false,
+   "note": "browser agrees: inert"
+  },
+  {
+   "ctx": "comment",
+   "esc": "html",
+   "payload": "--><script>alert(1)</script>",
+   "fired_on_load": false,
+   "fired_after_click": false,
+   "verifier_said": false,
+   "note": "browser agrees: inert"
+  }
+ ]
+}
