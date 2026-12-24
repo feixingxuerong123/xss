@@ -107,6 +107,23 @@
 
 ### Fixed
 
+- **Phase 260 XSSMaze header 族 5 个 server FN 根因修复**:
+  ① `header_xss.INJECTABLE_HEADERS` 追加 `Accept` / `Authorization` / `X-Debug`
+  （列表末尾追加，保留 True-Client-IP 的 index-6 契约），补齐 header-level3 /
+  multipart-level3 / headerinj-level6 的反射载体；
+  ② `_scan_header_xss` 改为先发基线 `<svg/onload=alert('token')>`，仅当 token
+  确实反射但未确认时再遍历上下文 payload（HTML 注释闭合 `--><svg...><!--`、属性闭合
+  `"><svg...>`、JS 字符串闭合等），修掉 headerinj-level3 注释内反射与
+  headerinj-level5 `<span lang>` 属性内反射；未反射 header 仍只花 1 次请求；
+  ③ GET 头探测 URL 现在携带端点 `params`，修掉 `headerinj-level6` 只在 `?debug=1`
+  时反射 X-Debug 却因丢参永不命中的问题；
+  ④ `header_xss.analyze_response` 上下文分类改用调用方真实 marker（不再硬编码
+  `xsssentinel`），属性上下文兼容单/双引号包裹。
+  新增 `tests/test_phase260_header_context_probes.py`（8 passed in 8.24s，含 5 个
+  XSSMaze 同形 endpoint、X-Debug 参数断言与转义对照）；CLI 黑盒冒烟确认
+  `headerinj-level6?debug=1` 命中 `header_xss / (header:X-Debug)`（58 requests）；
+  相关回归 9/9 文件 green in 126s（retried none，skipped 0），`ruff check .` 通过。
+  真实 XSSMaze 容器未重跑（缺镜像），不把预期 5 条恢复写成实测。
 - **Phase 259 XSSMaze server 漏报三类根因修复**:
   ① `path_xss.build_test_url` 改为替换最后一个完整 path 段，修掉
   `/path/level1/a` 中段名 `a` 命中祖先 `/path` 的替换错误（path-level1..4 同源根因）；

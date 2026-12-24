@@ -204,6 +204,17 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   `tests/test_phase259_path_and_same_page_forms.py`（11 passed）；本地复刻 12 个 XSSMaze
   样本均检出，`stored-level2` 角度括号过滤对照无检出。真实 XSSMaze 容器仍未重跑（缺镜像），
   不把预期恢复数写成实测。
+  **Phase 260（2026-12-25）修掉 5 个 header 族 server FN 根因**：① 头探测补齐
+  `Accept` / `Authorization` / `X-Debug`（旧列表漏掉 `header-level3`、`multipart-level3`、
+  `headerinj-level6` 的反射载体）；② 不再只发单一 `<svg/onload=...>`——只有基线 token
+  真的被反射后，才追加注释闭合、属性闭合、JS 字符串等上下文 payload（修掉
+  `headerinj-level3` 注释内反射、`headerinj-level5` `<span lang>` 属性内反射）；③ GET 头
+  探测现在带上端点参数（`?debug=1`），修掉 `headerinj-level6` 条件反射被丢参的问题；
+  ④ `header_xss.analyze_response` 改用调用方真实 marker 分类上下文，不再因硬编码
+  `xsssentinel` 全部落回 `text`。新增 `tests/test_phase260_header_context_probes.py`
+  （8 passed），5 个同形样本均确认 `header_xss`，转义对照零检出；CLI 冒烟确认
+  `headerinj-level6?debug=1` 通过 `X-Debug` 命中。真实 XSSMaze 容器仍未重跑（缺镜像），
+  不把预期 5 条恢复写成实测。
 - **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
   而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
 - **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例

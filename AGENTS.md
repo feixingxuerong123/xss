@@ -3993,3 +3993,45 @@ README 2026-10-16 表不更新;casemanip-level3(全量 swapcase)未处理——J
 标识符大小写敏感,不把 `ALERT(...)` 当可执行确认;剩余 100 FN 中的 sanitizer-edge /
 modern-bypass / storedpat-level6(DOM-only) / 多编码链等尚未逐类修;
 P0 密钥/历史、P2 性能未动;未 push。
+
+### Phase 260 — XSSMaze header 族 5 个 server FN 根因修复 (2026-12-25)
+
+**背景**:对照 100 条 missed 与 XSSMaze 源码(`header_injection_xss.cr` /
+`header.cr` / `multipart_xss.cr`),定位到 header 层四个可复用根因:
+`headerinj-level3`(X-Forwarded-For 落在 HTML 注释)、`headerinj-level5`
+(Accept-Language 落在 `<span lang="...">` 属性)、`headerinj-level6`(X-Debug
+仅在 `?debug=1` 时反射)、`header-level3`(Authorization)、`multipart-level3`
+(Accept)。本轮同样只做本地同形 fixture 回归,不把预期 5 条恢复写成实测分数。
+
+**修复**:
+- `header_xss.INJECTABLE_HEADERS`:追加 `Accept` / `Authorization` / `X-Debug`
+  (放在列表末尾,保留 True-Client-IP 的 index-6 契约),补齐三个此前从未发送的载体。
+- `transport_layers._scan_header_xss`:按 header 先发一次基线
+  `<svg/onload=alert('token')>`;仅当 token 确实反射但未确认时,才遍历
+  `header_xss.header_payloads()` 的上下文形态(注释闭合 `--><svg...><!--`、
+  属性闭合 `"><svg...>`、JS 字符串闭合等)。未反射的 header 仍只花 1 次请求;
+  payload 找到上下文中的可执行形态后才 `scanner._add`,PoC 使用实际命中参数。
+- `header_xss.HEADER_PAYLOADS`:新增 HTML 注释闭合形态
+  `--><svg onload=alert(1)><!--`。
+- `advanced_layers._header_probe_url` + `run_request_layers`:GET 端点把头层探测
+  URL 补上 `params`(如 `debug=1`),修掉条件反射 header 因丢 query 而永远不反射。
+- `header_xss.analyze_response`:上下文分类改用调用方传入的真实 marker(而非硬编码
+  literal `xsssentinel`),属性上下文同时支持双引号/单引号包裹,修正 header 命中
+  context 全部落回 `text` 的问题。
+
+**新增/更新测试**:
+- 新增 `tests/test_phase260_header_context_probes.py`(8 passed in 8.24s):
+  `analyze_response` 动态 marker/注释/属性上下文单测;5 个 XSSMaze 同形 endpoint
+  (`headerinj-level3/5/6`、`header-level3`、`multipart-level3`)逐个确认
+  `header_xss`;X-Debug 条件请求确实携带 `debug=1`;转义 header 反射对照零检出。
+- CLI 黑盒冒烟(`dev/xssmaze_scan.py` 同款 flags):`headerinj-level6?debug=1`
+  经 `python -m xsssentinel` 输出 `header_xss / (header:X-Debug)`(58 requests,
+  rc=0);`headerinj-level3` 输出注释闭合 payload、`context=comment`。
+- 回归批:`tests/run_all_batched.py --quiet` 9/9 文件 green in 126s(含
+  Phase 259/260、header slice、async request layers、redteam、carrier verify、
+  benchmark fp;retried none,skipped 0);`ruff check .` All checks passed。
+
+**诚实边界/未做**:XSSMaze 镜像仍缺失,真实 server/client 分数未重跑,README
+2026-10-16 表不更新;剩余 FN(截断 30 字符的 realworld-level3 / truncation-level4、
+参数 key 反射 realworld-level5、多编码链、DOM-only 等)尚未逐类修;P0 密钥/历史、
+P2 性能未动;未 push。

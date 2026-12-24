@@ -72,6 +72,12 @@ INJECTABLE_HEADERS: list[str] = [
     "X-Requested-With",
     "Origin",
     "From",
+    # Phase 260: real-world carriers seen in XSSMaze's header / multipart /
+    # header-injection levels.  Appended at the end so the historical
+    # True-Client-IP index-6 contract stays intact.
+    "Accept",
+    "Authorization",
+    "X-Debug",
 ]
 
 
@@ -94,6 +100,9 @@ HEADER_PAYLOADS: list[str] = [
     '"><svg onload=alert(1)>',
     "'><svg onload=alert(1)>",
     '" autofocus onfocus=alert(1) x="',
+    # HTML-comment context break-out (IP/debug diagnostics logged inside
+    # <!-- ... -->); close the comment before injecting executable markup.
+    "--><svg onload=alert(1)><!--",
     # Script / JS-string context break-outs
     '";alert(1);//',
     "';alert(1);//",
@@ -107,28 +116,9 @@ HEADER_PAYLOADS: list[str] = [
 ]
 
 
-# Context-classifier regexes.  Order matters: the first matching
-# context wins.  Each pattern matches the marker (or payload prefix)
-# in a position typical of that context.
-# We search for the marker surrounded by context clues rather than the
-# payload itself, because filter mangling (e.g. ``<`` -> ``&lt;``) may
-# leave the marker intact while breaking the tag.
-_CONTEXT_HTML_TAG_RE = re.compile(
-    r"<\w+[^>]*\b\w+\s*=\s*[^>]*xssentinel", re.IGNORECASE,
-)
-_CONTEXT_ATTR_VALUE_RE = re.compile(
-    r"\b\w+\s*=\s*['\"][^'\"]*xssentinel", re.IGNORECASE,
-)
-_CONTEXT_SCRIPT_BLOCK_RE = re.compile(
-    r"<script[^>]*>[^<]*xssentinel", re.IGNORECASE | re.DOTALL,
-)
-_CONTEXT_JS_STRING_RE = re.compile(
-    r"['\"`][^'\"`]{0,200}xssentinel[^'\"`]{0,200}['\"`]", re.DOTALL,
-)
-_CONTEXT_HTML_COMMENT_RE = re.compile(
-    r"<!--[^>]*xssentinel", re.DOTALL,
-)
-_CONTEXT_TEXT_RE = re.compile(r"xssentinel")
+# Context classifier patterns are built inside analyze_response() from the
+# caller's actual marker (Phase 260): header probes use a per-request token,
+# so a regex hardcoded to "xssentinel" never matched a real scan.
 
 
 # Marker used by detect_reflection / analyze_response.  Callers SHOULD
@@ -194,22 +184,31 @@ def analyze_response(
     reflected = marker in response_text
     if not reflected:
         hint = "none"
-    elif _CONTEXT_SCRIPT_BLOCK_RE.search(response_text):
-        hint = "script"
-    elif _CONTEXT_HTML_COMMENT_RE.search(response_text):
-        hint = "comment"
-    elif _CONTEXT_ATTR_VALUE_RE.search(response_text):
-        hint = "attribute"
-    elif _CONTEXT_HTML_TAG_RE.search(response_text):
-        hint = "html_tag"
-    elif _CONTEXT_JS_STRING_RE.search(response_text):
-        hint = "js_string"
-    elif _CONTEXT_TEXT_RE.search(response_text):
-        hint = "text"
     else:
-        # Fallback: marker is present but no context matched -- treat
-        # as raw text reflection.
-        hint = "text"
+        # Phase 260: classify using the caller's actual marker, not the
+        # literal "xssentinel".  Header probes embed a per-request token
+        # (xsshd_xxxxxx); the old hardcoded regexes never matched those and
+        # silently fell back to "text" for every real scan.
+        _m = re.escape(marker)
+        if re.search(r"<script[^>]*>[^<]*" + _m, response_text,
+                     re.IGNORECASE | re.DOTALL):
+            hint = "script"
+        elif re.search(r"<!--[^>]*" + _m, response_text, re.DOTALL):
+            hint = "comment"
+        elif re.search(r'\b\w+\s*=\s*"[^"]*' + _m, response_text,
+                       re.IGNORECASE) or re.search(
+                           r"\b\w+\s*=\s*'[^']*" + _m, response_text,
+                           re.IGNORECASE):
+            hint = "attribute"
+        elif re.search(r"<\w+[^>]*\b\w+\s*=\s*[^>]*" + _m, response_text,
+                       re.IGNORECASE):
+            hint = "html_tag"
+        elif re.search(r"['\"`][^'\"`]{0,200}" + _m
+                       + r"[^'\"`]{0,200}['\"`]", response_text, re.DOTALL):
+            hint = "js_string"
+        else:
+            # Marker is present but no context matched -- treat as raw text.
+            hint = "text"
     return {
         "header": header_name or "",
         "reflected": reflected,

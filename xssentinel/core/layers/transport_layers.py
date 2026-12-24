@@ -12,9 +12,11 @@ from .. import error_xss as error_mod
 from .common import _make_finding
 from ..stealth import marker as _stem_marker
 
-def _scan_header_xss(scanner, req, url: str) -> None:
+def _scan_header_xss(scanner, req, url: str,
+                     probe_url: str | None = None) -> None:
     """Inject payloads via HTTP headers (User-Agent, Referer, XFF, ...)."""
     # Phase 20-3: record L8 header XSS layer.
+    request_url = probe_url or url
     scanner.coverage.touch_layer(url, "L8_header", "GET",
                                  detail="probe injectable headers")
     try:
@@ -34,12 +36,20 @@ def _scan_header_xss(scanner, req, url: str) -> None:
         # (pos-hdr-01: TP in 42 requests via the 7th header, against 53 for its
         # safe twin), so the ledger now measures both sides.  A real target
         # that reflects a header costs +2 (Juice Shop's saveLoginIp).
+        #
+        # Phase 260: per header, first send the cheap executable-svg probe.
+        # Only when its token is actually reflected do we try the context
+        # break-outs (comment close, attribute close, JS string) from
+        # ``header_xss.header_payloads()``.  Non-reflecting headers still
+        # cost exactly one request each; reflecting-but-inert contexts are
+        # where the old single-payload probe stopped at "not confirmed".
+        from .. import verifier
         for header in header_mod.INJECTABLE_HEADERS:
             token = "xsshd_" + secrets.token_hex(3)
             payload = f"<svg/onload=alert('{token}')>"
             try:
                 # Most requester implementations accept headers kwarg.
-                resp = req.get(url, headers={header: payload})
+                resp = req.get(request_url, headers={header: payload})
                 scanner._bump()
                 scanner.coverage.record_request(url, "GET")
             except Exception:
@@ -50,13 +60,44 @@ def _scan_header_xss(scanner, req, url: str) -> None:
                 continue
             # Confirm the payload is in an executable context (not just the
             # token echoed as escaped text).
-            from .. import verifier
             v = verifier.verify_semantic(text, token,
                                          response_headers=dict(resp.headers))
             if not v["confirmed"]:
-                continue
-            curl_poc = header_mod.build_poc_curl(url, header, payload)
-            html_poc = header_mod.build_poc_html(url, header, payload)
+                found_payload = ""
+                for tmpl in header_mod.header_payloads():
+                    if "alert(1)" not in tmpl:
+                        continue
+                    candidate = tmpl.replace(
+                        "alert(1)", f"alert('{token}')")
+                    if candidate == payload:
+                        continue
+                    try:
+                        cand_resp = req.get(
+                            request_url, headers={header: candidate})
+                        scanner._bump()
+                        scanner.coverage.record_request(url, "GET")
+                    except Exception:
+                        continue
+                    cand_text = cand_resp.text or ""
+                    if token not in cand_text:
+                        continue
+                    cand_v = verifier.verify_semantic(
+                        cand_text, token,
+                        response_headers=dict(cand_resp.headers))
+                    if not cand_v["confirmed"]:
+                        continue
+                    found_payload = candidate
+                    payload = candidate
+                    resp = cand_resp
+                    text = cand_text
+                    v = cand_v
+                    break
+                if not found_payload:
+                    continue
+            curl_poc = header_mod.build_poc_curl(
+                request_url, header, payload)
+            html_poc = header_mod.build_poc_html(
+                request_url, header, payload)
             scanner._add(_make_finding(
                 url=url, method="GET", param=f"(header:{header})",
                 payload=payload,

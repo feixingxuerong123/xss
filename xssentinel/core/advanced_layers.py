@@ -149,6 +149,28 @@ def run_page_layers(scanner, req, url: str, response_text: str | None = None,
                           url, text)
 
 
+def _header_probe_url(url: str, method: str,
+                      params: dict | None) -> str:
+    """Include the endpoint's GET params in header probes.
+
+    Some endpoints only echo a diagnostic header (X-Debug, etc.) when a
+    query switch such as ``?debug=1`` is present.  The header layer used
+    to request the bare ``url`` and silently lost that condition; build
+    the same URL the parameter probes use.
+    """
+    if not params or str(method).upper() != "GET":
+        return url
+    try:
+        from urllib.parse import (parse_qsl, urlencode, urlsplit,
+                                  urlunsplit)
+        parts = urlsplit(url)
+        q = parse_qsl(parts.query, keep_blank_values=True) + list(params.items())
+        return urlunsplit((parts.scheme, parts.netloc, parts.path,
+                           urlencode(q, doseq=True), ""))
+    except Exception:
+        return url
+
+
 def run_request_layers(scanner, req, url: str, method: str = "GET",
                        params: dict | None = None,
                        data: dict | None = None) -> None:
@@ -166,8 +188,9 @@ def run_request_layers(scanner, req, url: str, method: str = "GET",
     """
     params = params or {}
     data = data or {}
+    header_url = _header_probe_url(url, method, params)
     layer_guard.run_layer(scanner, "header_xss", _scan_header_xss, scanner,
-                           req, url)
+                           req, url, probe_url=header_url)
     layer_guard.run_layer(scanner, "path_xss", _scan_path_xss, scanner,
                            req, url)
     layer_guard.run_layer(scanner, "cookie_xss", _scan_cookie_xss, scanner,
