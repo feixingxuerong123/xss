@@ -225,6 +225,20 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   `tests/test_phase261_truncation_and_key_reflection.py`（7 passed），本地 3 个同形
   样本均检出，转义对照零检出；真实 XSSMaze 容器仍未重跑（缺镜像），不把预期 3 条
   恢复写成实测。
+  **Phase 262（2026-12-25）修掉 5 个 JS 上下文 server FN 根因**：XSSMaze 的
+  `jsescape-level2/3`、`realworld-level7`、`realworld-encoding-level8`、
+  `edgefilter-level5` 会把参数放进 `<script>` 字符串 / 模板字面量或裸 JS 语句；
+  服务端只转义或剥离引号时，原 `alert('token')` 标记会被改成 `alert(\'token\')`
+  （非法 JS）或 `alert(token)`（`payload_survived` 不匹配），连本来可执行的
+  `</script><script>alert(1)</script>`、`${alert(1)}`、`alert(1)` 也无法确认。
+  ① `verifier.mark` 新增无引号 `style="regex"` 标记（`alert(/token/)`）；
+  ② `scanner` 在主候选循环失败后对 JS 上下文做一次有界回退，用无引号标记重试
+  脚本标签突破 / 模板插值 / 裸 JS 语句；③ payload 语料补入无引号
+  `</script><script>alert(1)</script>`、反斜杠中和 `\';alert(1)//` 与反引号
+  breakout。新增 `tests/test_phase262_js_context_and_script_breakout.py`
+  （6 passed），5 个同形样本 + 转义对照均符合预期；CLI 冒烟 5/5 命中
+  `quote_free_stamp`。真实 XSSMaze 容器仍未重跑（缺镜像），不把预期 5 条恢复
+  写成实测。
 - **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
   而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
 - **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例

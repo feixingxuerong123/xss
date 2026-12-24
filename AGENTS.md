@@ -4078,3 +4078,48 @@ server 根因:
 **诚实边界/未做**:XSSMaze 容器仍缺镜像,未重跑真实分数,README 2026-10-16 表不更新;
 本轮只覆盖同步引擎;截断/参数 key 之外的剩余 FN(多编码链、DOM-only 等)未逐类修;
 P0 密钥/历史、P2 性能未动;未 push。
+
+### Phase 262 — JS 字符串 / 模板 / 脚本标签突破 FN 修复 (2026-12-25)
+
+**背景**:对照 `js_string_escape_xss.cr`、`realworld_xss.cr`、
+`realworld_encoding_xss.cr`、`edge_filter_xss.cr` 定位 5 个 server FN 的共同根因:
+- `jsescape-level2`、`realworld-level7`:单引号 JS 字符串中只转义 `'`、不转义
+  反斜杠,应 `</script><script>alert(1)</script>` 或 `\';alert(1)//` 突破;
+- `jsescape-level3`:模板字符串只转义 `"`/`'`,未转义反引号/未拦 `</script>`;
+- `realworld-encoding-level8`:JSON 字符串转义 `\`/`"`/`'`,不拦 `</script>`;
+- `edgefilter-level5`:去掉 `< > " '` 后把值放进裸 JS 语句 `var x=...;`,应
+  `alert(1)` / `x;alert(1);//`。
+根因不是 payload 不存在,而是 token 标记 `alert('token')` 被服务端的引号转义 /
+剥离改写:转义后变成 `alert(\'token\')`(非法 JS),剥离后变成 `alert(token)`
+(`payload_survived` 不匹配);原有 script_string 语料也缺少无引号脚本标签突破
+
+**修复**:
+- `verifier.mark(..., style="regex")`:新增无引号标记 `alert(/token/)`,正则字面量
+  是合法 JS 表达式,不含 `'`/`"`,可原样穿过引号转义与剥离。
+- `scanner._try_quote_free_js`:主候选循环失败后,对 `script_string_sq` /
+  `script_string_dq` / `script_template` / `script_block` 各跑一个有界固定重试集
+  (脚本标签突破、反斜杠/反引号 breakout、模板插值、裸 JS 语句),仍走
+  `verify_semantic` + `payload_survived` + `_record`,finding 的 transform 记为
+  `["quote_free_stamp"]`。
+- `data/payloads.json`:补 `js-009`/`js-010`/`js-011`/`tpl-008`/`tpl-009`
+  (无引号 `</script><script>alert(1)</script>`、`\';alert(1)//`、`` `;alert(1)// ``)。
+- 注:本轮只改同步引擎;异步引擎未同步补 quote-free 回退(当前 parity gate 仍
+  green,因为内置 benchmark 没有这两类形状)。
+
+**新增/更新测试**:
+- 新增 `tests/test_phase262_js_context_and_script_breakout.py`(6 passed in
+  15.46s):5 个 XSSMaze 同形 endpoint(`jsescape-level2/3`、
+  `realworld-level7`、`realworld-encoding-level8`、`edgefilter-level5`)逐个确认;
+  `safe/js-escaped` 转义对照零检出。
+- CLI 黑盒冒烟(`dev/xssmaze_scan.py` 同款 flags):5 个同形 endpoint 经
+  `python -m xssentinel` 全部检出,`transform=["quote_free_stamp"]`。
+- 回归批 A:`tests/run_all_batched.py --quiet` 12/12 文件 green in 99s
+  (Phase 258/259/260/261/262、payload_survived、poc carrier/fidelity、verify_fix、
+  verify_carriers_live、xssmaze_control_fp、scan_orchestration;skipped 0,retried none)。
+- 回归批 B:5/5 文件 green in 324s(`test_engine_parity_gate` 251.8s、
+  `test_redteam_independent`、`test_benchmark_fp`、`test_report`、
+  `test_parity_full_matrix` opt-in skipped 1);`ruff check .` All checks passed。
+
+**诚实边界/未做**:XSSMaze 容器仍缺镜像,未重跑真实分数,README 2026-10-16 表不更新;
+本轮只覆盖同步引擎;`realworld-encoding-level1/2/3/4` 多重编码链、DOM-only 等剩余
+FN 未逐类修;P0 密钥/历史、P2 性能未动;未 push。

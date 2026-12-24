@@ -107,6 +107,20 @@
 
 ### Fixed
 
+- **Phase 262 JS 字符串 / 模板 / 脚本标签突破 server FN 修复**:
+  ① `verifier.mark` 新增无引号 `style="regex"` 标记 `alert(/token/)`，避免服务端
+  转义 / 剥离 `'`/`"` 时把 `alert('token')` 改写成非法 JS 或触发
+  `payload_survived` 不匹配；② `scanner._try_quote_free_js` 在主候选失败后对
+  `script_string_sq` / `script_string_dq` / `script_template` / `script_block`
+  做有界无引号重试（`</script><script>alert(1)</script>`、`\';alert(1)//`、
+  `${alert(1)}`、`` `;alert(1)// ``、`alert(1)`），修掉 `jsescape-level2/3`、
+  `realworld-level7`、`realworld-encoding-level8`、`edgefilter-level5`；
+  ③ `data/payloads.json` 补入 `js-009`–`js-011`、`tpl-008`–`tpl-009`。
+  新增 `tests/test_phase262_js_context_and_script_breakout.py`（6 passed in 15.46s，
+  含 5 个同形 endpoint 与转义对照）；CLI 黑盒冒烟 5/5 命中 `quote_free_stamp`；
+  回归批 A 12/12 文件 green in 99s、批 B 5/5 文件 green in 324s（含 engine parity
+  gate，`test_parity_full_matrix.py` opt-in skipped 1），`ruff check .` 通过。
+  本轮只改同步引擎；真实 XSSMaze 容器未重跑（缺镜像），不写成实测提分。
 - **Phase 261 30 字符截断与参数名反射 server FN 修复**:
   ① `_try_payload` 在响应回显 payload 前缀但缺少完整 token 时识别为截断反射，常规候选
   全部失败后补发恰好 30 字符的 `<svg/onload=alert('xssv_xxx')>` 紧凑 payload，保留

@@ -85,7 +85,17 @@ def mark(payload: str, token: str, style: str = "plain") -> str:
     stamp is appended to its own execution point (an on*= handler value or a
     javascript: URI) -- the structural gate only needs the token INSIDE the
     handler/URI value, not inside a call.
+
+    ``style="regex"`` stamps with ``alert(/token/)`` -- no quote characters at
+    all.  Phase 262: targets that escape or strip ``'``/``"`` rewrite the
+    normal ``alert('token')`` into invalid JS (``alert(\\'token\\')``) or drop
+    the quotes (``alert(token)``).  A regex literal is a valid JS expression
+    that carries the token verbatim through both transformations.
     """
+    if style == "regex":
+        def _sub_regex(m):
+            return f"alert(/{token}/)"
+        return _ALERT_CALL_RE.sub(_sub_regex, payload, count=1)
     if style == "concat":
         if _ALERT_CALL_RE.search(payload):
             return _ALERT_CALL_RE.sub(
