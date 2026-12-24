@@ -180,6 +180,22 @@ def test_request_handling_runs_under_side_channel_lock(monkeypatch):
         "would cross-contaminate _LAST_QUERY (ua/raw_body/cookie_theme)")
 
 
+class _BurstServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a backlog sized for a 16-thread barrier burst.
+
+    CPython's default ``request_queue_size`` is 5.  All 16 clients released
+    by ``threading.Barrier(16)`` in the concurrency test below can reach
+    ``connect()`` before the accept loop drains the queue; on Windows the
+    overflow surfaces as ``RemoteDisconnected`` / ``timeout`` -- measured in
+    the 2026-10-15 gate log for this file, where a single retry happened to
+    pass.  That failure has nothing to do with the side-channel lock the
+    test exists to guard, so give the burst a real backlog.
+    """
+
+    request_queue_size = 64
+    daemon_threads = True
+
+
 def test_concurrent_distinct_ua_no_cross_talk():
     """N concurrent /header-reflect calls must each echo their OWN UA.
 
@@ -188,7 +204,7 @@ def test_concurrent_distinct_ua_no_cross_talk():
     the lock.  16 threads x 1 request: under the lock the result is
     deterministic, so this is a regression net rather than a race probe.
     """
-    server = ThreadingHTTPServer(("127.0.0.1", 0), vuln_server.H)
+    server = _BurstServer(("127.0.0.1", 0), vuln_server.H)
     port = _start(server)
     results: dict[str, bytes] = {}
     errors: list[Exception] = []

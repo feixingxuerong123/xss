@@ -23,6 +23,7 @@ import urllib.request               # Phase 124: resolve unfurled resources
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _MANIFEST_PATH = os.path.join(_HERE, "manifest.json")
+_VENDOR_JQUERY = os.path.join(_HERE, "vendor", "jquery.min.js")
 DEFAULT_PORT = 18777
 
 
@@ -312,9 +313,16 @@ def m_dom_hash_docwrite(v: str) -> tuple:
 </body></html>""")
 
 def m_dom_jquery_html(v: str) -> tuple:
+    # Phase 253: serve the vendored copy from this fixture (see do_GET
+    # /vendor/jquery.min.js).  The old page pointed at code.jquery.com: when
+    # the CDN was reachable-but-slow, the library arrived somewhere between
+    # probe 1 and probe N of dom_engine.analyze(), so how many probes hit
+    # jQuery.html/innerHTML changed run to run -- sync saw 2 findings and
+    # async saw 4 in the 2026-12-24 gate.  The fixture must not depend on
+    # the network for its own verdict shape.
     return _page_raw("""<!DOCTYPE html><html><body>
 <div id="out"></div>
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="/vendor/jquery.min.js"></script>
 <script>$('#out').html(location.hash.slice(1));</script>
 </body></html>""")
 
@@ -2379,6 +2387,25 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
         # Health check
         if path == "/health":
             self._respond(200, {"Content-Type": "text/plain"}, "ok")
+            return
+
+        # Offline fixture asset (Phase 253): /dom/jquery-html must not depend
+        # on a CDN being fast, slow, blocked, or reachable -- its probe count
+        # (and therefore the dual-engine parity shape) changed with CDN
+        # timing.  benchmark/vendor/README.md already declares this file the
+        # offline copy for benchmark pages.
+        if path == "/vendor/jquery.min.js":
+            try:
+                with open(_VENDOR_JQUERY, encoding="utf-8") as fh:
+                    js = fh.read()
+            except OSError:
+                self._respond(404, {"Content-Type": "text/plain"},
+                              "vendor asset missing")
+                return
+            self._respond(
+                200,
+                {"Content-Type": "application/javascript; charset=utf-8"},
+                js)
             return
 
         case = self.routes.get(path)

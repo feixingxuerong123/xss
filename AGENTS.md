@@ -3622,3 +3622,57 @@ async **TP109 FP0 TN74 FN0 ERR0**(1741s)——与 Phase 228 基线逐项相同;*
 对照未成立;25 条 POST-body FN 是我喂的方式(per-URL 只给 GET query)而非能力;64 条
 query-GET 真 FN 尚未逐条落到层;FP 三病 ①②③ 未修;`--spa-write-faces` 类副作用与
 控制例常驻回归(range7)未建。
+
+## Phase 253: 测试维护——清掉三处测试基建抖动(不改扫描器)
+
+**先跑的全量门禁(未改码树)**:`py -3.9 tests/run_all_batched.py --quiet` → **208/208 files
+green in 2799s**;`skipped tests: 12 across 5 file(s)`(其中 `test_auth_sink_gate.py` 3 条与
+`test_stored_e2e_acceptance.py` 3 条是整文件 opt-in 跳过、`test_dom_engine_probe_urls.py`
+4 条 `XSS_DOM_LIVE=1`、`test_parity_full_matrix.py` 1 条 `XSSENTINEL_PARITY_FULL=1`、
+`test_passive_mitm.py` 1 条 POSIX-only)。**绿灯里藏了一次重试**:`test_engine_parity_gate.py`
+attempt 0 红在 `/dom/jquery-html`(sync 2 条 vs async 4 条 `dom_dynamic low`),attempt 1 过,
+整文件 973.2s——这条才是本轮入口。
+
+**病 1:fixture 依赖真实 CDN,命中条数随 probe 到达时刻漂**。`m_dom_jquery_html` 的页面
+从 `https://code.jquery.com/jquery-3.6.0.min.js` 拉库;CDN 若"可达但慢",jQuery 在
+`DynamicDomAnalyzer.analyze()` 的 1..N 号 probe 之间才到,落进 `.html()`/`innerHTML`
+hook 的 probe 数就变(sync 2 / async 4 由此而来),不是扫描器差异。仓里早就有
+`benchmark/vendor/jquery.min.js`(3.7.1, MIT, vendor README 写明"离线可跑、不依赖 CDN"),
+但 server 没路由它。修:`benchmark/server.py` 增同源 `GET /vendor/jquery.min.js`(读 vendored
+文件,`application/javascript`),页面改 `<script src="/vendor/jquery.min.js">`;
+`benchmark/manifest.json` 的 pos-dom-05 note 同步。新增回归:
+`test_benchmark_fixture_header.py::test_jquery_dom_fixture_loads_vendored_asset_not_cdn`
+(页面不得出现 `code.jquery.com`、资产 200 + JS 类型 + `jQuery v3.7.1`)。复验:DOM parity
+单测 **1 passed in 242.5s**;同一端点连跑 3 轮 sync/async **3/3 equal,均为 4 条**
+(`dom_dynamic low` ×4)。**无生产扫描器代码改动**。
+
+**病 2:live 浏览器测试的 hard-coded 端口 8973 + 不关监听 socket**。开
+`XSS_DOM_LIVE=1` 实跑 `test_dom_engine_probe_urls.py`,4 条 live 测试里第 3/4 条
+(`#/route?q=` hash 路由、`new String()` wrapper)在共享进程里 `assert hits` 失败、单跑
+通过。根因:`_serve(pages, 8973)` 是固定端口,`_live_analyze` 只 `srv.shutdown()` 不
+`server_close()`,旧监听 socket 留在原地;下一条测试 `allow_reuse_address` 重新绑同端口,
+Windows 把连接交给旧 handler(字典里只有旧路径,其余 404)→ 命中为空。修:改用
+ephemeral port `0`、从 `server_address` 取实际端口、`finally` 里 `server_close()`。
+复验:`XSS_DOM_LIVE=1 pytest tests/test_dom_engine_probe_urls.py` → **34 passed in 40.5s**
+(含 4 条 live)。
+
+**病 3:16 线程 Barrier 并发冲击默认 listen backlog=5**。`test_vuln_server_concurrency.py`
+的 16 个线程同时连 `ThreadingHTTPServer`(默认 `request_queue_size=5`);2026-10-15 门禁
+日志里已出现过这文件的 `RemoteDisconnected`/timeout,单跑重试又过——与它要守的
+side-channel 锁无关。修:测试内 `_BurstServer(ThreadingHTTPServer)` 设
+`request_queue_size=64`、`daemon_threads=True`,注释写明来源。复验:该文件 +
+fixture 回归 **12 passed in 7.18s**。
+
+**opt-in 跳过文件实测(证明不是靠 skip 装绿)**:`XSSENTINEL_AUTH_SINK_GATE=1
+XSSENTINEL_STORED_E2E=1` → **6 passed in 109.3s**;`XSS_DOM_LIVE=1` → **34 passed in 40.5s**;
+`test_parity_full_matrix.py`(`XSSENTINEL_PARITY_FULL=1`,约 15-20 分钟)本轮未重跑(未改
+反射矩阵逻辑)。
+
+**复验账**:`ruff check .` → All checks passed;受影响面 pytest:benchmark 族 + 改动两文件
+**162 passed in 48.9s**、其余依赖 benchmark server 的 11 文件 **55 passed**(其中
+`test_range5.py` 在"多文件同进程混跑"时出现 1 例 Playwright loop 状态假红,单文件复跑
+**6 passed in 21.7s**,分批门禁每文件独立进程不复现)。**全量 208/208 是改动前实测**;
+改动只落在 `benchmark/server.py` / `benchmark/manifest.json` / 3 个测试文件(与 vendor
+README),未重跑第二轮 47 分钟全量。**新失效形状入册**:测试靶引用真实 CDN = 把网络时序
+写进了断言;测试 fixture 用固定端口且只 shutdown 不 server_close = 自己埋的端口串台;
+固定 backlog 的服务器不适合当 barrier 并发测试靶。

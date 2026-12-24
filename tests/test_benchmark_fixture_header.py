@@ -126,3 +126,33 @@ def test_without_the_guard_the_same_probe_still_kills_the_response(
     with pytest.raises((urllib.error.URLError, ConnectionResetError,
                         OSError)):
         _get(f"{fixture_server}/s/hdr01?q={quote(probe)}")
+
+
+# ---------------------------------------------------------------------------
+# 3. /dom/jquery-html is an OFFLINE fixture (Phase 253)
+# ---------------------------------------------------------------------------
+def test_jquery_dom_fixture_loads_vendored_asset_not_cdn(fixture_server):
+    """The fixture's finding COUNT must not race a CDN download.
+
+    Measured in the 2026-12-24 gate: attempt 0 reported sync=2 vs async=4
+    dom_dynamic findings on /dom/jquery-html, retry passed.  The page loaded
+    jQuery from code.jquery.com; when the CDN arrived between probe 1 and
+    probe N of DynamicDomAnalyzer.analyze(), the number of probes that hit
+    the instrumented .html()/innerHTML hooks changed.  The repo already
+    vendors benchmark/vendor/jquery.min.js (MIT, 3.7.1) for sink_matrix --
+    the page now uses it through a same-origin route.
+    """
+    with urllib.request.urlopen(
+            f"{fixture_server}/dom/jquery-html", timeout=10) as resp:
+        page = resp.read().decode("utf-8")
+    assert "code.jquery.com" not in page, (
+        "/dom/jquery-html still points at an external CDN; its dynamic "
+        "finding count becomes timing-dependent")
+    assert 'src="/vendor/jquery.min.js"' in page, page
+    # The asset really is served, same-origin, with a JS content type.
+    with urllib.request.urlopen(
+            f"{fixture_server}/vendor/jquery.min.js", timeout=10) as resp:
+        assert resp.status == 200
+        assert "javascript" in (resp.headers.get("Content-Type") or "").lower()
+        head = resp.read(1024)
+    assert b"jQuery v3.7.1" in head, head[:120]

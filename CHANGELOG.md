@@ -68,6 +68,18 @@
 
 ### Fixed
 
+- **测试基建去 CDN/端口/backlog 抖动(Phase 253,无扫描器代码改动)**:
+  ① `benchmark/server.py` 的 `/dom/jquery-html` 原先从 `code.jquery.com` 拉 jQuery,CDN
+  到达时刻会让 `DynamicDomAnalyzer.analyze()` 的 probe 命中数变化(2026-12-24 全量门禁
+  attempt 0:sync 2 vs async 4,重试才过);现改为同源 `GET /vendor/jquery.min.js` 提供仓内
+  已入库的 jQuery 3.7.1,`manifest.json` 的 pos-dom-05 note 同步,新增离线夹具回归;
+  ② `test_dom_engine_probe_urls.py` 的 live 夹具改用 ephemeral port 并在 `finally`
+  `server_close()`(旧实现固定 8973 且漏关监听 socket,共享进程下后两条 live 测试被旧
+  handler 404);③ `test_vuln_server_concurrency.py` 的 16 线程 Barrier burst 改用
+  `request_queue_size=64` 的 `_BurstServer`,消除默认 backlog=5 造成的
+  `RemoteDisconnected` 瞬时红。复验:DOM parity 单测 1 passed(242.5s)、同端点 3 轮
+  sync/async 均相等(各 4 条);`XSS_DOM_LIVE=1` 34 passed、opt-in auth/stored 6 passed;
+  全量门禁(改动前)208/208 绿、12 条 opt-in 跳过。
 - **2024 原生 HTML 解析 sink 补齐(Phase 251)**:`Element.setHTMLUnsafe` /
   `ShadowRoot.setHTMLUnsafe` / 静态 `Document.parseHTMLUnsafe` 此前在全仓**任何表里都不存在**,
   导致 XSSMaze `htmlunsafe` level1/2/5 被判 FN(client 群 2 FN 全部此因)。静态 `dom.SINKS`

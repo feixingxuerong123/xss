@@ -202,7 +202,7 @@ if (u) { document.getElementById("o").textContent = u; }
 </script></body></html>"""
 
 
-def _serve(pages: dict, port: int):
+def _serve(pages: dict, port: int = 0):
     class H(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             body = pages.get(self.path.split("?")[0], b"<html>404</html>")
@@ -225,12 +225,20 @@ def _serve(pages: dict, port: int):
 
 
 def _live_analyze(pages: dict, path: str, marker: str) -> list:
-    srv = _serve(pages, 8973)
+    # Phase 253: was a hard-coded port 8973 + shutdown() without
+    # server_close().  The listening socket stayed bound after the test, so
+    # the next live test's server reused the port with SO_REUSEADDR and
+    # Windows delivered connections to the stale handler (which 404'd every
+    # path) -- tests 3 and 4 failed in a shared run while passing alone.
+    # Use an ephemeral port and actually close the socket.
+    srv = _serve(pages, 0)
+    port = srv.server_address[1]
     try:
         return DynamicDomAnalyzer().analyze(
-            f"http://127.0.0.1:8973{path}", marker=marker)
+            f"http://127.0.0.1:{port}{path}", marker=marker)
     finally:
         srv.shutdown()
+        srv.server_close()
 
 
 @pytest.mark.skipif(not _LIVE, reason="set XSS_DOM_LIVE=1 to run live browser tests")
