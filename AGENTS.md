@@ -4123,3 +4123,54 @@ P0 密钥/历史、P2 性能未动;未 push。
 **诚实边界/未做**:XSSMaze 容器仍缺镜像,未重跑真实分数,README 2026-10-16 表不更新;
 本轮只覆盖同步引擎;`realworld-encoding-level1/2/3/4` 多重编码链、DOM-only 等剩余
 FN 未逐类修;P0 密钥/历史、P2 性能未动;未 push。
+
+### Phase 263 — realworld-encoding 多重解码 FN 修复 (2026-12-25)
+
+**背景**:对照 `realworld_encoding_xss.cr` 定位剩余 4 个 server FN 根因:
+- `level1`:线上需四层 URL 解码(框架 1 次 + handler 3 次,handler 中间夹
+  `<`/`>` 检查);扫描器存的值需 E³(客户端再编码一次成为 E⁴)。
+- `level2`:字面 `<`/`>` 被拒后做 Unicode NFKC 归一化,全角标点变回 ASCII 标签;
+  原 `t_fullwidth` 把 token 也转成全角,扫描器的 `token not in variant` 守卫
+  在发送前就跳过了该变体。
+- `level3`:字面 `<`/`>` 被拒后做一层 HTML 实体解码;原 `html_entity_named`
+  连空格/括号一起转成 `&nbsp;`/`&#40;`,服务端不解码这些,反而造出惰性标签。
+- `level4`:参数先 Base64 再 URL 解码;基线 marker `xssm_...` 不是合法 Base64,
+  端点返回 "Decode Error",`_scan_param` 因 marker 未反射直接 return。
+
+**修复**:
+- `verifier._survival_candidates`:扩展为最多 4 轮 URL 解码链、Base64 解码后
+  再 URL 解码、HTML 实体反转义(两轮)、Unicode NFKC 归一化候选;仍然只在
+  `verify_semantic` 已确认可执行后作为存活校验候选。
+- `scanner._fullwidth_markup`:只把 ASCII 标点转全角、保留字母数字和 `_`,
+  使 token 保持字面可匹配、NFKC 服务端还原为原 payload。
+- `scanner._try_encoded_reflection`:主候选失败后对 `html_element` /
+  `svg_context` / `math_context` 做有界回退,依次试 `fullwidth_markup`、
+  `triple_url_encode`(参数值 E³,客户端第 4 层)、`html_entity_selective`
+  (`& < > " '` 的选择性实体)、`b64_url_encode`、`b64_encode`;每条仍走
+  `verify_semantic` + `payload_survived` + `_record`,finding 的 transform 记录
+  实际命中的链名。
+- `scanner._scan_param` 无反射分支:在原 `enc0` 预编码判断后,追加
+  `base64(marker)` 探测;若解码后的 marker 反射且落在 markup 上下文,运行
+  `_try_encoded_reflection`(修 level4 这类原始值 `"a"` 不像容器的端点)。
+- 注:本轮只改同步引擎;异步引擎未同步补多重解码回退(当前 parity gate 仍
+  green,因为内置 benchmark 没有这些形状)。
+
+**新增/更新测试**:
+- 新增 `tests/test_phase263_realworld_encoding_decodes.py`(9 passed in
+  19.31s):`level1/2/3/4` 四个同形 endpoint 逐个确认;四个转义输出对照零检出;
+  `test_payload_survival_accepts_decoded_spellings` 覆盖三层 URL、HTML 实体、
+  Base64+URL、全角标点的存活候选,并确认被改写成 `blocked(` 时仍拒绝。
+- CLI 黑盒冒烟(`dev/xssmaze_scan.py` 同款 flags):4 个同形 endpoint 经
+  `python -m xssentinel` 全部检出,transform 分别为 `triple_url_encode`、
+  `fullwidth_markup`、`html_entity_selective`、`b64_url_encode`。
+- 回归批 A:`tests/run_all_batched.py --quiet` 13/13 文件 green in 101s
+  (Phase 258–263、payload_survived、poc carrier/fidelity、verify_fix、
+  verify_carriers_live、xssmaze_control_fp、scan_orchestration;skipped 0,
+  retried none)。
+- 回归批 B:5/5 文件 green in 334s(`test_engine_parity_gate` 253.7s、
+  `test_redteam_independent`、`test_benchmark_fp`、`test_report`、
+  `test_parity_full_matrix` opt-in skipped 1);`ruff check .` All checks passed。
+
+**诚实边界/未做**:XSSMaze 容器仍缺镜像,未重跑真实分数,README 2026-10-16 表不更新;
+本轮只覆盖同步引擎;`edgefilter-level2` 未闭合标签、DOM-only、postmethod 等剩余 FN
+未逐类修;P0 密钥/历史、P2 性能未动;未 push。

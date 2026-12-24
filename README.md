@@ -239,6 +239,19 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   （6 passed），5 个同形样本 + 转义对照均符合预期；CLI 冒烟 5/5 命中
   `quote_free_stamp`。真实 XSSMaze 容器仍未重跑（缺镜像），不把预期 5 条恢复
   写成实测。
+  **Phase 263（2026-12-25）修掉 4 个 realworld-encoding 多重解码 server FN 根因**：
+  XSSMaze `realworld-encoding-level1/2/3/4` 分别需要四层 URL 解码、NFKC 全角
+  归一化、HTML 实体单层解码、Base64→URL 两级解码。① `verifier._survival_candidates`
+  扩展为最多 4 轮 URL 解码、Base64 后再 URL 解码、HTML 实体反转义与 NFKC
+  归一化候选，避免服务端已正确还原 payload 后又被 `payload_survived` 误拒；
+  ② `scanner` 新增 `_fullwidth_markup`（只转标点、保留 token）与
+  `_try_encoded_reflection` 有界回退（全角标点、三层 URL 编码、选择性 HTML 实体、
+  Base64+URL、纯 Base64），并在基线 marker 未反射时用 `base64(marker)` 探测
+  无条件解码端点（level4）。新增
+  `tests/test_phase263_realworld_encoding_decodes.py`（9 passed），本地 4 个同形
+  样本全部检出（transform 分别为 `triple_url_encode` / `fullwidth_markup` /
+  `html_entity_selective` / `b64_url_encode`），4 个转义对照零检出；CLI 冒烟
+  4/4 命中。真实 XSSMaze 容器仍未重跑（缺镜像），不把预期 4 条恢复写成实测。
 - **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
   而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
 - **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例

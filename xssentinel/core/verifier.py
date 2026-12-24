@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import base64
 import binascii
+import html
 import os
 import re
+import unicodedata
 import urllib.parse
 
 from . import context as ctx
@@ -469,10 +471,18 @@ def _survival_candidates(payload: str) -> list:
     out = {payload,
            urllib.parse.quote(payload, safe=""),
            urllib.parse.quote_plus(payload, safe="")}
+    # Phase 263: apps may URL-decode several layers (XSSMaze
+    # realworld-encoding-level1 is four total decodes on the wire; the value
+    # stored in the variant is already percent-encoded three times).  Walk
+    # the unquote chain until it stops changing, bounded to four rounds.
     try:
-        once = urllib.parse.unquote(payload)
-        out.add(once)
-        out.add(urllib.parse.unquote(once))
+        cur = payload
+        for _ in range(4):
+            nxt = urllib.parse.unquote(cur)
+            if nxt == cur:
+                break
+            out.add(nxt)
+            cur = nxt
     except Exception:
         pass
     # base64 containers, in BOTH alphabets and up to two rounds: the
@@ -496,9 +506,37 @@ def _survival_candidates(payload: str) -> list:
                 break
             dec = nxt
             out.add(dec)
+            # Phase 263: base64-of-URL-encoded payloads are decoded by the app
+            # in that order (XSSMaze realworld-encoding-level4).  Add the
+            # URL-decoded inner form as a survival candidate too.
+            try:
+                u1 = urllib.parse.unquote(dec)
+                out.add(u1)
+                out.add(urllib.parse.unquote(u1))
+            except Exception:
+                pass
             for part in re.findall(r'"[^"]*?<[^"]*?"', dec):
                 out.add(part.strip('"'))
-    return [c for c in out if c]
+    # Phase 263: server-side Unicode NFKC normalisation (fullwidth -> ASCII)
+    # and HTML-entity decoding (``&lt;`` / ``&#39;`` -> ``<`` / ``'``) change
+    # the reflected spelling back into executable markup.  Add those decoded
+    # forms so the survival gate checks what the response actually contains
+    # instead of rejecting every encoded variant that succeeded.
+    expanded = set(out)
+    for cand in out:
+        try:
+            for _ in range(2):
+                unescaped = html.unescape(cand)
+                if unescaped == cand:
+                    break
+                expanded.add(unescaped)
+                cand = unescaped
+            norm = unicodedata.normalize("NFKC", cand)
+            expanded.add(norm)
+            expanded.add(html.unescape(norm))
+        except Exception:
+            continue
+    return [c for c in expanded if c]
     return False
 
 

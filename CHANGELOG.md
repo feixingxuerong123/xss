@@ -107,6 +107,20 @@
 
 ### Fixed
 
+- **Phase 263 realworld-encoding 多重解码 server FN 修复**:
+  ① `verifier._survival_candidates` 扩展为最多 4 轮 URL 解码、Base64 后再
+  URL 解码、HTML 实体反转义与 Unicode NFKC 归一化候选，避免服务端正确还原
+  payload 后又被 `payload_survived` 误拒；② `scanner._fullwidth_markup` 只转
+  标点保留 token，`_try_encoded_reflection` 在 markup 上下文追加有界回退：
+  全角标点、三层 URL 编码、选择性 HTML 实体（`& < > " '`）、Base64+URL 与
+  纯 Base64；③ 无反射分支追加 `base64(marker)` 探测，覆盖原始值不像容器的
+  无条件解码端点。修掉 `realworld-encoding-level1/2/3/4`。
+  新增 `tests/test_phase263_realworld_encoding_decodes.py`（9 passed in 19.31s，
+  含 4 个同形 endpoint、4 个转义对照与存活解码候选单测）；CLI 黑盒冒烟 4/4
+  命中对应 transform；回归批 A 13/13 文件 green in 101s、批 B 5/5 文件 green
+  in 334s（含 engine parity gate，`test_parity_full_matrix.py` opt-in skipped 1），
+  `ruff check .` 通过。本轮只改同步引擎；真实 XSSMaze 容器未重跑（缺镜像），
+  不写成实测提分。
 - **Phase 262 JS 字符串 / 模板 / 脚本标签突破 server FN 修复**:
   ① `verifier.mark` 新增无引号 `style="regex"` 标记 `alert(/token/)`，避免服务端
   转义 / 剥离 `'`/`"` 时把 `alert('token')` 改写成非法 JS 或触发
