@@ -4174,3 +4174,49 @@ FN 未逐类修;P0 密钥/历史、P2 性能未动;未 push。
 **诚实边界/未做**:XSSMaze 容器仍缺镜像,未重跑真实分数,README 2026-10-16 表不更新;
 本轮只覆盖同步引擎;`edgefilter-level2` 未闭合标签、DOM-only、postmethod 等剩余 FN
 未逐类修;P0 密钥/历史、P2 性能未动;未 push。
+
+### Phase 264 — 标签未闭合 / 双重解码 FN 修复 (2026-12-25)
+
+**背景**:对照 XSSMaze 源码定位 3 个 server FN 根因:
+- `edgefilter-level2`(`edge_filter_xss.cr`):`filtered = query.gsub(/<[^>]+>/, "")`
+  后放进 `<div>#{filtered}</div>`;单遍正则只删完整 `<...>` 标签,所有带
+  `>` 的常规 payload 都被剥掉。
+- `decode-level3`(`decode.cr`):框架 query 解码一次后,handler `URI.decode`
+  两次;中间检查 `<`,所以需要 E² 编码值(线上 E³),Phase 263 的
+  `triple_url_encode` 多了一层,解出来仍是 `%3C` 文本。
+- `decode-level4`(`decode.cr`):`Base64.decode_string` 连续解码两次;
+  无反射分支只探测单层 `base64(marker)`,第二次解码报错返回 `Decode Error`,
+  marker 从未反射,提前 return。
+
+**修复**:
+- `scanner._UNTERMINATED_TAG_PAYLOADS` + `_try_unterminated_tag`:markup 上下文
+  主候选与编码回退失败后,补发 `<img src=x onerror=alert(1) ` /
+  `<svg onload=alert(1) `(尾随空格保留合法 JS),请求值不闭合标签,页面后续
+  `</div>` 补 `>`;仍走 `verify_semantic` + `payload_survived` 双确认,命中
+  transform 记 `unterminated_tag`。
+- `scanner._try_encoded_reflection`:在原有 5 条编码链后追加
+  `double_url_encode`(参数值 E²,客户端第 3 层)与 `b64x2_encode`
+  (两层 Base64),覆盖 `decode-level3` / `decode-level4`。
+- `scanner._scan_param` 无反射分支:依次探测 `base64(marker)` 与
+  `base64(base64(marker))`,marker 反射且落在 markup 上下文时运行编码回退。
+- 注:本轮只改同步引擎;异步引擎未同步补未闭合标签 / 双重解码回退。
+
+**新增/更新测试**:
+- 新增 `tests/test_phase264_edgefilter_unterminated_tag.py`(10 passed in
+  18.30s):`edgefilter-level2`、`decode-level3`、`decode-level4` 三个同形
+  endpoint 正例(断言 transform 为 `unterminated_tag` / `double_url_encode` /
+  `b64x2_encode`),`decode-level1` / `dblenc-level3` 两个单层 Base64 回归
+  正例,以及对应 5 个 HTML 转义对照零检出。
+- CLI 黑盒冒烟(`python -m xssentinel`):`edgefilter-level2`、
+  `decode-level3`、`decode-level4` 3/3 检出对应 transform,
+  `edgefilter-level2-safe`、`decode-level4-safe` 2/2 零检出。
+- 回归批 A:14/14 文件 green in 118s(Phase 258–264、payload_survived、
+  poc carrier/fidelity、verify_fix、verify_carriers_live、
+  xssmaze_control_fp、scan_orchestration;skipped 0,retried none)。
+- 回归批 B:5/5 文件 green in 339s(`test_engine_parity_gate` 262.5s、
+  `test_redteam_independent`、`test_benchmark_fp`、`test_report`、
+  `test_parity_full_matrix` opt-in skipped 1);`ruff check .` All checks passed。
+
+**诚实边界/未做**:XSSMaze 容器仍缺镜像,未重跑真实分数,README 2026-10-16
+表不更新;本轮只覆盖同步引擎;DOM-only、postmethod 等剩余 FN 未逐类修;
+P0 密钥/历史、P2 性能未动;未 push。

@@ -252,6 +252,18 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   样本全部检出（transform 分别为 `triple_url_encode` / `fullwidth_markup` /
   `html_entity_selective` / `b64_url_encode`），4 个转义对照零检出；CLI 冒烟
   4/4 命中。真实 XSSMaze 容器仍未重跑（缺镜像），不把预期 4 条恢复写成实测。
+  **Phase 264（2026-12-25）修掉 3 个标签过滤 / 双重解码 server FN 根因**：
+  XSSMaze `edgefilter-level2` 用单遍 `<[^>]+>` 只删除完整标签，泄漏的未闭合
+  标签由页面 `</div>` 补 `>`；`decode-level3` 是框架一次 + handler 两次 URL
+  解码；`decode-level4` 是双重 Base64。① `scanner` 在 markup 上下文增加有界
+  未闭合标签回退（`<img src=x onerror=alert(1) ` 等尾随空格形态，仍走语义
+  验证 + 存活校验），并记录 `unterminated_tag` transform；②
+  `_try_encoded_reflection` 追加 `double_url_encode` 与 `b64x2_encode` 链；
+  ③ 无反射分支追加 `base64(base64(marker))` 探测。新增
+  `tests/test_phase264_edgefilter_unterminated_tag.py`（10 passed），本地
+  3 个同形正例及 `decode-level1` / `dblenc-level3` 回归全部检出，5 个转义
+  对照零检出；CLI 冒烟 5/5 命中对应 transform。真实 XSSMaze 容器仍未重跑
+  （缺镜像），不把预期 3 条恢复写成实测。
 - **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
   而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
 - **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例

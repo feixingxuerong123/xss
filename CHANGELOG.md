@@ -107,6 +107,22 @@
 
 ### Fixed
 
+- **Phase 264 标签未闭合 / 双重解码 server FN 修复**:
+  ① `scanner._UNTERMINATED_TAG_PAYLOADS` + `_try_unterminated_tag` 在
+  `html_element` 主候选与编码回退都失败后，补发带尾随空格的未闭合标签
+  `<img src=x onerror=alert(1) ` / `<svg onload=alert(1) `，利用单遍
+  `<[^>]+>` 只删除完整标签、由页面后续 `</div>` 补 `>`，修掉
+  `edgefilter-level2`（仍走 `verify_semantic` + `payload_survived` 双确认）；
+  ② `_try_encoded_reflection` 追加 `double_url_encode` 链，修掉服务端
+  框架一次 + handler 两次 URL 解码的 `decode-level3`；③ 无反射分支追加
+  `base64(base64(marker))` 探测，编码回退追加 `b64x2_encode` 链，修掉
+  双重 Base64 的 `decode-level4`；本地同形 fixture 同时验证
+  `decode-level1` / `dblenc-level3` 已由 Phase 263 的单层 Base64 回退覆盖。
+  新增 `tests/test_phase264_edgefilter_unterminated_tag.py`（10 passed in
+  18.30s，含 5 个正例、5 个转义对照与 transform 断言）；CLI 黑盒冒烟 5/5
+  命中对应 transform；回归批 A 14/14 文件 green in 118s、批 B 5/5 文件 green
+  in 339s（`test_parity_full_matrix.py` opt-in skipped 1），`ruff check .` 通过。
+  本轮只改同步引擎；真实 XSSMaze 容器未重跑（缺镜像），不写成实测提分。
 - **Phase 263 realworld-encoding 多重解码 server FN 修复**:
   ① `verifier._survival_candidates` 扩展为最多 4 轮 URL 解码、Base64 后再
   URL 解码、HTML 实体反转义与 Unicode NFKC 归一化候选，避免服务端正确还原
