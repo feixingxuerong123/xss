@@ -3810,3 +3810,44 @@ setuptools 收进 wheel —— 验证“wheel 里没有秘密”必须在干净�
 socket 清理债已清 91 处 + 7 处 wrapper 豁免,新静态门锁死、固定端口 test_fixes 8899 /
 test_redteam 18991 / test_oob 8900、覆盖率门禁、`parser_utils` / `sandbox_common` /
 `sandbox_parser` 三个模块仍无直接测试、密钥轮换与 git 历史清洗、104 commits 未 push。
+
+### Phase 256 — 固定端口清零 + 剩余三个零直接测试 core 模块补测 (2026-12-24)
+
+**固定端口 / 空绿清理**:
+- `tests/test_fixes.py`:3 条测试原先请求 `http://127.0.0.1:8899` 并在外部
+  `vuln_server.py` 未启动时 `print` + `return`(pytest 记为 passed,空绿)。现新增
+  `setup_module`/`teardown_module`:在 port 0 上启动 `tests/vuln_server.H`
+  (`ThreadingHTTPServer`),`BASE` 提供动态 URL,teardown `shutdown()+server_close()`;
+  3 条测试改为 `assert BASE` 并访问 `f"{BASE}/..."`,`__main__` 入口也调用同一
+  fixture;移除 `urllib.request` 可达性探测。
+- `tests/test_redteam_independent.py`:删除 `PORT = 18991` 及 `PORT/PORT+1/...`
+  候选循环,`setUpClass` 直接 `ThreadingHTTPServer(("127.0.0.1", 0), Handler)`
+  后从 `server_address[1]` 取端口;`tearDownClass` 原本已有 shutdown+server_close。
+- 扫描 `tests/*.py` 确认无 `HTTPServer(("127.0.0.1", <非零字面量>)` 绑定
+  (`test_oob_callback_host.py` 的 8900 仅用于 `callback_url()` 字符串断言,不绑定)。
+
+**剩余三个零直接测试 core 模块**:
+- 新测 `tests/test_parser_utils.py` 3 例:lxml 优先且缓存命中时不重复 import、
+  lxml 缺失回退 `html.parser`、BeautifulSoup 接受返回值。
+- 新测 `tests/test_sandbox_common.py` 8 例:分类表关键成员、`Node` append/parent/
+  walk/get(大小写不敏感)/has_attr/repr、`Doc` notes 默认值与隔离、
+  `serialize_text` 普通转义、HTML no-escape 元素逐字输出、foreign 内容转义、
+  foreign `<script>` 不享受 no-escape。
+- 新测 `tests/test_sandbox_parser.py` 14 例:`decode_entities` 命名/数字(十进制、
+  十六进制大小写)/nbsp/copy/无分号/未知实体/非法码点(`&#0;`→U+FFFD、
+  `&#x110000;`→空)/attr 模式、`_adjust_foreign_attr` SVG/MathML 大小写与
+  `xlink:href` 不变、`_Parser` 基础树+属性实体解码、void 不收子节点、script/style
+  rawtext、textarea RCDATA、plaintext 吞全文、`<p>` 隐式闭合、svg foreignObject
+  集成点内 HTML `<div>`、table 隐式 tbody、comment 与 notes。
+
+**验收(本机实跑)**:
+- 新三文件 `test_parser_utils.py`(3)+`test_sandbox_common.py`(8)+
+  `test_sandbox_parser.py`(14)= **25 passed in 0.86s**;
+- `tests/test_fixes.py` → **7 passed in 3.34s**(pytest);
+  `python tests/test_fixes.py` → `[RESULT] 17 passed, 0 failed`;
+- `tests/test_redteam_independent.py` → **15 passed in 45.36s**;
+- `ruff check .` → All checks passed。
+- 未重跑全量 208 文件门禁;本轮只改测试文件(未改产品代码),未改 CI。
+
+**未结项**:benchmark-full 仍无 `--strict-gate`/基线对比(CI benchmark-full job 尚未
+在 GitHub 真跑);覆盖率门禁未加;密钥轮换 + git 历史清洗;105+ commits 未 push。

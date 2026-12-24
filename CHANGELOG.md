@@ -7,6 +7,13 @@
 
 ### Added
 
+- **Phase 256 剩余零测试模块补测**:`tests/test_parser_utils.py` 3 例(lxml 优先与缓存、
+  lxml 缺失回退 `html.parser`、BeautifulSoup 接受返回值)、
+  `tests/test_sandbox_common.py` 8 例(Node 树/属性/repr、Doc、`serialize_text`
+  普通/无转义/foreign 行为)、`tests/test_sandbox_parser.py` 14 例
+  (`decode_entities` 命名/数字/无分号/非法码点、foreign 属性大小写、
+  `_Parser` 的 rawtext/RCDATA/plaintext/void/p 自动闭合/foreignObject 集成点/
+  隐式 tbody/comment)。至此评审指出的 5 个零直接测试 core 模块全部有直接测试。
 - **Phase 255 测试补测**:新增 `tests/test_import_map_xss.py` 14 例(Import Map 静态
   分析:http 源、跨源、坏 JSON、多 map、module 后置、URL/extra_markers 反射、
   PoC 形态)、`tests/test_mxss_verify.py` 11 例(向量语料契约、静态执行上下文判定、
@@ -94,6 +101,14 @@
 
 ### Fixed
 
+- **固定端口与静默跳过清理(Phase 256)**:
+  ① `test_fixes.py` 原来依赖 127.0.0.1:8899 的外部 `vuln_server.py`,不在跑时 3 条
+  测试直接 `return` 被 pytest 记为 passed(空绿);现用 `setup_module` 启动
+  `vuln_server.H` 于 port 0 并 teardown 关闭,3 条测试改为断言 `BASE` 已设置;
+  ② `test_redteam_independent.py` 的固定 `PORT=18991` 候选循环改为 port 0 单次绑定。
+  复验:test_fixes.py 7 passed in 3.3s(脚本模式 17 passed, 0 failed);
+  test_redteam_independent.py 15 passed in 45.4s。仓库测试中已无字面量非零端口
+  绑定 `HTTPServer(("127.0.0.1", N))`。
 - **测试监听 socket 清理债与零直接测试模块(Phase 255)**:
   ① 44 个测试文件中 91 处 `.shutdown()` 后补上紧邻的 `.server_close()`;7 处
   `StdlibServer` 包装类(shutdown 内部已关闭 httpd)以 `# socket-closed-by-wrapper`

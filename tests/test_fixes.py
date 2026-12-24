@@ -17,8 +17,10 @@ from __future__ import annotations
 import os
 import sys
 import threading
+from http.server import ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from xssentinel.core import payloads as payloads_mod
 from xssentinel.core import verifier
@@ -28,6 +30,33 @@ from xssentinel.core.requester import Requester
 
 PASS = 0
 FAIL = 0
+_SERVER = None
+BASE = ""
+
+
+def setup_module(module=None):
+    """Start tests/vuln_server.H on an ephemeral port for this module.
+
+    Phase 256: three tests used to probe 127.0.0.1:8899 and silently
+    ``return`` (pytest: pass) when the external server was not running.
+    Now the fixture is owned here, bound to port 0, and the tests cannot
+    pass vacuously.
+    """
+    global _SERVER, BASE
+    import vuln_server
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), vuln_server.H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    _SERVER = srv
+    BASE = f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def teardown_module(module=None):
+    global _SERVER, BASE
+    srv, _SERVER = _SERVER, None
+    BASE = ""
+    if srv is not None:
+        srv.shutdown()
+        srv.server_close()
 
 
 def check(name, cond, detail=""):
@@ -119,18 +148,11 @@ def test_interactsh_token_poll():
 # --- Fix 2: _inject_blind injects ONE payload per (url, param) -------------
 def test_blind_single_injection():
     """Blind injection must create exactly ONE pending entry per param."""
-    # Use the /blind endpoint on the vuln server (must be running).
-    import urllib.request
-    try:
-        urllib.request.urlopen("http://127.0.0.1:8899/echo?q=ping", timeout=2)
-    except Exception:
-        print("[!] vuln_server not running -- start it first: python tests/vuln_server.py")
-        return
-
+    assert BASE, "vuln_server fixture not started (run via pytest or __main__)"
     req = Requester(timeout=5)
     oob = SelfHostedListener(host="127.0.0.1")
     sc = Scanner(requester=req, oob=oob, verbose=False)
-    sc.scan_endpoint("http://127.0.0.1:8899/blind", "GET", {"q": "test"}, {})
+    sc.scan_endpoint(f"{BASE}/blind", "GET", {"q": "test"}, {})
     # _inject_blind appends to _oob_pending; collect_oob clears it.
     pending_count = len(sc._oob_pending)
     check("blind single injection", pending_count == 1,
@@ -149,13 +171,7 @@ def test_blind_single_injection():
 # --- Fix 1: scan_stored GET method sends payload as query param -------------
 def test_stored_get_method():
     """scan_stored with GET must send payload via params=, not data=."""
-    import urllib.request
-    try:
-        urllib.request.urlopen("http://127.0.0.1:8899/echo?q=ping", timeout=2)
-    except Exception:
-        print("[!] vuln_server not running")
-        return
-
+    assert BASE, "vuln_server fixture not started (run via pytest or __main__)"
     # Track what the server receives.
     captured = {"method": None, "query": None, "body": None}
     orig_request = Requester.request
@@ -171,8 +187,8 @@ def test_stored_get_method():
         req = Requester(timeout=5)
         sc = Scanner(requester=req, verbose=False)
         # GET method stored scan: payload should go to params, not data.
-        sc.scan_stored("http://127.0.0.1:8899/store",
-                       view_url="http://127.0.0.1:8899/view",
+        sc.scan_stored(f"{BASE}/store",
+                       view_url=f"{BASE}/view",
                        method="GET", param="q")
     finally:
         Requester.request = orig_request
@@ -206,19 +222,13 @@ def test_payloads_thread_safety():
 # --- Fix 7: _crawl uses deque + skips start URL ----------------------------
 def test_crawl_skips_start_url():
     """The crawl start URL must not be registered as a duplicate PAGE endpoint."""
-    import urllib.request
-    try:
-        urllib.request.urlopen("http://127.0.0.1:8899/links", timeout=2)
-    except Exception:
-        print("[!] vuln_server not running")
-        return
-
+    assert BASE, "vuln_server fixture not started (run via pytest or __main__)"
     req = Requester(timeout=5)
     sc = Scanner(requester=req, crawl=True, crawl_depth=1, verbose=False)
-    endpoints = sc._crawl("http://127.0.0.1:8899/links")
+    endpoints = sc._crawl(f"{BASE}/links")
     # The start URL (/links) should NOT appear as a PAGE endpoint, because
     # scan_target() already scans it as endpoints[0].
-    page_endpoints = [ep for ep in endpoints if ep[0] == "http://127.0.0.1:8899/links"]
+    page_endpoints = [ep for ep in endpoints if ep[0] == f"{BASE}/links"]
     check("crawl skips start URL as PAGE", len(page_endpoints) == 0,
           f"page_endpoints for /links: {page_endpoints}")
 
@@ -229,7 +239,7 @@ def test_verify_headless_no_playwright():
     is absent (the common case).  This guards against the old code which would
     have raised TypeError inside the Playwright call path."""
     result = verifier.verify_headless(
-        "http://127.0.0.1:8899/echo", "GET", {"q": "test"}, None, {}, "tok")
+        f"{BASE}/echo", "GET", {"q": "test"}, None, {}, "tok")
     # Either playwright is installed (available=True) or not (available=False),
     # but it must NOT raise.
     check("verify_headless returns dict", isinstance(result, dict),
@@ -240,21 +250,25 @@ def test_verify_headless_no_playwright():
 
 if __name__ == "__main__":
     print("=== Targeted fix tests ===\n")
-    for _t in (
-        test_mark_alert_variants,
-        test_interactsh_token_poll,
-        test_blind_single_injection,
-        test_stored_get_method,
-        test_payloads_thread_safety,
-        test_crawl_skips_start_url,
-        test_verify_headless_no_playwright,
-    ):
-        # check() now raises, so keep the report-style batch run: catch per
-        # test and continue, otherwise the first failure hides the rest.
-        try:
-            _t()
-        except AssertionError:
-            pass
-        print()
+    setup_module()
+    try:
+        for _t in (
+            test_mark_alert_variants,
+            test_interactsh_token_poll,
+            test_blind_single_injection,
+            test_stored_get_method,
+            test_payloads_thread_safety,
+            test_crawl_skips_start_url,
+            test_verify_headless_no_playwright,
+        ):
+            # check() now raises, so keep the report-style batch run: catch per
+            # test and continue, otherwise the first failure hides the rest.
+            try:
+                _t()
+            except AssertionError:
+                pass
+            print()
+    finally:
+        teardown_module()
     print(f"\n[RESULT] {PASS} passed, {FAIL} failed")
     sys.exit(0 if FAIL == 0 else 1)

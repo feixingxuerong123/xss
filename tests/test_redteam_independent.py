@@ -42,8 +42,6 @@ from urllib.parse import parse_qs, unquote, urlparse
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-PORT = 18991
-
 HIGH_MED = ("high", "medium", "critical")
 
 _STORE: list = []
@@ -198,23 +196,14 @@ class TestIndependentTarget(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        # This host's security software intermittently refuses specific
-        # loopback ports (WinError 10013) -- probe candidates, trust a
-        # port only after the fixture answers (Phase 176s lesson).
-        last_err = None
-        for port in (PORT, PORT + 1, PORT + 2, PORT + 7):
-            try:
-                srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-            except OSError as e:
-                last_err = e
-                continue
-            cls._srv = srv
-            threading.Thread(target=srv.serve_forever, daemon=True).start()
-            time.sleep(0.8)
-            cls.base = f"http://127.0.0.1:{port}"
-            break
-        else:
-            raise last_err
+        # Bind port 0: this host's security software intermittently refuses
+        # specific loopback ports (WinError 10013); an ephemeral port avoids
+        # both that and cross-process collisions with a fixed 18991.
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls._srv = srv
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        time.sleep(0.8)
+        cls.base = f"http://127.0.0.1:{srv.server_address[1]}"
 
     @classmethod
     def tearDownClass(cls):
