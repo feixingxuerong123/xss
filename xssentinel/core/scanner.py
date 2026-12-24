@@ -492,6 +492,7 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
             # actually protects the dither request.
             params, data = self._skip_filtered(params, data)
         # L1/L2/L5 over each reflected parameter (parallel when threads>1).
+        _findings_before_params = len(self.findings)
         if self.threads > 1 and len(param_items) > 1:
             with ThreadPoolExecutor(max_workers=self.threads) as ex:
                 futures = []
@@ -504,6 +505,18 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
         else:
             for p, is_body in param_items:
                 self._scan_param(req, url, method, params, data, p, is_body)
+        # Phase 261: if the value probe produced nothing, try the parameter
+        # *name* itself as the carrier.  Endpoints that only list received
+        # keys (`Parameters: search, ...`) never echo a value marker, so the
+        # normal loop returns at reflection check; one synthetic key catches
+        # that whole family.  Skipped when this endpoint already confirmed.
+        if (len(self.findings) == _findings_before_params
+                and (params or data)):
+            try:
+                self._scan_param_key_xss(req, url, method, params, data)
+            except Exception as e:
+                if self.verbose:
+                    _log.debug("    [!] param-key layer error: %s", e)
         # Phase 48/63: multipart upload probing.  Only when the operator
         # named upload fields (--upload-field) AND this is a body-carrying
         # endpoint (POST, or PUT/PATCH for RESTful uploads) -- upload XSS
@@ -614,6 +627,64 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
                     _log.debug(f"    [!] advanced layers error: {e}")
         # Phase 20-3: mark endpoint scan end.
         self.coverage.end_endpoint(url, method)
+
+    def _scan_param_key_xss(self, req, url, method, params, data):
+        """Probe reflection of the parameter NAME (Phase 261).
+
+        Some endpoints render the received key list instead of a value
+        (XSSMaze realworld-level5: ``Parameters: search``).  The normal
+        value probe never sees its marker in the response and returns.
+        Add one synthetic query/body key carrying a marked svg payload; if
+        the key list is rendered raw, the semantic verifier confirms it.
+        Bounded to one probe per carrier per endpoint, and called only when
+        no value finding was produced.
+        """
+        carriers = []
+        if params:
+            carriers.append((params, False))
+        if data and getattr(self, "json_body", None) is None:
+            carriers.append((data, True))
+        for mapping, is_body in carriers:
+            original = next(iter(mapping))
+            token = "xssk_" + secrets.token_hex(4)
+            payload = f"<svg/onload=alert('{token}')>"
+            probe_params = dict(params or {})
+            probe_data = dict(data or {})
+            if is_body:
+                probe_data[payload] = "1"
+            else:
+                probe_params[payload] = "1"
+            probe_params, probe_data = self._skip_filtered(
+                probe_params, probe_data)
+            try:
+                resp = req.request(method, url,
+                                   params=probe_params or None,
+                                   data=probe_data or None)
+                self._bump()
+                self.coverage.record_request(url, method)
+            except Exception:
+                continue
+            text = resp.text or ""
+            if token not in text:
+                continue
+            sel = ctx.analyze_all(text, token)
+            context = sel["context"]
+            v = verifier.verify_semantic(
+                text, token, response_headers=dict(resp.headers))
+            if not v["confirmed"]:
+                continue
+            if not verifier.payload_survived(text, payload):
+                continue
+            self.coverage.touch_layer(
+                url, "L1_key_reflected", method,
+                detail=f"probing param key '{original}'")
+            self.coverage.record_param(
+                url, original, in_body=is_body, method=method,
+                confirmed=True)
+            self._record(req, url, method, f"(key:{original})", is_body,
+                         "reflected", context, payload, [], v, resp, token)
+            self.coverage.record_finding(url, method)
+            return
 
     # -- reflection layer --------------------------------------------------
     def _scan_param(self, req, url, method, params, data, param, is_body):
@@ -1453,6 +1524,7 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
             variants.sort(key=lambda vt: _prio(vt[0]))
 
         # Try each variant.
+        truncated_seen = False
         for tset, variant in variants:
             # Phase 157: skip a variant whose token the transform chain
             # destroyed.  ``verify_semantic`` matches the token with a plain
@@ -1480,6 +1552,17 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
                         self.waf_name = w["waf"]
             if w["blocked"] and w["reason"]:
                 continue  # blocked; try next transform
+            resp_text = resp.text or ""
+            # Phase 261: detect a reflection sliced by a server-side length
+            # limit (e.g. query value truncated to 30 chars).  The full
+            # token falls past the cut, but the payload's leading prefix is
+            # visibly reflected -- without this signal every normal marked
+            # variant looks like "not reflected" and the param is abandoned.
+            if not truncated_seen and token not in resp_text:
+                for _n in (24, 16, 12):
+                    if len(variant) > _n and variant[:_n] in resp_text:
+                        truncated_seen = True
+                        break
             v = verifier.verify_semantic(resp.text, token,
                                          response_headers=dict(resp.headers))
             if v["confirmed"]:
@@ -1496,6 +1579,39 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
                 self._record(req, url, method, param, is_body, "reflected",
                              context, variant, tset, v, resp, token)
                 return True
+        # Phase 261: a 30-char truncation leaves no room for the normal
+        # 13-char token (`<svg/onload=alert('xssv_xxxxxxxx')>` is 35 chars).
+        # Fire one compact 30-char payload with an 8-char token; the target
+        # reflects it whole, so semantic + survival confirmation still apply.
+        if truncated_seen:
+            compact_token = "xssv_" + secrets.token_hex(2)[:3]
+            compact_payload = f"<svg/onload=alert('{compact_token}')>"
+            if len(compact_payload) <= 30:
+                probe = self._set_param(
+                    params, data, param, compact_payload, is_body)
+                try:
+                    resp = req.request(method, url, params=probe["params"],
+                                       data=probe["data"])
+                    self._bump()
+                except Exception:
+                    resp = None
+                if resp is not None:
+                    w = wafmod.detect(resp)
+                    if w["waf"]:
+                        with self._lock:
+                            if not self.waf_name:
+                                self.waf_name = w["waf"]
+                    if not (w["blocked"] and w["reason"]):
+                        v = verifier.verify_semantic(
+                            resp.text, compact_token,
+                            response_headers=dict(resp.headers))
+                        if v["confirmed"] and verifier.payload_survived(
+                                resp.text, compact_payload):
+                            self._record(
+                                req, url, method, param, is_body, "reflected",
+                                context, compact_payload, [], v, resp,
+                                compact_token)
+                            return True
         # Phase 166: nothing confirmed with the plain stamp.  A keyword filter
         # rewrites a LITERAL callable while letting the concatenated form
         # through, so the payloads that survive are exactly the ones the old
@@ -1732,10 +1848,17 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
                 headless = {"available": False, "confirmed": False,
                             "detail": "json carrier; headless replay skipped"}
             else:
+                # Phase 261: `(key:search)` findings carry the payload in
+                # the parameter NAME; a value-slot replay would send a key
+                # literally named "(key:search)" and could never confirm.
+                _hp_param, _hp_payload = param, payload
+                if (isinstance(param, str) and param.startswith("(key:")
+                        and param.endswith(")")):
+                    _hp_param, _hp_payload = payload, "1"
                 headless = verifier.verify_headless(
                     url, method,
-                    params=None if is_body else {param: payload},
-                    data={param: payload} if is_body else None,
+                    params=None if is_body else {_hp_param: _hp_payload},
+                    data={_hp_param: _hp_payload} if is_body else None,
                     headers=dict(self.req.session.headers),
                     token=token,
                     auth_local_storage=self.auth_local_storage)

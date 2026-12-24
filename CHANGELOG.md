@@ -107,6 +107,21 @@
 
 ### Fixed
 
+- **Phase 261 30 字符截断与参数名反射 server FN 修复**:
+  ① `_try_payload` 在响应回显 payload 前缀但缺少完整 token 时识别为截断反射，常规候选
+  全部失败后补发恰好 30 字符的 `<svg/onload=alert('xssv_xxx')>` 紧凑 payload，保留
+  `verify_semantic` + `payload_survived` 双确认，修掉 `realworld-level3` /
+  `truncation-level4`；`verifier.payload_survived` 支持 3–8 位 hex token 并按原宽度
+  匹配；
+  ② `scan_endpoint` 在值探针零命中时调用 `_scan_param_key_xss`，追加一个带标记
+  payload 的合成参数 key，修掉只回显参数名的 `realworld-level5`，finding 记为
+  `(key:<原名>)`；同步补齐 `_record` headless 回放、`poc.build_poc` 与
+  `verify_fix._replay_request` 的 key 槽位支持。
+  新增 `tests/test_phase261_truncation_and_key_reflection.py`（7 passed in 6.69s，含
+  两个截断端点、参数 key 端点、转义对照与 key PoC）；回归批 A 10/10 文件 green in
+  77s、批 B 5/5 文件 green in 326s（含 engine parity gate，`test_parity_full_matrix.py`
+  opt-in skipped 1），`ruff check .` 通过。本轮只改同步引擎；真实 XSSMaze 容器未重跑
+  （缺镜像），不写成实测提分。
 - **Phase 260 XSSMaze header 族 5 个 server FN 根因修复**:
   ① `header_xss.INJECTABLE_HEADERS` 追加 `Accept` / `Authorization` / `X-Debug`
   （列表末尾追加，保留 True-Client-IP 的 index-6 契约），补齐 header-level3 /

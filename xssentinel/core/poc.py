@@ -110,6 +110,7 @@ def build_poc(finding, csrf_fields: dict | None = None,
     import re as _re
     hdr_m = _re.match(r"^\(header:([^)]+)\)$", param or "")
     ck_m = _re.match(r"^\(cookie:([^)]+)\)$", param or "")
+    key_m = _re.match(r"^\(key:([^)]+)\)$", param or "")
     path_like = param in ("(path)", "(error_path)")
     if hdr_m or ck_m or path_like:
         if hdr_m:
@@ -167,7 +168,29 @@ def build_poc(finding, csrf_fields: dict | None = None,
                        f"open the HTML PoC below "
                        f"(source: {d.get('context') or 'unknown'})")
     elif param:
-        if param_in == "query" or method == "GET":
+        if key_m:
+            # Phase 261: parameter-NAME reflection (`(key:search)`).  The
+            # payload is the key, not a value -- replaying it in the value
+            # slot would test a different request.
+            if param_in == "query" or method == "GET":
+                p = urlparse(url)
+                q = [(k, v) for k, v in parse_qsl(
+                    p.query, keep_blank_values=True) if k != key_m.group(1)]
+                q.append((poc_payload, "1"))
+                url_poc = urlunparse(p._replace(query=urlencode(q)))
+                poc["url"] = url_poc
+                if method == "GET":
+                    poc["curl"] = f"curl -i{cookie_arg}{hdr_args} '{url_poc}'"
+                else:
+                    poc["curl"] = (f"curl -i{cookie_arg}{hdr_args} "
+                                   f"-X {method} '{url_poc}'")
+            else:
+                body = dict(csrf_fields)
+                body[poc_payload] = "1"
+                body_qs = urlencode(body)
+                poc["curl"] = (f"curl -i{cookie_arg}{hdr_args} -X {method} "
+                               f"'{url}' --data '{body_qs}'")
+        elif param_in == "query" or method == "GET":
             p = urlparse(url)
             q = dict(parse_qsl(p.query, keep_blank_values=True))
             q[param] = poc_payload

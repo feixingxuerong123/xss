@@ -215,6 +215,16 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   （8 passed），5 个同形样本均确认 `header_xss`，转义对照零检出；CLI 冒烟确认
   `headerinj-level6?debug=1` 通过 `X-Debug` 命中。真实 XSSMaze 容器仍未重跑（缺镜像），
   不把预期 5 条恢复写成实测。
+  **Phase 261（2026-12-25）修掉 2 类 server FN 根因**：① 30 字符截断
+  （`realworld-level3` / `truncation-level4`）：正常 13 字符 token 标记后的 payload
+  超过 30 字符会被服务端截断，现在检测到响应只回显 payload 前缀时，补发一个恰好 30
+  字符的紧凑 `<svg/onload=alert('xssv_xxx')>`，且保留语义确认与 payload 存活校验；
+  ② 参数名反射（`realworld-level5`）：端点只回显 query 参数名、不回显参数值时，在
+  无值命中时追加一个带 payload 的合成参数 key，确认后记为 `(key:<原名>)`，并补齐
+  `(key:...)` 的 PoC / 复测回放 / headless 回放路径。新增
+  `tests/test_phase261_truncation_and_key_reflection.py`（7 passed），本地 3 个同形
+  样本均检出，转义对照零检出；真实 XSSMaze 容器仍未重跑（缺镜像），不把预期 3 条
+  恢复写成实测。
 - **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
   而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
 - **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例

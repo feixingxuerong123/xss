@@ -397,7 +397,7 @@ def _script_nonce_allowed(script_tag, headers, html: str | None = None) -> bool:
         return False
 
 
-_TOKEN_IN_PAYLOAD_RE = re.compile(r"xssv_[0-9a-f]{8}")
+_TOKEN_IN_PAYLOAD_RE = re.compile(r"xssv_[0-9a-f]{3,8}")
 
 
 def payload_survived(response_text: str, payload: str) -> bool:
@@ -422,7 +422,12 @@ def payload_survived(response_text: str, payload: str) -> bool:
     if not response_text or not payload:
         return False
     for cand in _survival_candidates(payload):
-        pat = _TOKEN_IN_PAYLOAD_RE.sub("xssv_[0-9a-f]{8}", re.escape(cand))
+        # Phase 261: the compact truncation probe uses a shorter xssv_ token
+        # (3 hex chars) so the whole payload fits a 30-char slice.  Preserve
+        # the exact token width instead of widening every wildcard to 8.
+        pat = _TOKEN_IN_PAYLOAD_RE.sub(
+            lambda m: "xssv_[0-9a-f]{%d}" % (len(m.group(0)) - 5),
+            re.escape(cand))
         try:
             if re.search(pat, response_text):
                 return True

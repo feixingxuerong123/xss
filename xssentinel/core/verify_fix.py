@@ -185,6 +185,7 @@ def _replay_request(requester, finding: dict, payload: str) -> dict:
     import re as _re
     hdr_name = None
     ck_name = None
+    key_name = None
     if param:
         m = _re.match(r"^\(header:([^)]+)\)$", param, _re.I)
         if m:
@@ -193,6 +194,10 @@ def _replay_request(requester, finding: dict, payload: str) -> dict:
             m = _re.match(r"^\(cookie:([^)]+)\)$", param, _re.I)
             if m:
                 ck_name = m.group(1)
+            else:
+                m = _re.match(r"^\(key:([^)]+)\)$", param, _re.I)
+                if m:
+                    key_name = m.group(1)
     if ftype == "header_xss" and hdr_name is None and ck_name is None \
             and param and not param.startswith("("):
         hdr_name = param                    # legacy bare-name header
@@ -246,6 +251,14 @@ def _replay_request(requester, finding: dict, payload: str) -> dict:
             requester.session.cookies.set(ck_name, marked_payload)
         except Exception:
             pass
+    elif key_name is not None:
+        # Phase 261: parameter-name reflection -- the payload is the key.
+        if method == "POST":
+            data.pop(key_name, None)
+            data[marked_payload] = "1"
+        else:
+            params.pop(key_name, None)
+            params[marked_payload] = "1"
     # -- param-based: inject into the query/body param.
     else:
         if param and not param.startswith("("):

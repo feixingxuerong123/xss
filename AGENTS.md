@@ -4035,3 +4035,46 @@ P0 密钥/历史、P2 性能未动;未 push。
 2026-10-16 表不更新;剩余 FN(截断 30 字符的 realworld-level3 / truncation-level4、
 参数 key 反射 realworld-level5、多编码链、DOM-only 等)尚未逐类修;P0 密钥/历史、
 P2 性能未动;未 push。
+
+### Phase 261 — 30 字符截断与参数名反射 FN 修复 (2026-12-25)
+
+**背景**:对照 `realworld_xss.cr` / `truncation_xss.cr` 定位两个仍被漏报的
+server 根因:
+- `realworld-level3` 与 `truncation-level4`:反射值截断到 30 字符。基线 marker
+  13 字符能在响应中出现,但 `_try_payload` 的常规 token 标记 payload 至少 35 字符,
+  token 落在截断线之后,每个候选都被 `verify_semantic` 判“未确认”。
+- `realworld-level5`:响应只回显 query 的**参数名**(`Parameters: search`),
+  值探针 marker 永不出现在响应里,`_scan_param` 在反射检查处直接 return。
+
+**修复**:
+- `scanner._try_payload`:在候选循环中观察响应是否包含 payload 的前 24/16/12 字符
+  前缀但缺少完整 token;命中截断信号且常规候选全失败时,补发一个恰好 30 字符的
+  `<svg/onload=alert('xssv_xxx')>`(8 字符 token,3 hex),仍走
+  `verify_semantic` + `payload_survived` + `_record`,不降低确认标准。
+- `verifier._TOKEN_IN_PAYLOAD_RE`:接受 3–8 位 hex token,`payload_survived` 替换时
+  保留原 token 宽度,兼容紧凑截断 probe。
+- `scanner.scan_endpoint` + `_scan_param_key_xss`:端点值探针零命中且有 query/form
+  参数时,追加一个带 `<svg/onload=alert('xssk_...')>` payload 的合成参数 key
+  (不改原参数),响应回显参数名并确认后记录 `param="(key:<原名>)"`。每个 carrier
+  最多 1 次,已有值命中则完全跳过。
+- `(key:...)` 载体支持:`scanner._record` 的 headless 回放改为把 payload 放进 key;
+  `poc.build_poc` 生成 key 槽位 URL/curl(不再把 `(key:...)` 当值参数);
+  `verify_fix._replay_request` 复测时同样替换 key。
+- 注:本轮只改同步引擎;异步引擎未同步补这两类探针(当前 parity gate 仍 green,
+  因为内置 benchmark 没有这两类形状)。
+
+**新增/更新测试**:
+- 新增 `tests/test_phase261_truncation_and_key_reflection.py`(7 passed in 6.69s):
+  `realworld-level3` / `truncation-level4` 30 字符截断检出(确认 payload ≤30)、
+  紧凑 token `payload_survived` 单测、截断转义对照零检出、`realworld-level5`
+  `(key:search)` 检出、key 转义对照零检出、`(key:...)` PoC 把 payload 放 key 槽位。
+- 回归批 A:`tests/run_all_batched.py --quiet` 10/10 文件 green in 77s
+  (Phase 259/260/261、payload_survived、poc carrier/fidelity、verify_fix、
+  verify_carriers_live、xssmaze_control_fp、scan_orchestration;skipped 0,retried none)。
+- 回归批 B:5/5 文件 green in 326s(test_engine_parity_gate 250.7s、
+  test_redteam_independent、test_benchmark_fp、test_report、
+  test_parity_full_matrix 因 opt-in skipped 1);`ruff check .` All checks passed。
+
+**诚实边界/未做**:XSSMaze 容器仍缺镜像,未重跑真实分数,README 2026-10-16 表不更新;
+本轮只覆盖同步引擎;截断/参数 key 之外的剩余 FN(多编码链、DOM-only 等)未逐类修;
+P0 密钥/历史、P2 性能未动;未 push。
