@@ -3947,3 +3947,49 @@ P2 性能、P0 密钥/历史均未动;未 push。
 
 **未结项**:XSSMaze 容器复跑确认(含 100 FN 分类);benchmark-full 仍无
 `--strict-gate`/基线对比;密钥轮换 + git 历史清洗;110 commits 未 push。
+
+### Phase 259 — XSSMaze server 漏报三类根因修复 (2026-12-24)
+
+**背景**:对照 `benchmark/results/xssmaze_server_20261016.json` 的 100 条 missed
+与 XSSMaze 靶源码(`basic.cr` / `case_manipulation_xss.cr` / `stored_xss.cr` /
+`stored_pattern_xss.cr` / `headless_generator_xss.cr` / `post.cr` /
+`multipart_xss.cr` / `path.cr`),定位到三个可复用根因;本轮不上容器重跑分数,
+只修根因并用本地同形 fixture 固定回归。
+
+**修复**:
+- `path_xss.build_test_url`:原实现 `path.replace(path_segment, encoded, 1)`
+  把 `/path/level1/a` 中的段名 `a` 替到祖先段 `path` 上,导致 path 层所有测试
+  URL 写错。改为按 `/` 拆段,精确匹配并替换最后一个完整段;无完整段匹配时
+  fallback 用 `rpartition` 替最后一次出现,仍缺则追加。
+- 同页表单发现:`CrawlMixin._discover_same_page_forms` +
+  `Scanner.scan_target` 在未开启 `--crawl` 且入口为 GET 时,抓入口页一次,
+  用 `form_miner` 抽取并填写同页表单(最多 4 个、同源、保留原 query 分离),
+  追加到 endpoints 列表;跳过危险动作(logout/delete/reset/pay/checkout...)与
+  password/file 字段,并跳过只有 hidden 的表单。这样单 URL 扫描不再只测
+  GET query,stored / storedpat / headless-generator / post / multipart
+  的 POST 表单可被覆盖。
+- `_scan_param` marker 回退:精确 `marker not in resp.text` 时再做一次
+  `lower()` 查找并切出响应中的实际拼写 `reflected_marker`;后续
+  `ctx.analyze_all`、`_is_marker_escaped`、CSP nonce 关联与 advanced layers
+  均用该实际拼写。修复 capitalize-first / titlecase-words 服务端(如
+  casemanip-level2/6)在探针阶段就返回“未反射”的 FN。
+
+**新增/更新测试**:
+- 新增 `tests/test_phase259_path_and_same_page_forms.py`(11 passed in
+  10.91s):path `build_test_url` 3 个单测(path 祖先段/重复段/追加)、
+  path-level1 检出、stored-level1 + storedpat-level1 + headless-generator-level1
+  表单自动发现并确认、stored-level2 角度括号过滤对照零检出、logout/password
+  表单不提交、casemanip-level2/6 大小写变换检出。
+- 本地 12 个 XSSMaze 同形样本(path1/stored1/storedpat1..5/headless1/post1/
+  multipart1/casemanip2/6)扫描均检出;CLI 冒烟(storedpat-level1, wrapper
+  同款 flags)输出 `reflected/body/high`。
+- 回归批:`tests/run_all_batched.py --quiet` 分三批 **28/28 文件 green**
+  (12 文件 309s,8 文件 78s,8 文件 224s,retried none,skipped 0) +
+  `test_benchmark_fp.py` 1/1 green in 23s;`ruff check .` All checks passed。
+  `test_parity_full_matrix.py` 因 opt-in 条件 skipped 1(未计入 green)。
+
+**诚实边界/未做**:仍无 XSSMaze 镜像,未重跑真实 XSSMaze server/client 分数,
+README 2026-10-16 表不更新;casemanip-level3(全量 swapcase)未处理——JS
+标识符大小写敏感,不把 `ALERT(...)` 当可执行确认;剩余 100 FN 中的 sanitizer-edge /
+modern-bypass / storedpat-level6(DOM-only) / 多编码链等尚未逐类修;
+P0 密钥/历史、P2 性能未动;未 push。

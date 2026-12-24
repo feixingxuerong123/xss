@@ -195,6 +195,15 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   用与靶源码同形的本地 fixture（控制页 HTML/CSP/302 对齐）跑 sync+async，9 个非 XSS
   控制例全部零检出；JSON/text 口径例仍保留 `reflected/low`。真实 XSSMaze 容器复跑待做
   （本机拉不到镜像），所以上表仍是 2026-10-16 的旧读数，不把“预期 13→4”写成实测。
+  **Phase 259（2026-12-24）继续修掉三类 server FN 根因**：① `path_xss.build_test_url`
+  以前替换 path 中第一个子串（`/path/level1/a` 的 `a` 命中祖先段 `path`），现改为替换
+  最后一个完整 path 段；② 单 URL 扫描（未开 `--crawl`）新增有界同页表单发现，自动填写并
+  扫描同源 GET/POST form，拒绝 logout/delete/password/file 等危险或凭证表单，覆盖
+  stored / storedpat / headless-generator / post / multipart 等写面；③ 探针 marker 增加
+  大小写变换回退，capitalize/titlecase 回显不再提前判“未反射”。新增
+  `tests/test_phase259_path_and_same_page_forms.py`（11 passed）；本地复刻 12 个 XSSMaze
+  样本均检出，`stored-level2` 角度括号过滤对照无检出。真实 XSSMaze 容器仍未重跑（缺镜像），
+  不把预期恢复数写成实测。
 - **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
   而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
 - **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例

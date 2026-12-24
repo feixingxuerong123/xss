@@ -107,6 +107,21 @@
 
 ### Fixed
 
+- **Phase 259 XSSMaze server 漏报三类根因修复**:
+  ① `path_xss.build_test_url` 改为替换最后一个完整 path 段，修掉
+  `/path/level1/a` 中段名 `a` 命中祖先 `/path` 的替换错误（path-level1..4 同源根因）；
+  ② `Scanner.scan_target` 在未开 `--crawl` 时新增有界同页表单发现
+  （`CrawlMixin._discover_same_page_forms`，最多 4 个同源表单，跳过 logout/delete/
+  pay/reset 等动作与 password/file 字段，且仅取有可见输入的表单），自动填写并扫描
+  GET/POST form，覆盖 stored / storedpat / headless-generator / post / multipart 写面；
+  ③ `_scan_param` 在精确 marker 未命中时做大小写不敏感回退并提取实际回显拼写，修掉
+  capitalize-first / titlecase-words 目标提前返回“未反射”的漏报。
+  新增 `tests/test_phase259_path_and_same_page_forms.py`（11 passed in 10.91s，含 path
+  单测、path-level1、stored/storedpat/headless-generator 表单、stored-level2 过滤对照、
+  危险/密码表单不提交、casemanip-level2/6）；相关回归 29 个文件分批全绿（12 文件 309s /
+  8 文件 78s / 8 文件 224s + `test_benchmark_fp.py` 23s），`ruff check .` 通过；
+  `test_parity_full_matrix.py` 因 opt-in 条件跳过 1 例。本地复刻 12 个 XSSMaze 样本
+  均检出，真实 XSSMaze 容器未重跑（缺镜像），不写成实测提分。
 - **Phase 258 XSSMaze 控制例三类误报根因修复**:
   ① 跨文档重定向误归属:新增 `document_kind.is_cross_document_redirect`,sync/async
   在 GET 跟随 302 落到另一文档后不再分析落地页并把 DOM/框架/Trusted Types/

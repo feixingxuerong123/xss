@@ -3,6 +3,8 @@ as a Scanner mixin.  Phase 40 split: moved verbatim from scanner.py.
 """
 from __future__ import annotations
 
+import re
+
 from . import payloads  # noqa: F401  (Mixin 运行时引用:scanner 由 Mixin 组合,静态分析看不见)
 from . import layer_guard
 from . import param_miner
@@ -32,6 +34,113 @@ from .parser_utils import bs_parser as _bs_parser  # noqa: E402,F401  (Phase 40 
 
 class CrawlMixin:
     """Crawler / attack-surface discovery methods."""
+
+    #: Confirmation-style forms we should never auto-submit while doing a
+    #: bounded same-page form pass.  This is deliberately conservative: a
+    #: scanner has no business pressing "delete account" or "pay" just
+    #: because a page happened to render the button.
+    _UNSAFE_FORM_ACTION_RE = re.compile(
+        r"(?:log[-_]?out|sign[-_]?out|delete|remove|destroy|reset|"
+        r"unsubscribe|cancel|purchase|checkout|pay(?:ment)?|transfer|"
+        r"withdraw|revoke|deactivate|disable)", re.I)
+
+    def _discover_same_page_forms(self, url: str, params: dict | None = None,
+                                  max_forms: int = 4) -> list:
+        """Discover and fill forms on the entry page itself -- no link crawl.
+
+        ``--crawl`` walks the whole site, which is far too broad (and can
+        leave the intended scope) when the operator only asked to scan one
+        URL.  But a single URL often *is* a form page: a POST endpoint whose
+        GET renders the input, a comment form, a PDF-generator form.  Without
+        this bounded pass, scanning that URL with its query string only ever
+        tests the GET side and misses the write endpoint completely.
+
+        Returns ``(url, method, params, data)`` tuples safe to append to the
+        endpoint list.  Bounded to ``max_forms`` per page and skips
+        destructive/logout/password/file forms on purpose.
+        """
+        from urllib.parse import urlparse, urlunparse
+
+        if not url:
+            return []
+        try:
+            resp = self.req.get(url, params=params or None)
+            self._bump()
+        except Exception:
+            return []
+        html = getattr(resp, "text", "") or ""
+        if not html or "<form" not in html.lower():
+            return []
+        try:
+            final_url = getattr(resp, "url", "") or url
+            forms = form_miner.forms_to_endpoints(html, final_url)
+            raw_forms = form_miner.extract_forms(html, final_url)
+        except Exception:
+            return []
+        base = urlparse(url)
+        target_path = base.path.rstrip("/") or "/"
+        candidates = []
+        for f_url, f_method, f_params, f_data in forms:
+            f_method = (f_method or "GET").upper()
+            if f_method not in ("GET", "POST"):
+                continue
+            fu = urlparse(f_url)
+            if fu.netloc != base.netloc:
+                continue
+            if self.scope and not f_url.startswith(self.scope):
+                continue
+            action_path = fu.path or "/"
+            if self._UNSAFE_FORM_ACTION_RE.search(action_path):
+                continue
+            fields = list((f_params or {}).keys()) + list((f_data or {}).keys())
+            if not fields:
+                continue
+            # Skip any form with credential/file inputs: those are login or
+            # upload flows and auto-submitting them either fails or mutates
+            # account state; the dedicated upload probe owns file fields.
+            low_fields = {str(k).lower() for k in fields}
+            if any(k in low_fields for k in (
+                    "password", "passwd", "pass", "pwd", "file", "upload")):
+                continue
+            # A form whose only inputs are hidden tokens has nothing
+            # user-controlled to reflect -- skip it.
+            visible = True
+            for rf in raw_forms:
+                rf_action = urlparse(rf.get("action") or final_url).path
+                if (rf_action or "/").rstrip("/") == action_path.rstrip("/"):
+                    visible = any(
+                        (rf_field.get("type") or "text").lower() not in (
+                            "hidden", "submit", "image", "button")
+                        for rf_field in (rf.get("fields") or []))
+                    break
+            if not visible:
+                continue
+            same_path = (action_path.rstrip("/") or "/") == target_path
+            candidates.append((0 if same_path else 1, f_url, f_method,
+                               f_params or {}, f_data or {}))
+        candidates.sort(key=lambda c: c[0])
+        seen = set()
+        out = []
+        for _prio, f_url, f_method, f_params, f_data in candidates:
+            fu = urlparse(f_url)
+            key = (f_method, fu.path.rstrip("/") or "/", fu.query,
+                   tuple(sorted((f_params or {}).keys())),
+                   tuple(sorted((f_data or {}).keys())))
+            if key in seen:
+                continue
+            seen.add(key)
+            # Keep any action query string (e.g. action="/search?lang=en")
+            # intact, but drop fragments: fragments are never sent.
+            cleaned = urlunparse((fu.scheme, fu.netloc, fu.path or "/",
+                                  fu.params, fu.query, ""))
+            out.append((cleaned, f_method, f_params, f_data))
+            if len(out) >= max_forms:
+                break
+        if out:
+            self.coverage.touch_layer(
+                url, "L9_same_page_forms", "GET",
+                detail=f"discovered {len(out)} form(s) without crawl")
+        return out
 
     def _mine_source_maps(self, script_url: str, js_text: str) -> list:
         """Mine the original sources behind a bundle's source map.

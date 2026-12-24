@@ -194,8 +194,10 @@ def build_test_url(
     """Build a URL with ``payload`` substituted into ``path_segment``.
 
     ``base_url`` is the URL template that already contains the segment
-    literal somewhere in its path.  The first occurrence of
-    ``path_segment`` in the path is replaced by URL-encoded ``payload``.
+    literal somewhere in its path.  The last matching path segment is
+    replaced by URL-encoded ``payload`` -- matching the **whole**
+    segment, never a substring of an earlier segment (``/path/level1/a``
+    with segment ``a`` must not rewrite the ``a`` inside ``path``).
     If the segment is not present, the encoded payload is appended to
     the path.
 
@@ -209,10 +211,23 @@ def build_test_url(
     parts = urlsplit(base_url)
     path = parts.path or "/"
     encoded = quote(payload or "", safe="")
-    if path_segment and path_segment in path:
-        path = path.replace(path_segment, encoded, 1)
+    if path_segment:
+        segs = path.split("/")
+        hits = [i for i, seg in enumerate(segs) if seg == path_segment]
+        if hits:
+            segs[hits[-1]] = encoded
+            path = "/".join(segs)
+        elif path_segment in path:
+            # Fallback for a segment literal embedded inside a longer
+            # segment (e.g. "/prefix-id"): replace the LAST occurrence,
+            # not the first one that may sit in an ancestor segment.
+            head, _, tail = path.rpartition(path_segment)
+            path = head + encoded + tail
+        else:
+            if not path.endswith("/"):
+                path += "/"
+            path += encoded
     else:
-        # Append the encoded payload as a new trailing segment.
         if not path.endswith("/"):
             path += "/"
         path += encoded

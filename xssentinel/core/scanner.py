@@ -376,6 +376,39 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
             except Exception as e:
                 _log.warning("param_miner integration error: %s", e,
                              exc_info=self.verbose)
+        # Phase 259: bounded same-page form discovery.  `--crawl` walks the
+        # whole site, but the default single-URL scan used to skip the page's
+        # own <form> entirely -- so a POST endpoint that renders its input on
+        # GET (stored XSS, comment forms, PDF generators) was only ever
+        # probed through its query string.  Discover forms on the entry page
+        # itself (no link following), fill them, and append the ones that are
+        # not already covered.  Skipped when --crawl already ran, and the
+        # helper refuses destructive / credential / file-upload forms.
+        if (not self.crawl and str(method).upper() == "GET"):
+            try:
+                existing_keys = set()
+                for e_url, e_method, e_params, e_data in endpoints:
+                    existing_keys.add((
+                        str(e_method).upper(),
+                        e_url.rstrip("/"),
+                        tuple(sorted((e_params or {}).keys())),
+                        tuple(sorted((e_data or {}).keys())),
+                    ))
+                for form_ep in self._discover_same_page_forms(url, params):
+                    f_url, f_method, f_params, f_data = form_ep
+                    key = (
+                        str(f_method).upper(),
+                        f_url.rstrip("/"),
+                        tuple(sorted((f_params or {}).keys())),
+                        tuple(sorted((f_data or {}).keys())),
+                    )
+                    if key in existing_keys:
+                        continue
+                    existing_keys.add(key)
+                    endpoints.append((f_url, f_method, f_params, f_data))
+            except Exception as e:
+                _log.warning("same-page form discovery error: %s", e,
+                             exc_info=self.verbose)
         # Checkpoint resume: skip endpoints already scanned in a prior run.
         if self._checkpoint:
             endpoints = [ep for ep in endpoints
@@ -625,23 +658,38 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
             self._check_cancel()
             return
         if marker not in resp.text:
-            # Phase 178c: a container param whose endpoint echoes only the
-            # DECODED value shows nothing for a plain marker probe -- and
-            # this early return ran before the pre-encode pipeline ever
-            # saw the parameter.  Range3 /gob64 measured: base64 param,
-            # decode-then-echo, 0 probes, silent FN.  Detect the container
-            # from the ORIGINAL value and try wrapped payloads first.
-            orig_value0 = (data.get(param) if is_body
-                           else params.get(param)) or ""
-            enc0 = (pre_mod.detect_structure(orig_value0)
-                    if orig_value0 else "none")
-            if enc0 != "none" and self._try_pre_encoded(
-                    req, url, method, params, data, param, is_body,
-                    orig_value0, enc0, "html_element"):
-                self.coverage.record_param(url, param, in_body=is_body,
-                                           method=method, confirmed=True)
-                self.coverage.record_finding(url, method)
-            return  # not reflected -> skip
+            # Phase 259: some apps change the CASE of the whole reflected
+            # value (capitalize-first-letter, swapcase, titlecase words).
+            # The marker's letters then no longer match byte-for-byte even
+            # though the parameter is plainly reflected; detect that case-
+            # only variant and keep scanning with its actual spelling so
+            # context analysis still sees the real reflection.
+            _low = (resp.text or "").lower()
+            _mi = _low.find(marker.lower())
+            if _mi != -1:
+                reflected_marker = resp.text[_mi:_mi + len(marker)]
+            else:
+                reflected_marker = ""
+            if not reflected_marker:
+                # Phase 178c: a container param whose endpoint echoes only the
+                # DECODED value shows nothing for a plain marker probe -- and
+                # this early return ran before the pre-encode pipeline ever
+                # saw the parameter.  Range3 /gob64 measured: base64 param,
+                # decode-then-echo, 0 probes, silent FN.  Detect the container
+                # from the ORIGINAL value and try wrapped payloads first.
+                orig_value0 = (data.get(param) if is_body
+                               else params.get(param)) or ""
+                enc0 = (pre_mod.detect_structure(orig_value0)
+                        if orig_value0 else "none")
+                if enc0 != "none" and self._try_pre_encoded(
+                        req, url, method, params, data, param, is_body,
+                        orig_value0, enc0, "html_element"):
+                    self.coverage.record_param(url, param, in_body=is_body,
+                                               method=method, confirmed=True)
+                    self.coverage.record_finding(url, method)
+                return  # not reflected -> skip
+        else:
+            reflected_marker = marker
         # Phase 177: classify EVERY reflection point of the marker, not
         # just the first.  A parameter echoed in a nav highlight AND inside
         # a script block used to be classified by whichever came first in
@@ -650,7 +698,7 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
         # existed for this from the start but had zero callers; analyze_all
         # wraps it with the execution-priority tiebreak.  Single-reflection
         # pages get exactly the old answer.
-        sel = ctx.analyze_all(resp.text, marker)
+        sel = ctx.analyze_all(resp.text, reflected_marker)
         context = sel["context"]
         extra_contexts = [c for c in sel["contexts"] if c != context][:2]
         # Phase 27-1: early-stop optimization.  When the marker is reflected
@@ -663,7 +711,7 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
         # generate ~168 requests for a param that is almost certainly safe.
         # This cuts scan time on well-defended endpoints (like /safe) from
         # ~90s to ~2s without sacrificing detection on vulnerable ones.
-        marker_escaped = self._is_marker_escaped(resp.text, marker)
+        marker_escaped = self._is_marker_escaped(resp.text, reflected_marker)
         waf_info = wafmod.detect(resp)
         if waf_info["waf"]:
             with self._lock:
@@ -785,7 +833,7 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
         if not confirmed and csp_hdr:
             confirmed = self._try_csp_nonce(
                 req, url, method, params, data, param, is_body,
-                csp_hdr, resp.text, marker, context) or confirmed
+                csp_hdr, resp.text, reflected_marker, context) or confirmed
         # Phase 187: CSP gadget chain.  A strict script-src that still
         # allowlists a known gadget host (JSONP endpoint, Angular CDN, ...)
         # re-opens script execution; inline payloads cannot confirm it (CSP
@@ -857,7 +905,7 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
         # was reflected -- if not reflected, there's nothing to mutate /
         # clobber / template-inject against.
         self._run_advanced_layers(req, url, method, params, data, param,
-                                  is_body, marker, resp.text)
+                                  is_body, reflected_marker, resp.text)
 
     # ------------------------------------------------------------------
     # _scan_param phase helpers (extracted 2026-09; behaviour-preserving)
