@@ -3676,3 +3676,87 @@ XSSENTINEL_STORED_E2E=1` → **6 passed in 109.3s**;`XSS_DOM_LIVE=1` → **34 pa
 README),未重跑第二轮 47 分钟全量。**新失效形状入册**:测试靶引用真实 CDN = 把网络时序
 写进了断言;测试 fixture 用固定端口且只 shutdown 不 server_close = 自己埋的端口串台;
 固定 backlog 的服务器不适合当 barrier 并发测试靶。
+
+## Phase 254: CI 不再假绿、打包不再漏钥、门禁不再洗重试
+
+**动因**:Phase 253 评审列出的 P0 测试债——nightly 没装 Playwright/Chromium 却在声称
+“全量门禁”、4 个 opt-in 门 CI 从不打开、`package-data = data/*.json` 会扫进本机 live
+key、分批门禁把 retry 洗成纯绿、`--version` 无测试且实测 exit 2。
+
+**CI(`.github/workflows/ci.yml`)**:
+- `tests` / `benchmark-full` / `nightly-gate` 统一安装
+  `pip install -e ".[dev,async,ast,api,headless]"` + `playwright install chromium
+  --with-deps`;新增 preflight 步骤:导入 `aiohttp/cryptography/esprima/flask/playwright/
+  pyflakes` + 真实 `chromium.launch()` —— 缺依赖就红,不再静默 skip。
+- `tests` job 环境变量打开 `XSSENTINEL_AUTH_SINK_GATE=1`、`XSSENTINEL_STORED_E2E=1`、
+  `XSS_DOM_LIVE=1`;`nightly-gate` 再加 `XSSENTINEL_PARITY_FULL=1`。四条 opt-in 从
+  “CI 从不跑”变成 push/nightly 必经。
+- `requirements.txt` 从 `.[dev,async,ast,api]` 改为 `.[dev,async,ast,api,headless]`
+  (浏览器二进制仍需单独 `playwright install chromium`);`pyproject.toml` 的 `dev` extra
+  补 `cryptography>=41.0`(MITM 测试在只装 dev 的 job 里原本会 self-skip)。
+- 新增 `windows-smoke` job(runs-on `windows-latest`):跑
+  `test_benchmark_fixture_header.py` / `test_vuln_server_concurrency.py` /
+  `test_fixture_port_hygiene.py` / `test_cli_contract.py` /
+  `test_packaging_hygiene.py` / `test_dom_engine_probe_urls.py` + `--version` 冒烟;
+  不装浏览器、20 分钟上限,补上 Ubuntu job 看不到的 Windows backlog/`SO_REUSEADDR`/
+  固定端口回归面。
+- 清掉 CI 注释里的过期数字(64 of 192 / 141 files / 192-case → 64 of 193 / 按运行时
+  `test_*.py` 计数),`benchmark.runner --quick` 帮助同步为 64 of 193。
+- **未结**:`benchmark-full` 仍未 `--strict-gate`、也没有 baseline 对比文件;Phase 251
+  本机全量 193 例双引擎是 FP0/FN0/ERR0,但没在 CI host 上复跑过,下一轮拿一遍干净的
+  全量 CI 输出后再钉 baseline/收紧。
+
+**打包与密钥卫生**:
+- `xssentinel/data/llm_providers.example.json` 的 AMD/NVIDIA 两组真 key 形状键换成
+  `rc-PLACEHOLDER-ROTATE-ME` / `nvapi-PLACEHOLDER-ROTATE-ME`(其余 sensenova/
+  openrouter 本来就是 `sk-PLACEHOLDER-ROTATE-ME`),JSON 结构不动。
+- `package-data` 从 `data/*.json` 改为 7 个文件显式白名单:`compliance.json`、
+  `fix_advice.json`、`framework_xss.json`、`llm_providers.example.json`、
+  `payloads.json`、`scenarios.example.json`、`svg_xss.json`。
+- **真发现:光改白名单还不够**。本机旧 `build/lib` 里残留十月构建时的
+  `llm_providers.json` / `llm_state.json`;改完白名单后第一次 `pip wheel --no-deps
+  --no-build-isolation` 打出的 wheel 里仍带这两个文件(140 entries,含 secrets)——
+  setuptools 把 `build/lib` 里的陈旧文件一起收走。删掉 `build/` + `xssentinel.egg-info/`
+  重新构建后:**138 entries、secret-like entries `[]`、data 仅 7 个白名单文件**。
+- 新门 `tests/test_packaging_hygiene.py` 4 例:① `git ls-files -z` 扫跟踪文件里的
+  `nvapi-/rc-/sk-` 形状(带 placeholder/synthetic 白名单,命中只报 masked 形状);
+  ② example 模板键必须是占位符;③ `pyproject` package-data 不得含 `*` 通配且不得列
+  `llm_providers.json`/`.bak`/`llm_state.json`;④ 本机存在 `build/` 时其
+  `build/lib/xssentinel/data` 不得残留 live 配置。
+- **未结且最优先**:git 历史(4c4c368 之前,`76cd90e`/`8bbf3ca` 等)里仍有旧 key 且
+  `8bbf3ca` 在 origin/main 上——轮换 key + 清历史不属测试维护,仍未做。
+
+**门禁报告与 CLI 契约**:
+- `tests/run_all_batched.py`:记录 `retried`(green on attempt N),摘要显式打印
+  `retried: ...` 或 `retried: none`,`_timings.txt` 头行加 `retried N` 并追加
+  `retry  <file>  attempts=N`;`test_parity_full_matrix.py` 超时 override 设 1800s
+  (Phase 251 实测 ~1065s,nightly 打开后不会被 540s 默认预算误杀)。
+- `xssentinel/__main__.py` 新增 `--version`(`action="version"`),实测
+  `python -m xssentinel --version` → `xssentinel 1.1.0`、exit 0(旧行为 exit 2)。
+- 新门:`tests/test_cli_contract.py` 3 例(version/help/unknown flag);
+  `tests/test_batched_gate_reporting.py` 3 例(retry 落盘、无 retry 记 0、parity-full
+  超时预算 ≥1200s)。
+
+**验收(全本机实跑)**:
+- `ruff check .` → All checks passed;
+- 新/受影响测试:packaging_hygiene(4)+ cli_contract(3)+ batched_gate_reporting(3)
+  + llm_pool + fixture_header + vuln_server_concurrency + dom_engine_probe_urls =
+  **105 passed, 4 skipped in 27.6s**;
+- CLI 契约相关 11 文件(`test_auth` / `test_cli_fastchecks` / `test_cli_marker_fuzz` /
+  `test_har_cli` / `test_interop_cli` / `test_p25` / `test_poc_dir` / `test_gql_input` /
+  `test_phase194` / `test_wayback_input` / `test_fixture_port_hygiene`)=
+  **147 passed in 54.6s**;
+- `tests/run_all_batched.py test_benchmark_fixture_header.py test_cli_contract.py
+  --quiet` → `2/2 files green in 6s; retried: none`;
+- wheel 干净构建:138 entries / 0 secret / 7 data files(见上);
+- CI YAML 用 PyYAML 解析通过,4 jobs 键正确(`tests`, `benchmark-full`,
+  `nightly-gate`, `windows-smoke`);**未在 GitHub Actions 上真跑**(无 push),
+  Windows job 也未在 GitHub 上跑过——本地用 `py -3.9` 跑了同组 6 个测试文件。
+- 未重跑全量 208 文件门禁与全量 benchmark(本轮未动扫描器逻辑,仅 CI/打包/CLI 参数/
+  测试基建);Phase 253 的 208/208 仍是改动前基线的最后全量记录。
+
+**新失效形状入册**:① 打包白名单只约束新构建,旧 `build/lib` 的陈旧文件照样被
+setuptools 收进 wheel —— 验证“wheel 里没有秘密”必须在干净构建里看真实 zip 条目;
+② CI 的“全量/完整”声明必须核对 install 步骤,缺少 `headless` extra 或 Chromium 二进制
+时测试会 skip 而非红;③ 门禁摘要不写 retry,flaky 就被写成 208/208 green;
+④ 只测 README 里的 `--help` 不测 `--version`,基本 CLI 契约可以长期坏着;

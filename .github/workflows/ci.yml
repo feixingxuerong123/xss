@@ -1,23 +1,39 @@
 name: CI
 
-# XSSentinel quality gate (Phase 42 / P2-10):
-#   1. unit + integration pytest (includes the pipeline slice over
-#      Attack Range #2 -- main-flow regressions fail here)
-#   2. accuracy benchmark -- the push job runs the stratified quick slice
-#      (benchmark.runner --quick = 64 of 192 cases, one per
-#      (ground_truth, context) pair, so EVERY context family is measured on
-#      every push) on BOTH engines, under --strict-gate (FP0/FN0/ERROR0);
-#      the full 192-case matrix lives in the
-#      separate benchmark-full job (nightly + workflow_dispatch only, ~15 min
-#      of pure scanning).  The legacy FPR<=20%/recall>=50% thresholds stay as
-#      the default outside --strict-gate, but on a slice this size they
-#      tolerated a false positive and two misses per push without turning red.
-#   3. accuracy drill on Range #2 (15 vuln + 5 safe, 100%/100% required)
-# 4. nightly: the FULL file-by-file gate (tests/run_all_batched.py, 141
-#    test files with per-file timeout and retry) + the full 192-case matrix on
-#    both engines -- installed from the same extra set as requirements.txt, so
-#    a wedge or a per-file regression cannot hide behind the 64-case quick
-#    slice, and an esprima/flask-gated test cannot silently self-skip.
+# XSSentinel quality gate.  Every job that runs the test suite installs the
+# SAME dependency surface (.[dev,async,ast,api,headless] + Chromium) and runs
+# a preflight that fails if an acceptance dependency is missing.  Before
+# Phase 254 the nightly "full" gate did not install Playwright/Chromium, so
+# browser tests could silently self-skip (or fail) in the very job that was
+# supposed to run everything -- and the push job never enabled the opt-in
+# acceptance gates at all.
+#
+# Jobs:
+#   1. tests (push / pull_request)
+#      - ruff E/F/W zero baseline
+#      - pytest whole tests/ tree with the auth-sink, stored-E2E and live-DOM
+#        opt-in gates enabled (they are ~2.5 min total; disabling them let a
+#        green gate say nothing about those capabilities)
+#      - accuracy benchmark: 64-case stratified quick slice (one case per
+#        ground_truth x context, out of the current 193-case manifest),
+#        BOTH engines, --strict-gate (FP0/FN0/ERROR0)
+#      - Range #2 accuracy drill, Range #4 React/Vue, Range #5 Lit,
+#        Range #6 DOMPurify
+#   2. benchmark-full (nightly + workflow_dispatch)
+#      - full 193-case matrix on both engines (not yet strict-gated; see the
+#        comment on the step)
+#   3. nightly-gate (nightly + workflow_dispatch)
+#      - FULL file-by-file gate (tests/run_all_batched.py, whatever
+#        test_*.py files exist at run time, per-file timeout + one retry)
+#      - all opt-in gates enabled: auth sink, stored E2E, live DOM probes,
+#        full sync/async parity matrix (XSSENTINEL_PARITY_FULL=1)
+#      - retried files are printed explicitly by run_all_batched.py
+#   4. windows-smoke (push / pull_request / workflow_dispatch)
+#      - curated Windows-only regression surface: loopback server backlog,
+#        fixture port hygiene, CLI contract, packaging hygiene, pure DOM
+#        probe-URL tests.  Windows is where SO_REUSEADDR / backlog bugs
+#        actually bite; the Ubuntu jobs cannot see them.
+#
 # Async/asyncio.run tests self-skip via tests/conftest.py when the runner's
 # loopback socketpair is throttled.
 
@@ -33,9 +49,6 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
-    # 40 -> 60: the push accuracy step now scores both engines over the 64-case
-    # slice (~2 x 6 min on the slowest host we gate on, a degraded-loopback
-    # Windows box), which pushed the job past its old ceiling.
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -45,14 +58,26 @@ jobs:
           python-version: "3.11"
 
       - name: Install
-        # The test suite exercises every engine channel: aiohttp (async),
-        # cryptography (MITM), esprima (sandbox JS gate), playwright
-        # (browser-confirmed DOM).  The dev extra alone misses them.
+        # Same full surface the suite exercises: aiohttp (async),
+        # cryptography (MITM), esprima (AST gate), flask (API), playwright
+        # (browser-confirmed DOM).
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,async,ast]"
-          pip install cryptography playwright
+          pip install -e ".[dev,async,ast,api,headless]"
           python -m playwright install chromium --with-deps
+
+      - name: Preflight acceptance dependencies (fail instead of silently skipping)
+        run: |
+          python - <<'PY'
+          import aiohttp, cryptography, esprima, flask, playwright, pyflakes  # noqa: F401
+          from xssentinel.core.dom_engine import DynamicDomAnalyzer
+          assert DynamicDomAnalyzer.available(), "playwright package missing"
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b = p.chromium.launch()
+              b.close()
+          print("acceptance dependencies OK: imports + chromium launch")
+          PY
 
       # Lint gate: E/F/W baseline is ZERO.  Fail fast before any test runs
       # so regressions (new unused imports, undefined names, dead code)
@@ -60,8 +85,12 @@ jobs:
       - name: Lint (ruff E/F/W -- zero baseline)
         run: python -m ruff check
 
-      - name: Unit + integration tests (pipeline slice included)
-        run: pytest tests/ -q --ignore=tests/test_benchmark.py --timeout=120
+      - name: Unit + integration tests (opt-in acceptance gates ON)
+        env:
+          XSSENTINEL_AUTH_SINK_GATE: "1"
+          XSSENTINEL_STORED_E2E: "1"
+          XSS_DOM_LIVE: "1"
+        run: pytest tests/ -q --ignore=tests/test_benchmark.py --timeout=120 -rs
 
       - name: Accuracy benchmark (64-case stratified slice, both engines, zero-error gate)
         # --strict-gate: FP0/FN0/ERROR0, because a gate that tolerates an FP or
@@ -124,7 +153,7 @@ jobs:
           if-no-files-found: ignore
 
   benchmark-full:
-    # Full 192-case drill on demand (slower, ~15 min of pure scanning).
+    # Full 193-case drill on demand (slower, ~15-45 min of pure scanning).
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -133,47 +162,68 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: |
+      - name: Install
+        run: |
           python -m pip install --upgrade pip
-          # Same extra set as requirements.txt (-e .[dev,async,ast,api]): the
-          # AST channel (esprima) is part of the judgment layer, so a matrix
-          # calibrated without it is not the same measurement the local gate
-          # reports.
-          pip install -e ".[dev,async,ast]"
+          pip install -e ".[dev,async,ast,api,headless]"
+          python -m playwright install chromium --with-deps
+      - name: Preflight DOM engine dependency
+        run: |
+          python -c "from xssentinel.core.dom_engine import DynamicDomAnalyzer; assert DynamicDomAnalyzer.available(), 'playwright missing'; print('DOM engine dependency OK')"
       - name: Full benchmark (sync)
         # No --strict-gate here yet: the zero-error claim is measured for the
-        # 64-case push slice, not for this 192-case run (the last full matrices
-        # on this project's own box logged environment FNs).  Tighten once a
-        # full both-engines run has actually passed clean.
+        # 64-case push slice, not for this full run on the CI host (the
+        # Phase 251 local full run was FP0/FN0/ERR0 on both engines).
+        # Tighten once a full both-engines CI run has passed clean.
         run: python -m benchmark.runner
       - name: Full benchmark (async)
         run: python -m benchmark.runner --engine async
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: benchmark-results
           path: benchmark/results/*.json
+          if-no-files-found: ignore
 
   nightly-gate:
     # The full file-by-file suite: same entry point as the local gate
     # (tests/run_all_batched.py), so CI sees per-file timeouts, one retry,
     # and evidence logs that survive the run -- not one wedged pytest
-    # process killed by the job ceiling.
+    # process killed by the job ceiling.  All opt-in acceptance gates are
+    # enabled so "nightly full" cannot go green with them skipped.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: |
+      - name: Install
+        run: |
           python -m pip install --upgrade pip
-          # requirements.txt is the declared environment (`-e .[dev,async,ast,api]`);
-          # installing less here meant the AST-channel and flask-path tests
-          # self-skipped in the very job that claims to run "the same entry
-          # point the author's machine gates on".
-          pip install -e ".[dev,async,ast,api]"
-      - name: Full file-by-file test gate
+          # Mirror the push job's full surface (requirements.txt delegates to
+          # the same extra set), including headless + Chromium.
+          pip install -e ".[dev,async,ast,api,headless]"
+          python -m playwright install chromium --with-deps
+      - name: Preflight acceptance dependencies (fail instead of silently skipping)
+        run: |
+          python - <<'PY'
+          import aiohttp, cryptography, esprima, flask, playwright, pyflakes  # noqa: F401
+          from xssentinel.core.dom_engine import DynamicDomAnalyzer
+          assert DynamicDomAnalyzer.available(), "playwright package missing"
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b = p.chromium.launch()
+              b.close()
+          print("acceptance dependencies OK: imports + chromium launch")
+          PY
+      - name: Full file-by-file test gate (opt-in acceptance gates ON)
+        env:
+          XSSENTINEL_AUTH_SINK_GATE: "1"
+          XSSENTINEL_STORED_E2E: "1"
+          XSS_DOM_LIVE: "1"
+          XSSENTINEL_PARITY_FULL: "1"
         run: python tests/run_all_batched.py --quiet
       - name: Upload failure evidence
         if: failure()
@@ -182,3 +232,31 @@ jobs:
           name: regression-logs
           path: benchmark/results/regression_logs/
           if-no-files-found: ignore
+
+  windows-smoke:
+    # Windows is where the loopback/backlog/SO_REUSEADDR bugs actually show
+    # up (Phase 253 fixed two of them).  Keep this job browser-free and fast:
+    # it covers the Windows-specific regression surface, not the DOM engine.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install (no browser; Windows smoke subset is pure/loopback)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,async,ast,api]"
+      - name: Windows regression slice
+        run: >-
+          pytest
+          tests/test_benchmark_fixture_header.py
+          tests/test_vuln_server_concurrency.py
+          tests/test_fixture_port_hygiene.py
+          tests/test_cli_contract.py
+          tests/test_packaging_hygiene.py
+          tests/test_dom_engine_probe_urls.py
+          -q --timeout=120 -rs
+      - name: CLI version smoke
+        run: python -m xssentinel --version

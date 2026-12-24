@@ -860,7 +860,7 @@ def main():
                     help="Scanner transform budget")
     ap.add_argument("--quick", action="store_true",
                     help="Quick mode: stratified push slice (one case per "
-                         "ground_truth x context, currently 64 of 192)")
+                         "ground_truth x context, currently 64 of 193)")
     ap.add_argument("--strict-gate", action="store_true",
                     help="Exit 1 on ANY false positive, false negative or "
                          "incomplete case, instead of the legacy FPR>20%% / "

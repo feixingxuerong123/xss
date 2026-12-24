@@ -35,6 +35,9 @@ dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
     "pytest-asyncio>=0.21",
+    # Phase 254: the suite's MITM tests need cryptography; without it they
+    # self-skip in jobs that install only the dev extra (e.g. nightly).
+    "cryptography>=41.0",
     # CI passes --timeout=120 and [tool.pytest.ini_options] sets
     # reruns/reruns_delay below; without these two plugins both of those
     # safety nets are silently unavailable (pytest ignores unknown ini keys).
@@ -62,7 +65,19 @@ packages = ["xssentinel", "xssentinel.core", "xssentinel.core.layers", "xssentin
 version = { attr = "xssentinel.__version__" }
 
 [tool.setuptools.package-data]
-xssentinel = ["data/*.json"]
+# Explicit allowlist (Phase 254): the old "data/*.json" glob also swept the
+# gitignored llm_providers.json / llm_state.json from the working tree into
+# wheels and sdists -- i.e. it could ship live API keys.  Every shipped data
+# file must be named here; tests/test_packaging_hygiene.py pins the list.
+xssentinel = [
+    "data/compliance.json",
+    "data/fix_advice.json",
+    "data/framework_xss.json",
+    "data/llm_providers.example.json",
+    "data/payloads.json",
+    "data/scenarios.example.json",
+    "data/svg_xss.json",
+]
 
 [tool.pytest.ini_options]
 minversion = "7.0"

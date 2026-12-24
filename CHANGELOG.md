@@ -7,6 +7,14 @@
 
 ### Added
 
+- **测试契约与报告护栏(Phase 254)**:`tests/test_packaging_hygiene.py` 4 例(git 跟踪文件
+  密钥形状扫描、example 模板仅占位符、`package-data` 显式白名单、残留 `build/lib` 不得
+  含 live 配置);`tests/test_cli_contract.py` 3 例(`--version` / `--help` / 未知参数退出
+  码);`tests/test_batched_gate_reporting.py` 3 例(重试文件进入摘要与 `_timings.txt`、
+  parity-full 超时预算)。`xssentinel --version` 首次可用(旧行为 exit 2)。
+- **CI Windows 轻量回归 job(Phase 254)**:`windows-smoke` 跑 fixture 离线、服务器并发、
+  端口卫生、CLI 契约、打包卫生与纯 DOM 探针测试,覆盖 Ubuntu job 看不见的
+  backlog / `SO_REUSEADDR` / 固定端口问题。
 - **外部效度:采纳第三方 XSS 基准 XSSMaze(Phase 251)** —— `hahwul/xssmaze` v0.3.0(MIT)
   1064 端点 / 175 类别,**分母、对照例、检出契约全部用靶作者自己的** `scripts/benchmark.py`
   (入库为 `dev/xssmaze_benchmark.py`,加来源与许可头,逻辑一字未改),并用它自带的
@@ -30,6 +38,18 @@
 
 ### Changed
 
+- **CI 门禁环境统一(Phase 254)**:`tests` / `benchmark-full` / `nightly-gate` 全部改用
+  `pip install -e ".[dev,async,ast,api,headless]"` + `playwright install chromium
+  --with-deps` 并加 preflight(导入 + 真实启动 Chromium,失败即红而不是静默 skip);
+  `tests` job 打开 `XSSENTINEL_AUTH_SINK_GATE` / `XSSENTINEL_STORED_E2E` /
+  `XSS_DOM_LIVE`,nightly 再打开 `XSSENTINEL_PARITY_FULL`;`requirements.txt` 同步委托
+  `headless`,`dev` extra 补 `cryptography>=41.0`。修掉“nightly 没装 Playwright 却在
+  声称全量门禁”的盲区。`benchmark-full` 的 strict-gate/基线对比仍未接线(未结)。
+- **分批门禁显式报告重试(Phase 254)**:`tests/run_all_batched.py` 在摘要与
+  `_timings.txt` 写出 `retried: ...` / `attempts=N`,不再把“重试才过”洗成普通绿色;
+  为 nightly 的 `test_parity_full_matrix.py` 增加 1800s 超时预算。
+- **`--version` 回归修正(Phase 254)**:`xssentinel --version` 此前是未识别参数(exit 2),
+  现在输出 `xssentinel 1.1.0` 并 exit 0。
 - **三个 raw-read hash 用例的标签:决定保持 `vulnerable` 不重定(Phase 228)**:
   盘点 113 个 TP 的计分证据强度(85 强 / 23 中 / 5 仅低),确认“仅低档 TP”恰为
   pos-dom-01/04/05(另两个仅低档用例 pos-jsonct-01/pos-xs-01 按其设计本就低档),
@@ -310,6 +330,16 @@
   换成无扩展名路径后才有区分力。顺带据此修了一个真缺陷:`_hdrs` 是从
   CaseInsensitiveDict 复制来的普通 dict,现按 `k.lower()=="content-type"` 取。
   五项最终全部 `mutated_red=True / restored_green=True` + 逐字节还原自校验。
+
+### Security
+
+- **example 模板里的真密钥与打包白名单(Phase 254)**:`llm_providers.example.json` 里
+  AMD / NVIDIA 两组其实是真 key 形状(其余两家是 `PLACEHOLDER`),已换成
+  `rc-PLACEHOLDER-ROTATE-ME` / `nvapi-PLACEHOLDER-ROTATE-ME`;
+  `pyproject.toml` 的 `package-data` 从 `data/*.json` 改为 7 个文件显式白名单,并清掉
+  本机残留的 `build/` + `xssentinel.egg-info/`(实测旧 `build/lib` 会把
+  `llm_providers.json` / `llm_state.json` 继续带进 wheel;清理后重建 wheel 138 项、
+  秘密文件 0 项、data 仅 7 个白名单文件)。git 历史里的旧 key 仍未清洗/轮换(未结)。
 
 ### Verified
 

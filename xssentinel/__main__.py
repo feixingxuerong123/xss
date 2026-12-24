@@ -24,6 +24,7 @@ from urllib.parse import urlparse
 # Allow running as a module or script.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from xssentinel import __version__
 from xssentinel.core.requester import (DEFAULT_MAX_RESPONSE_BYTES,
                                        Requester)
 from xssentinel.core.oob import make_listener, oob_callback_warning
@@ -105,6 +106,11 @@ def build_parser():
                "  xssentinel -u https://t.com --resume scan.ckpt.json\n"
                "  xssentinel --batch urls.txt -o reports/\n"
                "  xssentinel --self-test            # validate all detection layers\n")
+    # Phase 254: --version used to be an unrecognized argument (exit 2); the
+    # test suite never exercised it.  Keep it as the first, zero-side-effect
+    # flag so scripts/packaging smoke tests can identify the CLI.
+    ap.add_argument("--version", action="version",
+                    version=f"xssentinel {__version__}")
     # Target
     g_tgt = ap.add_argument_group("Target")
     g_tgt.add_argument("-u", "--url", help="Target URL")

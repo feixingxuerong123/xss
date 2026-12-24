@@ -68,7 +68,7 @@
       "label": "AMD Radeon Cloud (developer.amd.com.cn)",
       "base_url": "https://developer.amd.com.cn/radeon/api/v1",
       "keys": [
-        "rc-9e13de37f6046a9c510ea4b49616832abec5a1e6cddeaa14"
+        "rc-PLACEHOLDER-ROTATE-ME"
       ],
       "models": [
         "MiniCPM5-2B",
@@ -84,7 +84,7 @@
       "label": "NVIDIA NIM (integrate.api.nvidia.com)",
       "base_url": "https://integrate.api.nvidia.com/v1",
       "keys": [
-        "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"
+        "nvapi-PLACEHOLDER-ROTATE-ME"
       ],
       "models": [
         "deepseek-ai/deepseek-v4.1-flash",

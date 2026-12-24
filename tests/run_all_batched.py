@@ -38,6 +38,10 @@ PER_FILE_TIMEOUT_OVERRIDES = {
     # not wedged.  The old 540s ceiling burned 2 retries and recorded the
     # file "unverified" every gate; a green gate needs its real budget.
     "test_async_budget.py": 3600,
+    # Phase 254: opt-in full sync/async parity matrix (XSSENTINEL_PARITY_FULL=1)
+    # measured ~1065s in Phase 251; the default 540s budget would report a
+    # timeout on a legitimately slow run when nightly enables the opt-in.
+    "test_parity_full_matrix.py": 1800,
 }
 RETRIES = 1
 
@@ -101,7 +105,8 @@ def _skip_counts(stdout) -> tuple:
     return skipped, (skipped > 0 and passed == 0)
 
 
-def _write_timing_report(timings: list, failures: list, dt: float) -> str:
+def _write_timing_report(timings: list, failures: list, dt: float,
+                         retried: list | None = None) -> str:
     """Persist per-file wall time.
 
     The gate has always printed only its total.  With 170 files and a
@@ -109,14 +114,19 @@ def _write_timing_report(timings: list, failures: list, dt: float) -> str:
     everything -- so speed work on the suite was guesswork.  The total is
     still the headline; this is the evidence behind it.
     """
+    retried = retried or []
     path = os.path.join(LOG_DIR, RUN_TS, "_timings.txt")
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         lines = [f"total {dt:.0f}s  files {len(timings)}  "
-                 f"failures {len(failures)}",
+                 f"failures {len(failures)}  retried {len(retried)}",
                  "# file seconds  (sorted slowest first)"]
         for f, secs in sorted(timings, key=lambda t: -t[1]):
             lines.append(f"{secs:8.1f}  {f}")
+        if retried:
+            lines.append("# retried files (green only after the automatic retry)")
+            for f, attempts in retried:
+                lines.append(f"retry  {f}  attempts={attempts}")
         with open(path, "w", encoding="utf-8") as fh:
             fh.write("\n".join(lines) + "\n")
     except Exception as e:      # reporting must never break the gate
@@ -137,6 +147,7 @@ def main() -> int:
         files = [f for f in files if f in wanted]
     failures: list[str] = []
     skipped_files: list[tuple] = []   # (file, skipped_test_count)
+    retried: list[tuple] = []        # (file, attempts) -- green after a retry
     timings: list[tuple] = []         # (file, seconds) -- every file, incl. fails
     t0 = time.perf_counter()
     for f in files:
@@ -163,6 +174,8 @@ def main() -> int:
             skipped, whole = _skip_counts(attempts[-1][2] if attempts else b"")
             if skipped:
                 skipped_files.append((f, skipped, whole))
+            if len(attempts) > 1:
+                retried.append((f, len(attempts)))
         timings.append((f, time.perf_counter() - t_file))
         log_path = os.path.join(LOG_DIR, RUN_TS, f + ".log")
         if attempts and (rc != 0 or len(attempts) > 1):
@@ -199,6 +212,16 @@ def main() -> int:
               f"while counting as green.\n  A green gate with skipped "
               f"files is not the same claim as a green gate\n  where "
               f"everything ran; quote both numbers together.")
+    # Phase 254: a file green only after the automatic retry is NOT the same
+    # claim as a first-attempt pass.  The 2026-12-24 gate hid a real flake
+    # this way (engine parity: attempt 0 red, retry green, summary said
+    # "208/208 green").  Name them explicitly in the headline block.
+    if retried:
+        print(f"retried: {len(retried)} file(s) needed the automatic retry")
+        for f, attempts in retried:
+            print(f"  RETRY {f}: green on attempt {attempts}")
+    else:
+        print("retried: none")
     # Slowest files: without a per-file number, "the gate is slow" cannot
     # be turned into "this file is slow", and speed work stays guesswork.
     if timings:
@@ -208,7 +231,7 @@ def main() -> int:
               f"({top:.0f}s of {dt:.0f}s = {100*top/dt:.0f}% of the run):")
         for f, secs in slowest:
             print(f"  {secs:8.1f}s  {f}")
-        tp = _write_timing_report(timings, failures, dt)
+        tp = _write_timing_report(timings, failures, dt, retried)
         if tp:
             print(f"per-file timings: {tp}")
     if failures:

@@ -3,7 +3,7 @@
 # This file is NOT a second copy of that list -- it is a one-line delegation.
 #   pip install -r requirements.txt
 # is exactly equivalent to
-#   pip install -e ".[dev,async,ast,api]"
+#   pip install -e ".[dev,async,ast,api,headless]"
 #
 # Why it stopped listing packages by hand: the hand-maintained copy pinned
 # aiohttp / playwright / flask / esprima / pytest* as if they were core
@@ -12,7 +12,8 @@
 # toolchain).  That is not version drift -- it is a semantic disagreement
 # between two sources, and it is the reason this file now delegates.
 #
-# Playwright (headless browser confirmation) is deliberately NOT pulled in:
-# it additionally needs `playwright install chromium`, and -- like CI --
-# README documents it as a separate optional step.
--e .[dev,async,ast,api]
+# Phase 254: headless is now part of the gate surface so full/nightly runs
+# cannot silently skip browser tests.  Installing the playwright *package*
+# is not enough -- run `python -m playwright install chromium` once as the
+# separate browser-binary step documented in README / CI.
+-e .[dev,async,ast,api,headless]
