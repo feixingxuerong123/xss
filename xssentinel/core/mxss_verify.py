@@ -240,6 +240,7 @@ def verify_mutation(payload: str, marker: str | None = None,
     page = None
     try:
         page = browser.new_page()
+        out["available"] = True
         # chained round-trips: serialisation of round N becomes the payload
         # of round N+1, mimicking mutated HTML re-landing in a sink
         prev = eff_payload
@@ -263,7 +264,7 @@ def verify_mutation(payload: str, marker: str | None = None,
         # mutated: any round's serialisation differs from the input payload
         out["mutated"] = any(
             rt and rt != eff_payload for rt in out["roundtrips"])
-        if out["dangerous"]:
+        if out["dangerous"] and not out.get("detail"):
             out["detail"] = ("marker reached an executable context after "
                              "the browser parse-serialise round-trip")
     except Exception as e:

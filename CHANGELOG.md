@@ -7,6 +7,12 @@
 
 ### Added
 
+- **Phase 257 覆盖率门禁**:新增 `tests/test_coverage_gate.py`,在临时目录用
+  `coverage run` 跑精选快速切片(`test_import_map_xss/test_mxss_verify/
+  test_parser_utils/test_sandbox_common/test_sandbox_parser/test_sandbox`),
+  对 5 个 core helper 模块强制行覆盖底线:总覆盖 ≥88%,单文件 import_map_xss≥95%、
+  mxss_verify≥95%、parser_utils=100%、sandbox_common≥90%、sandbox_parser≥80%。
+  本机实测总覆盖 **91%**(100/99/100/96/86),门禁测试耗时 ~5s,随普通 pytest 自动执行。
 - **Phase 256 剩余零测试模块补测**:`tests/test_parser_utils.py` 3 例(lxml 优先与缓存、
   lxml 缺失回退 `html.parser`、BeautifulSoup 接受返回值)、
   `tests/test_sandbox_common.py` 8 例(Node 树/属性/repr、Doc、`serialize_text`
@@ -101,6 +107,16 @@
 
 ### Fixed
 
+- **Phase 257 补测时发现并修复的两个 helper 缺陷**:
+  ① `mxss_verify.verify_mutation` 成功取得浏览器 page 后从未把
+  `out["available"]` 置 True(成功路径也误报 available=False),且 dangerous
+  分支末尾用泛化 detail 覆盖了带 exec_nodes 的具体说明;现成功 new_page 后置
+  `available=True`,仅在无 detail 时写泛化说明。新增 7 例 fake-browser 测试覆盖
+  成功/危险上下文/rounds=0/缺 serialized/evaluate 异常/new_page 异常/close 异常。
+  ② `import_map_xss.analyze_page` 遇到合法 JSON 但 `imports`/`scopes` 为非 dict
+  类型时会在 `.items()` 崩溃;现做类型收敛为空 dict。新增空 page_url 跨源、
+  非字符串条目、畸形 scopes、坏 query/extra_markers 等边界测试(import_map_xss
+  覆盖率 100%)。
 - **固定端口与静默跳过清理(Phase 256)**:
   ① `test_fixes.py` 原来依赖 127.0.0.1:8899 的外部 `vuln_server.py`,不在跑时 3 条
   测试直接 `return` 被 pytest 记为 passed(空绿);现用 `setup_module` 启动

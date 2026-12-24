@@ -3851,3 +3851,47 @@ test_redteam 18991 / test_oob 8900、覆盖率门禁、`parser_utils` / `sandbox
 
 **未结项**:benchmark-full 仍无 `--strict-gate`/基线对比(CI benchmark-full job 尚未
 在 GitHub 真跑);覆盖率门禁未加;密钥轮换 + git 历史清洗;105+ commits 未 push。
+
+### Phase 257 — 覆盖率门禁 + 补测再抓两个 helper 缺陷 (2026-12-24)
+
+**覆盖率门禁**:
+- 新增 `tests/test_coverage_gate.py`:在 `tmp_path` 下以临时 `COVERAGE_FILE`
+  子进程跑 `coverage run --source=五个 helper 模块 -m pytest <精选切片>`,再
+  `coverage json` 读取真实行覆盖;断言总覆盖 ≥88%,单文件底线:
+  `import_map_xss.py ≥95%`、`mxss_verify.py ≥95%`、`parser_utils.py = 100%`、
+  `sandbox_common.py ≥90%`、`sandbox_parser.py ≥80%`。
+- 精选切片 6 个文件(`test_import_map_xss` / `test_mxss_verify` /
+  `test_parser_utils` / `test_sandbox_common` / `test_sandbox_parser` /
+  `test_sandbox`)本机实测 **120 passed in 1.72s**,覆盖:
+  import_map_xss 100%、mxss_verify 99%、parser_utils 100%、sandbox_common 96%、
+  sandbox_parser 86%、**TOTAL 91%**。门禁测试自身约 5s,不打产品目录 `.coverage`。
+- 未加全仓覆盖率门槛(全量跑一次 ~47min,本轮未测,不虚报全局百分比)。
+
+**fake-browser 补测 `mxss_verify.verify_mutation` 抓到两个 bug**:
+- 新增 7 例 fake page/browser 测试(不打真浏览器):成功路径 available/mutated/
+  roundtrips/marker 替换与 round 2 输入链、dangerous + exec_nodes 详述、
+  rounds=0 仍跑 1 轮、缺 serialized 回落空串、evaluate 抛错、new_page 抛错、
+  page.close 抛错被吞。
+- 缺陷 1:成功 `page = browser.new_page()` 后 `out["available"]` 一直为 False
+  (文档承诺 available=playwright 可用);已置 True。
+- 缺陷 2:dangerous 分支末尾无条件重写 `detail`,把带 exec_nodes 的具体说明覆盖
+  成泛化句子;现改为 `if out["dangerous"] and not out.get("detail")` 才写。
+
+**`import_map_xss` 边界补测抓到崩溃**:
+- 新增 5 例:空 `page_url` 的绝对 URL 判跨源 + 空/相对资源 URL、非字符串 map
+  条目、非 dict `imports`/`scopes` 与 scope 值、坏 `parse_qs`/`extra_markers`
+  异常吞掉不崩。
+- 缺陷:合法 JSON 但 `"imports": ["not-a-dict"]` 或非 dict `scopes` 时
+  `analyze_page` 在 `.items()` 抛 AttributeError/TypeError;现先 `isinstance(..., dict)`
+  收敛为空 dict。修复后 import_map_xss 行覆盖 100%。
+
+**验收(本机实跑)**:
+- `tests/test_coverage_gate.py` + `test_import_map_xss.py` + `test_mxss_verify.py`
+  → **37 passed in 4.75s**;
+- 覆盖率切片 → **120 passed in 1.72s** / TOTAL 91%;
+- `ruff check .` → All checks passed;
+- 未重跑全量 208 文件门禁;本轮改动 `xssentinel/core/mxss_verify.py`(无生产调用点)
+  与 `import_map_xss.py`(异常输入不再崩溃),未改 CI/扫描器主流程。
+
+**未结项**:benchmark-full 仍无 `--strict-gate`/基线对比(CI benchmark-full 未在
+GitHub 真跑);密钥轮换 + git 历史清洗;106 commits 未 push。

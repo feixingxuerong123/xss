@@ -178,6 +178,72 @@ def test_short_markers_are_ignored_to_avoid_false_positives():
     assert "import_map_user_controlled" not in [v["type"] for v in res["violations"]]
 
 
+def test_cross_origin_without_page_url_and_empty_resource_urls():
+    # Absolute URL with no page_url counts as cross-origin; empty/relative
+    # resource URLs are treated as same-origin.
+    res = im.analyze_page(
+        _map_html({"a": "https://cdn.example/a.js", "b": "", "c": "/local.js"}),
+        "",
+    )
+    assert res["cross_origin_entries"] == [
+        {"key": "a", "url": "https://cdn.example/a.js"}
+    ]
+    assert res["insecure_origins"] == []
+
+
+def test_non_string_entries_and_malformed_scopes_are_ignored():
+    html = _map_html(
+        {"ok": "/ok.js", "num": 123, "none": None, "obj": {"u": "/x"}},
+        scopes={
+            "https://app.example/": "not-a-dict",
+            "https://app.example/sub/": {"bad": 42, "good": "/g.js"},
+        },
+    )
+    res = im.analyze_page(html, "https://app.example/")
+    assert res["import_maps"][0]["valid"] is True
+    assert res["insecure_origins"] == []
+    assert res["cross_origin_entries"] == []
+    assert res["violations"] == []
+
+
+def test_non_dict_imports_and_scopes_are_tolerated_without_crashing():
+    # Valid JSON object, but wrong types for imports/scopes and scope values.
+    # Before Phase 257 this raised AttributeError / TypeError inside the scan.
+    html = ('<script type="importmap">'
+            '{"imports": ["not-a-dict"], '
+            '"scopes": {"https://app.example/": ["not-a-dict"]}}'
+            "</script>")
+    res = im.analyze_page(html, "https://app.example/")
+    assert res["import_maps"][0]["valid"] is True
+    assert res["insecure_origins"] == []
+    assert res["cross_origin_entries"] == []
+    assert res["violations"] == []
+
+    scope_bad = ('<script type="importmap">'
+                 '{"imports": {}, "scopes": ["not-a-dict"]}'
+                 "</script>")
+    res2 = im.analyze_page(scope_bad, "https://app.example/")
+    assert res2["violations"] == []
+
+
+def test_malformed_query_and_extra_markers_do_not_crash(monkeypatch):
+    html = _map_html({"user": "safe"})
+
+    def _boom(*a, **kw):
+        raise RuntimeError("parse_qs failed")
+
+    monkeypatch.setattr(im, "parse_qs", _boom)
+
+    class _BadMarkers(dict):
+        def items(self):
+            raise RuntimeError("items failed")
+
+    res = im.analyze_page(html, "https://app.example/?q=long-enough",
+                          extra_markers=_BadMarkers(q="long-enough"))
+    assert res["user_controlled"] is False
+    assert res["violations"] == []
+
+
 def test_build_poc_html_variants():
     uc = im.build_poc_html("https://app.example/",
                            "import_map_user_controlled")

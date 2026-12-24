@@ -112,6 +112,131 @@ def test_verify_mutation_reports_unavailable_when_browser_init_fails(monkeypatch
     assert "no browser here" in res["detail"]
 
 
+class _FakePage:
+    def __init__(self, responses=None, evaluate_error=None, close_error=False):
+        self.responses = list(responses or [])
+        self.evaluate_error = evaluate_error
+        self.close_error = close_error
+        self.calls = []
+        self.closed = False
+
+    def evaluate(self, script, arg):
+        self.calls.append((script, arg))
+        if self.evaluate_error:
+            raise RuntimeError(self.evaluate_error)
+        if self.responses:
+            return self.responses.pop(0)
+        return {"serialized": arg.get("payload", ""), "execNodes": []}
+
+    def close(self):
+        self.closed = True
+        if self.close_error:
+            raise RuntimeError("close boom")
+
+
+class _FakeBrowser:
+    def __init__(self, page=None, new_page_error=None):
+        self.page = page
+        self.new_page_error = new_page_error
+        self.new_page_calls = 0
+
+    def new_page(self):
+        self.new_page_calls += 1
+        if self.new_page_error:
+            raise RuntimeError(self.new_page_error)
+        return self.page
+
+
+def _patch_browser(monkeypatch, browser):
+    import xssentinel.core.dom_engine as de
+    monkeypatch.setattr(de, "_loop_running", lambda: False)
+    monkeypatch.setattr(de, "get_shared_browser", lambda: browser)
+
+
+def test_verify_mutation_success_reports_available_and_mutation(monkeypatch):
+    page = _FakePage(responses=[
+        {"serialized": "<img src=x>", "execNodes": []},
+        {"serialized": "<img src=x>", "execNodes": []},
+    ])
+    _patch_browser(monkeypatch, _FakeBrowser(page=page))
+    res = mv.verify_mutation(
+        '<img src=x onerror=alert(__MXSS__)>', marker="TOK", rounds=2)
+    assert res["available"] is True
+    assert res["marker"] == "TOK"
+    assert res["roundtrips"] == ["<img src=x>", "<img src=x>"]
+    assert res["mutated"] is True
+    assert res["dangerous"] is False
+    assert "detail" not in res
+    assert len(page.calls) == 2
+    # Marker placeholder is rewritten before the first evaluate; round 2
+    # receives round 1's serialised HTML.
+    assert page.calls[0][1]["payload"] == '<img src=x onerror=alert(TOK)>'
+    assert page.calls[0][1]["mark"] == "TOK"
+    assert page.calls[1][1]["payload"] == "<img src=x>"
+    assert page.closed is True
+
+
+def test_verify_mutation_detects_executable_context(monkeypatch):
+    page = _FakePage(responses=[
+        {"serialized": "<script>TOK</script>", "execNodes": ["script", "img"]},
+    ])
+    _patch_browser(monkeypatch, _FakeBrowser(page=page))
+    res = mv.verify_mutation("<svg><script>__MXSS__</script></svg>",
+                             marker="TOK", rounds=1)
+    assert res["available"] is True
+    assert res["dangerous"] is True
+    assert res["mutated"] is True
+    assert res["exec_nodes"] == ["script", "img"]
+    assert "executable DOM node" in res["detail"]
+    assert "(script; img)" in res["detail"]
+    assert page.closed is True
+
+
+def test_verify_mutation_rounds_zero_still_runs_once(monkeypatch):
+    page = _FakePage()
+    _patch_browser(monkeypatch, _FakeBrowser(page=page))
+    res = mv.verify_mutation("<b>__MXSS__</b>", marker="TOK", rounds=0)
+    assert res["available"] is True
+    assert len(res["roundtrips"]) == 1
+    assert len(page.calls) == 1
+
+
+def test_verify_mutation_handles_missing_serialized_key(monkeypatch):
+    page = _FakePage(responses=[{"execNodes": []}])
+    _patch_browser(monkeypatch, _FakeBrowser(page=page))
+    res = mv.verify_mutation("<b>__MXSS__</b>", marker="TOK", rounds=1)
+    assert res["available"] is True
+    assert res["roundtrips"] == [""]
+    assert res["mutated"] is False
+
+
+def test_verify_mutation_reports_evaluate_error_and_closes_page(monkeypatch):
+    page = _FakePage(evaluate_error="boom")
+    _patch_browser(monkeypatch, _FakeBrowser(page=page))
+    res = mv.verify_mutation("<b>__MXSS__</b>", marker="TOK", rounds=1)
+    assert res["available"] is True
+    assert res["dangerous"] is False
+    assert res["roundtrips"] == []
+    assert "evaluate error: boom" in res["detail"]
+    assert page.closed is True
+
+
+def test_verify_mutation_reports_new_page_error(monkeypatch):
+    _patch_browser(monkeypatch, _FakeBrowser(new_page_error="page boom"))
+    res = mv.verify_mutation("<b>__MXSS__</b>", marker="TOK")
+    assert res["available"] is False
+    assert "mxss verification error: page boom" in res["detail"]
+
+
+def test_verify_mutation_swallows_close_error(monkeypatch):
+    page = _FakePage(close_error=True)
+    _patch_browser(monkeypatch, _FakeBrowser(page=page))
+    res = mv.verify_mutation("<b>__MXSS__</b>", marker="TOK", rounds=1)
+    assert res["available"] is True
+    assert page.closed is True
+    assert "detail" not in res
+
+
 def test_verify_vector_set_uses_corpus_descriptions(monkeypatch):
     calls = []
 

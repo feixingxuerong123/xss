@@ -153,7 +153,11 @@ def analyze_page(html: str | None, page_url: str = "",
 
         parsed = imap["json"]
         imports = parsed.get("imports") or {}
+        if not isinstance(imports, dict):
+            imports = {}
         scopes = parsed.get("scopes") or {}
+        if not isinstance(scopes, dict):
+            scopes = {}
 
         # Check each import entry.
         for key, val in imports.items():
