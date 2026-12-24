@@ -447,6 +447,7 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
         # itself (no link following), fill them, and append the ones that are
         # not already covered.  Skipped when --crawl already ran, and the
         # helper refuses destructive / credential / file-upload forms.
+        json_endpoints = []
         if (not self.crawl and str(method).upper() == "GET"):
             try:
                 existing_keys = set()
@@ -472,6 +473,17 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
             except Exception as e:
                 _log.warning("same-page form discovery error: %s", e,
                              exc_info=self.verbose)
+            # Phase 265: inline scripts sometimes submit JSON bodies (XHR /
+            # fetch / axios) instead of an HTML form POST.  Discover those
+            # same-origin JSON POST endpoints and scan them with the existing
+            # JSON-body carrier after the normal endpoint loop.
+            if getattr(self, "json_body", None) is None:
+                try:
+                    json_endpoints = self._discover_same_page_json_apis(
+                        url, params)
+                except Exception as e:
+                    _log.warning("same-page json discovery error: %s", e,
+                                 exc_info=self.verbose)
         # Checkpoint resume: skip endpoints already scanned in a prior run.
         if self._checkpoint:
             endpoints = [ep for ep in endpoints
@@ -519,11 +531,37 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
                     self._checkpoint.save()
                 if self._progress:
                     self._progress.on_endpoint_done(ep[0], after - before)
+        if json_endpoints:
+            from .budget import BudgetExhausted, CircuitOpen
+            for j_url, j_method, j_params, j_doc in json_endpoints:
+                self._check_cancel()
+                try:
+                    self._scan_json_endpoint(j_url, j_method, j_params, j_doc)
+                except (BudgetExhausted, CircuitOpen) as e:
+                    _log.warning("[!] JSON endpoint scan stopped early (%s)",
+                                 e)
+                    break
         if self.oob and oob_collect:
             self.collect_oob()
         if self._progress:
             self._progress.on_done(len(self.findings), self.requests_made)
         return self.findings
+
+    def _scan_json_endpoint(self, url, method, params, json_doc):
+        """Phase 265: scan one discovered JSON-body endpoint.
+
+        ``self.json_body`` is the existing Phase 46 JSON carrier, a
+        scanner-wide switch read by ``scan_endpoint`` and ``_set_param``.
+        Discovery runs between endpoint batches so temporarily swapping it
+        around one sequential scan cannot race another worker.
+        """
+        previous = self.json_body
+        self.json_body = json_doc
+        try:
+            self.scan_endpoint(url, method, params or {}, {},
+                               req=self.req.clone())
+        finally:
+            self.json_body = previous
 
     def scan_endpoint(self, url, method="GET", params=None, data=None,
                       req: Requester | None = None):

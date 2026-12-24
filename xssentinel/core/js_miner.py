@@ -71,6 +71,93 @@ INLINE_SCRIPT_RE = re.compile(
 )
 
 
+_XHR_POST_RE = re.compile(
+    r'''\.open\s*\(\s*['"]POST['"]\s*,\s*['"]([^'"]{1,300})['"]''',
+    re.IGNORECASE)
+_FETCH_CALL_RE = re.compile(
+    r'''fetch\s*\(\s*['"]([^'"]{1,300})['"]''', re.IGNORECASE)
+_FETCH_POST_RE = re.compile(
+    r'''method\s*:\s*['"]POST['"]''', re.IGNORECASE)
+_AXIOS_POST_RE = re.compile(
+    r'''axios\.post\s*\(\s*['"]([^'"]{1,300})['"]''', re.IGNORECASE)
+_JSON_CALL_RE = re.compile(
+    r'''application/json|JSON\.stringify\s*\(''', re.IGNORECASE)
+_JSON_STRINGIFY_OBJ_RE = re.compile(
+    r'''JSON\.stringify\s*\(\s*\{([^{}]{0,600})\}''',
+    re.IGNORECASE | re.DOTALL)
+_JSON_OBJ_KEY_RE = re.compile(
+    r'''(?:^|,)\s*['"]?([A-Za-z_$][A-Za-z0-9_$-]{0,40})['"]?\s*:\s*''')
+_JSON_BAD_KEYS = frozenset({
+    "password", "passwd", "pass", "pwd", "file", "upload",
+})
+
+
+def extract_json_post_endpoints(js_source: str,
+                                fallback_keys: list[str] | None = None,
+                                max_endpoints: int = 4,
+                                ) -> list[tuple[str, tuple[str, ...]]]:
+    """Find JSON POST endpoints declared in inline JavaScript.
+
+    Handles the small, common shapes a page uses to submit a JSON body:
+    ``xhr.open('POST', url)`` + ``Content-Type: application/json``,
+    ``fetch(url, {method: 'POST', ... body: JSON.stringify({...})})`` and
+    ``axios.post(url, ...)``.  Keys are read from the first-level object
+    passed to ``JSON.stringify({...})``; ``fallback_keys`` (for example the
+    page's own form input names) is used when the object is assembled
+    indirectly.  Kept deliberately bounded: at most ``max_endpoints`` calls,
+    a 500-character window around each call, and at most three keys.
+    """
+    if not js_source:
+        return []
+    fallback = [str(k) for k in (fallback_keys or [])
+                if k and str(k).lower() not in _JSON_BAD_KEYS][:3]
+    sites: list[tuple[str, int, bool]] = []
+    for m in _XHR_POST_RE.finditer(js_source):
+        sites.append((m.group(1), m.start(), False))
+    for m in _FETCH_CALL_RE.finditer(js_source):
+        window = js_source[m.start():m.start() + 500]
+        if _FETCH_POST_RE.search(window):
+            sites.append((m.group(1), m.start(), True))
+    for m in _AXIOS_POST_RE.finditer(js_source):
+        sites.append((m.group(1), m.start(), False))
+    sites.sort(key=lambda item: item[1])
+
+    found: dict[str, list[str]] = {}
+    order: list[str] = []
+    for idx, (raw_url, start, _is_fetch) in enumerate(sites):
+        url = raw_url.strip()
+        if (not url or len(url) > 300
+                or url.startswith(("data:", "blob:", "javascript:",
+                                   "mailto:", "tel:", "#"))):
+            continue
+        end = min(start + 500, len(js_source))
+        if idx + 1 < len(sites):
+            end = min(end, sites[idx + 1][1])
+        window = js_source[start:end]
+        if not _JSON_CALL_RE.search(window):
+            continue
+        keys: list[str] = []
+        for obj_m in _JSON_STRINGIFY_OBJ_RE.finditer(window):
+            for key in _JSON_OBJ_KEY_RE.findall(obj_m.group(1)):
+                if key.lower() in _JSON_BAD_KEYS or key in keys:
+                    continue
+                keys.append(key)
+        if not keys:
+            keys = list(fallback)
+        keys = keys[:3]
+        if not keys:
+            continue
+        if url not in found:
+            found[url] = []
+            order.append(url)
+        for key in keys:
+            if key not in found[url] and len(found[url]) < 3:
+                found[url].append(key)
+        if len(order) >= max_endpoints:
+            break
+    return [(url, tuple(found[url])) for url in order if found[url]]
+
+
 def extract_endpoints(js_source: str) -> list[tuple[str, str]]:
     """Extract endpoint URLs from a JS source string.
 

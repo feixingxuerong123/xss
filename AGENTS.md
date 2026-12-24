@@ -4220,3 +4220,49 @@ FN 未逐类修;P0 密钥/历史、P2 性能未动;未 push。
 **诚实边界/未做**:XSSMaze 容器仍缺镜像,未重跑真实分数,README 2026-10-16
 表不更新;本轮只覆盖同步引擎;DOM-only、postmethod 等剩余 FN 未逐类修;
 P0 密钥/历史、P2 性能未动;未 push。
+
+### Phase 265 — JSON POST XHR 同页发现 FN 修复 (2026-12-25)
+
+**背景**:对照 `post_method_xss.cr` 与本地 6 个同形端点:
+- `postmethod-level1/2/4/5/6` 都是普通 HTML 表单 POST,Phase 259 的同页表单
+  发现已经覆盖(本地实测 5/5 命中)。
+- `postmethod-level3` 的 GET 页 `<form id='f'>` 没有 action/method,真正提交
+  由内联 JS 完成:`x.open('POST','/postmethod/level3/')` +
+  `setRequestHeader('Content-Type','application/json...')` +
+  `x.send(JSON.stringify({query: ...}))`。表单回退把它当 GET 扫,服务端
+  `env.params.json` 收不到内容,level3 漏报。
+
+**修复**:
+- `js_miner.extract_json_post_endpoints`:有界识别内联脚本中的
+  `xhr.open('POST', ...)`、`fetch(..., {method:'POST'})`、`axios.post(...)`，
+  要求 500 字符窗口内出现 `application/json` 或 `JSON.stringify`，从
+  `JSON.stringify({...})` 读顶层 key，读不到时用同页表单可见字段名兜底；每个
+  调用窗口不跨越下一个调用点，最多 4 个接口 × 3 个 key，过滤密码/文件字段。
+- `scanner_crawl._discover_same_page_forms`:把入口页 HTML 与最终 URL 缓存到
+  `_same_page_html` / `_same_page_final_url`，JSON 发现不再多发一次 GET。
+- `scanner_crawl._discover_same_page_json_apis`:复用缓存，限制同源/scope，
+  跳过 `_UNSAFE_FORM_ACTION_RE` 命中路径，输出
+  `(url, "POST", {}, json_doc)`。
+- `scanner.scan_target` + `_scan_json_endpoint`:常规端点扫描结束后，逐条
+  临时设置既有 Phase 46 `self.json_body` 载体调用 `scan_endpoint` 并在 finally
+  恢复；只有 `json_body is None` 且入口方法为 GET、非 crawl 时启用，以免覆盖
+  操作员显式 `--json`。注:只改同步引擎，异步引擎未同步补同页 JSON 发现。
+
+**新增/更新测试**:
+- 新增 `tests/test_phase265_json_post_form_discovery.py`(11 passed in 14.77s):
+  4 个纯函数/安全过滤单测(XHR 形态、fetch + 表单字段兜底、忽略 GET/纯文本、
+  危险路径与窗口隔离)，`postmethod-level1..6` 六个同形端点正例，
+  `level3-safe` HTML 转义对照零检出。
+- CLI 黑盒冒烟(`python -m xssentinel`,URL-only 同 benchmark):
+  `postmethod-level1` 命中(req 114)、`postmethod-level3` 命中(req 169)、
+  `postmethod-level3-safe` 零检出(req 178)。
+- 回归批 A:15/15 文件 green in 139s(Phase 258–265、payload_survived、
+  poc carrier/fidelity、verify_fix、verify_carriers_live、
+  xssmaze_control_fp、scan_orchestration;skipped 0,retried none)。
+- 回归批 B:5/5 文件 green in 327s(`test_engine_parity_gate` 253.6s、
+  `test_redteam_independent`、`test_benchmark_fp`、`test_report`、
+  `test_parity_full_matrix` opt-in skipped 1);`ruff check .` All checks passed。
+
+**诚实边界/未做**:XSSMaze 容器仍缺镜像,未重跑真实分数,README 2026-10-16
+表不更新;本轮只覆盖同步引擎;其余 FN(DOM-only、modern-bypass、noscript 等)
+未逐类修;P0 密钥/历史、P2 性能未动;未 push。

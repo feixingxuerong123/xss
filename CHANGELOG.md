@@ -107,6 +107,24 @@
 
 ### Fixed
 
+- **Phase 265 JSON POST XHR 同页发现 server FN 修复**:
+  XSSMaze `postmethod-level1..6` 的 GET 侧都只渲染表单，其中 level1/2/4/5/6
+  已由 Phase 259 的同页表单发现覆盖；level3 的 `<form>` 没有 action/method，
+  内联 JS 另起 `XMLHttpRequest.open('POST', ...)`、设置
+  `Content-Type: application/json` 并 `JSON.stringify({query: ...})` 提交，
+  普通表单回退和 GET 扫描都到不了 `env.params.json`。① `js_miner` 新增有界
+  `extract_json_post_endpoints` 识别 XHR/fetch/axios 的 JSON POST 调用并提取
+  顶层 key（支持表单字段名兜底）；② `scanner_crawl._discover_same_page_forms`
+  缓存入口页 HTML/最终 URL，新增 `_discover_same_page_json_apis` 复用缓存，
+  限制同源/scope、跳过危险路径与密码/文件字段，最多 4 个接口 × 3 个 key；
+  ③ `scanner.scan_target` 在常规端点扫描后通过 `_scan_json_endpoint` 临时
+  启用既有 Phase 46 `json_body` 载体并恢复，不改请求体编码路径。
+  新增 `tests/test_phase265_json_post_form_discovery.py`（11 passed in 14.77s，
+  含 4 个纯函数/安全过滤单测、6 个 postmethod 正例与 level3 转义对照）；
+  CLI 黑盒冒烟 3/3（level1/level3 命中、level3-safe 零检出）；回归批 A
+  15/15 文件 green in 139s、批 B 5/5 文件 green in 327s
+  （`test_parity_full_matrix.py` opt-in skipped 1），`ruff check .` 通过。
+  本轮只改同步引擎；真实 XSSMaze 容器未重跑（缺镜像），不写成实测提分。
 - **Phase 264 标签未闭合 / 双重解码 server FN 修复**:
   ① `scanner._UNTERMINATED_TAG_PAYLOADS` + `_try_unterminated_tag` 在
   `html_element` 主候选与编码回退都失败后，补发带尾随空格的未闭合标签

@@ -61,6 +61,8 @@ class CrawlMixin:
         """
         from urllib.parse import urlparse, urlunparse
 
+        self._same_page_html = ""
+        self._same_page_final_url = ""
         if not url:
             return []
         try:
@@ -69,6 +71,8 @@ class CrawlMixin:
         except Exception:
             return []
         html = getattr(resp, "text", "") or ""
+        self._same_page_html = html
+        self._same_page_final_url = getattr(resp, "url", "") or url
         if not html or "<form" not in html.lower():
             return []
         try:
@@ -140,6 +144,85 @@ class CrawlMixin:
             self.coverage.touch_layer(
                 url, "L9_same_page_forms", "GET",
                 detail=f"discovered {len(out)} form(s) without crawl")
+        return out
+
+    def _discover_same_page_json_apis(self, url: str,
+                                      params: dict | None = None,
+                                      max_apis: int = 4) -> list:
+        """Discover JSON POST endpoints submitted by inline page scripts.
+
+        Reuses the entry-page response cached by ``_discover_same_page_forms``
+        when available (no second GET).  Bounded to inline scripts, same-origin
+        URLs, safe action paths and at most three JSON keys per endpoint.
+        Returns ``(url, "POST", {}, json_doc)`` tuples for ``scan_target`` to
+        scan through the existing JSON-body carrier.
+        """
+        from urllib.parse import urljoin, urlparse, urlunparse
+
+        html = getattr(self, "_same_page_html", "") or ""
+        page_url = getattr(self, "_same_page_final_url", "") or url
+        if not html:
+            if not url:
+                return []
+            try:
+                resp = self.req.get(url, params=params or None)
+                self._bump()
+                html = getattr(resp, "text", "") or ""
+                page_url = getattr(resp, "url", "") or url
+            except Exception:
+                return []
+        if not html or "<script" not in html.lower():
+            return []
+        fallback_keys: list[str] = []
+        try:
+            for form in form_miner.extract_forms(html, page_url):
+                for field in (form.get("fields") or []):
+                    name = str(field.get("name") or "")
+                    ftype = (field.get("type") or "text").lower()
+                    if (not name or name in fallback_keys
+                            or ftype in ("hidden", "submit", "image", "button")):
+                        continue
+                    fallback_keys.append(name)
+        except Exception:
+            fallback_keys = []
+        base = urlparse(page_url)
+        found: dict[str, list[str]] = {}
+        order: list[str] = []
+        for block in js_miner.extract_inline_scripts(html):
+            for raw_url, keys in js_miner.extract_json_post_endpoints(
+                    block, fallback_keys=fallback_keys[:4]):
+                try:
+                    full = urljoin(page_url, raw_url)
+                    fu = urlparse(full)
+                except Exception:
+                    continue
+                if fu.scheme not in ("http", "https") or fu.netloc != base.netloc:
+                    continue
+                if self.scope and not full.startswith(self.scope):
+                    continue
+                if self._UNSAFE_FORM_ACTION_RE.search(fu.path or "/"):
+                    continue
+                low_keys = {str(k).lower() for k in keys}
+                if low_keys & {"password", "passwd", "pass", "pwd",
+                               "file", "upload"}:
+                    continue
+                cleaned = urlunparse((fu.scheme, fu.netloc, fu.path or "/",
+                                      fu.params, fu.query, ""))
+                if cleaned not in found:
+                    found[cleaned] = []
+                    order.append(cleaned)
+                for key in keys:
+                    if key not in found[cleaned] and len(found[cleaned]) < 3:
+                        found[cleaned].append(key)
+        out = []
+        for clean in order[:max_apis]:
+            keys = found.get(clean) or []
+            if keys:
+                out.append((clean, "POST", {}, {key: "a" for key in keys}))
+        if out:
+            self.coverage.touch_layer(
+                url, "L9_same_page_json", "GET",
+                detail=f"discovered {len(out)} JSON POST API(s)")
         return out
 
     def _mine_source_maps(self, script_url: str, js_text: str) -> list:

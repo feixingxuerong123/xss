@@ -264,6 +264,20 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   3 个同形正例及 `decode-level1` / `dblenc-level3` 回归全部检出，5 个转义
   对照零检出；CLI 冒烟 5/5 命中对应 transform。真实 XSSMaze 容器仍未重跑
   （缺镜像），不把预期 3 条恢复写成实测。
+  **Phase 265（2026-12-25）补齐 JSON POST XHR 同页发现**：`postmethod-level1..6`
+  的 GET 页只渲染表单，最后一条 `level3` 实际由内联 JS 用
+  `XMLHttpRequest.open('POST', ...)` + `Content-Type: application/json` +
+  `JSON.stringify({query: ...})` 提交，表单回退扫的是 GET，永远到不了
+  `env.params.json`。① `js_miner.extract_json_post_endpoints` 有界识别
+  XHR/fetch/axios 的 JSON POST 调用与顶层 key（支持表单字段兜底）；②
+  `scanner_crawl._discover_same_page_forms` 缓存入口页并新增
+  `_discover_same_page_json_apis`（同源、安全路径、跳过密码/文件字段，最多
+  4 接口 × 3 key）；③ `scan_target` 在常规端点后用既有 `json_body` 载体
+  逐条扫描并恢复状态。新增
+  `tests/test_phase265_json_post_form_discovery.py`（11 passed），6 个
+  postmethod 同形端点全部检出，level3 转义对照零检出；CLI 冒烟 level1 /
+  level3 命中、level3-safe 零检出。真实 XSSMaze 容器仍未重跑（缺镜像），
+  不把预期 6 条恢复写成实测。
 - **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
   而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
 - **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例
