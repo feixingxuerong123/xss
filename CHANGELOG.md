@@ -107,6 +107,26 @@
 
 ### Fixed
 
+- **Phase 266 `<noscript>` 原始文本突破 / 事件属性过滤绕过 server FN 修复**:
+  ① `reflection_profile` 将 `noscript` 纳入 `RCDATA_TAGS`，`breakout_prefix`
+  返回大写 `</NOSCRIPT>`，`surface_rcdata_breakouts` /
+  `surface_rcdata_breakout_strs` 前置固定突破 payload
+  `</NOSCRIPT><img src=x onerror=alert(1)>` 与 svg 形态，修掉
+  `noscript-level1/3/4`（level3 只删精确小写 `</noscript>` 一次，大写闭合
+  绕过；level4 的 `<meta refresh>` 位于 raw text 中本就不执行，固定 img 标签
+  在关闭 noscript 后执行）；② `scanner` 新增 `_EVENT_ATTR_FALLBACKS` +
+  `_try_event_attr_fallbacks`，当标记位于打开的标签内部（`<div REFLECTION>`）
+  且常规候选失败后，有界补发 `ondblclick` / `onpointerover` /
+  `ononclickclick` 三个裸事件属性，修掉 `eventhandler-xss-level3/4`；
+  对单遍 denylist 把 `ononclickclick` 重整为 `onclick` 的 level5，存活校验
+  只接受精确重整后的 `onclick` 形态并记录 `denylist_rejoin` transform，修掉
+  `eventhandler-xss-level5`。新增
+  `tests/test_phase266_noscript_and_event_attrs.py`（12 passed in 22.50s，含
+  noscript 检测/突破单测、3 个 noscript 正例、3 个事件属性正例、5 个转义
+  对照及 rejoin transform 断言）；CLI 黑盒冒烟 8/8；回归批 A 16/16 文件
+  green in 181s、批 B 5/5 文件 green in 342s（`test_parity_full_matrix.py`
+  opt-in skipped 1），`ruff check .` 通过。noscript 固定突破
+  同步/异步共用 helper；事件属性回退只改同步引擎；真实 XSSMaze 容器未重跑。
 - **Phase 265 JSON POST XHR 同页发现 server FN 修复**:
   XSSMaze `postmethod-level1..6` 的 GET 侧都只渲染表单，其中 level1/2/4/5/6
   已由 Phase 259 的同页表单发现覆盖；level3 的 `<form>` 没有 action/method，

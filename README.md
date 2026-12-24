@@ -278,6 +278,20 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   postmethod 同形端点全部检出，level3 转义对照零检出；CLI 冒烟 level1 /
   level3 命中、level3-safe 零检出。真实 XSSMaze 容器仍未重跑（缺镜像），
   不把预期 6 条恢复写成实测。
+  **Phase 266（2026-12-25）修掉 `<noscript>` raw text 与裸事件属性两类 FN**：
+  `noscript-level1/3/4` 的反射位于 `<noscript>` 原始文本中（level4 还在惰性
+  `<meta refresh>` 属性里），常规标签都被浏览器当文本；`reflection_profile`
+  把 `noscript` 纳入 RCDATA 检测并前置固定大写突破
+  `</NOSCRIPT><img src=x onerror=alert(1)>` / svg 形态（同步、异步共用），
+  level3 只删精确小写 `</noscript>` 一次，大写闭合直接绕过。另
+  `eventhandler-xss-level3/4/5` 会剥掉尖括号并过滤事件名，反射落在
+  `<div REFLECTION>` 属性位；新增有界 `_try_event_attr_fallbacks` 补发
+  `ondblclick` / `onpointerover` / `ononclickclick`，level5 单遍 denylist
+  把 `ononclickclick` 重整为 `onclick`，存活校验只接受精确重整结果并记录
+  `denylist_rejoin`。新增
+  `tests/test_phase266_noscript_and_event_attrs.py`（12 passed），noscript
+  3 个正例 + 事件属性 3 个正例全部检出，5 个转义对照零检出；CLI 冒烟 8/8。
+  真实 XSSMaze 容器仍未重跑（缺镜像），不把预期 6 条恢复写成实测。
 - **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
   而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
 - **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例

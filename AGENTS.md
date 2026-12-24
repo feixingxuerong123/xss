@@ -4266,3 +4266,52 @@ P0 密钥/历史、P2 性能未动;未 push。
 **诚实边界/未做**:XSSMaze 容器仍缺镜像,未重跑真实分数,README 2026-10-16
 表不更新;本轮只覆盖同步引擎;其余 FN(DOM-only、modern-bypass、noscript 等)
 未逐类修;P0 密钥/历史、P2 性能未动;未 push。
+
+### Phase 266 — `<noscript>` 原始文本 / 裸事件属性 FN 修复 (2026-12-25)
+
+**背景**:对照 `noscript_xss.cr` 与 `event_handler.cr`:
+- `noscript-level1/3/4`:`<noscript>` 内容在启用脚本的浏览器里是 raw text,
+  `<img onerror>` 是惰性文本,必须先 `</noscript>`;level3 只用
+  `gsub("<noscript>","").gsub("</noscript>","")` 删精确小写一次;level4 反射在
+  `<noscript><meta http-equiv='refresh' content='0;url=...'>` 属性内,meta
+  本身也是 raw text 且 meta refresh 的 javascript: 不执行。
+- `eventhandler-xss-level3/4/5`:服务端先 `strip_angles` 再对事件名做正则
+  denylist,反射落在 `<div {query}>` 标签打开后的属性位;level3/4 留下列表外
+  的 `ondblclick`/`onpointerover`,level5 单遍删 `onclick` 后
+  `ononclickclick` 会重新拼成 `onclick`。
+
+**修复**:
+- `reflection_profile`:`RCDATA_TAGS` 增加 `noscript`;
+  `breakout_prefix("noscript")` 返回大写 `</NOSCRIPT>`;
+  `NOSCRIPT_BREAKOUT_PAYLOADS` 固定两条
+  `</NOSCRIPT><img src=x onerror=alert(1)>` /
+  `</NOSCRIPT><svg onload=alert(1)>`;`surface_rcdata_breakouts` 与
+  `surface_rcdata_breakout_strs` 都把它们前置,同步/异步引擎共用这段 helper。
+- `scanner._EVENT_ATTR_FALLBACKS` + `_try_event_attr_fallbacks`:仅在
+  `context == "html_element"` 且基线响应中标记位于未闭合 `<` 与 `>` 之间时
+  触发(跳过 strict CSP);依次补发 ` ondblclick=alert(1) x=`、
+  ` onpointerover=alert(1) x=`、` ononclickclick=alert(1) x=`。前两者正常走
+  `verify_semantic` + `payload_survived`;第三条在服务端重整后响应里必须精确
+  出现 ` onclick=alert('token') x=`,才把 `denylist_rejoin` 记入 transform 并
+  落 finding。不因 profile 收敛误判 `marker_escaped` 而跳过(结构门在开标签
+  内部),安全转义页仍会被存活校验拒绝。注:事件属性回退只改同步引擎。
+
+**新增/更新测试**:
+- 新增 `tests/test_phase266_noscript_and_event_attrs.py`(12 passed in 22.50s):
+  noscript 检测与兜底 helper 单测,`noscript-level1/3/4` 三个正例与三个
+  HTML 转义对照,`eventhandler-xss-level3/4/5` 三个正例,level5
+  `denylist_rejoin` transform 断言,level5-safe 转义对照零检出。
+- CLI 黑盒冒烟(`python -m xssentinel`,URL 带 `?query=a`):noscript 1/3/4
+  3/3 命中、noscript 1-safe 零检出;eventhandler 3/4/5 3/3 命中(level5
+  transform 含 `denylist_rejoin`)、level5-safe 零检出。
+- 回归批 A:16/16 文件 green in 181s(Phase 258–266、payload_survived、
+  poc carrier/fidelity、verify_fix、verify_carriers_live、
+  xssmaze_control_fp、scan_orchestration;skipped 0,retried none)。
+- 回归批 B:5/5 文件 green in 342s(`test_engine_parity_gate` 253.9s、
+  `test_redteam_independent`、`test_benchmark_fp`、`test_report`、
+  `test_parity_full_matrix` opt-in skipped 1);`ruff check .` All checks passed。
+
+**诚实边界/未做**:XSSMaze 容器仍缺镜像,未重跑真实分数,README 2026-10-16
+表不更新;事件属性回退仅同步引擎(noscript helper 同步/异步共用);其余 FN
+(DOM-only、modern-bypass、headless-generator 等)未逐类修;P0 密钥/历史、
+P2 性能未动;未 push。
