@@ -24,6 +24,7 @@ from . import verifier
 from . import pre_encode as pre_mod
 from . import cors_check as cors_mod   # Phase 54: sync CORS audit parity
 from . import dom_engine as dom_engine_mod  # Phase 65: DOM-dynamic parity
+from . import csp as csp_mod               # Phase 258: CSP-aware DOM gate
 from . import xs_leaks as xsleak_mod   # Phase 54: sync XS-Leaks audit parity
 from . import polyglot as poly_mod        # Phase 91/208: polyglot probe + grading
 from . import transform as transform_mod  # Phase 166: concat-stamp retry
@@ -141,7 +142,8 @@ class AsyncDetectionLayersMixin:
 
     async def _scan_dom_async(self, url: str, page_text: str,
                               method: str = "GET",
-                              params: dict | None = None
+                              params: dict | None = None,
+                              resp_headers: dict | None = None
                               ) -> AsyncIterator[Finding]:
         """L3 static + L6 real-browser DOM layer -- sync _scan_dom parity.
 
@@ -163,7 +165,11 @@ class AsyncDetectionLayersMixin:
         """
         try:
             from . import dom as dom_mod
-            static_results = await asyncio.to_thread(
+            headers_dict = resp_headers or {}
+            inline_blocked = csp_mod.inline_scripts_blocked(
+                headers=headers_dict, html=page_text)
+            page_inert = csp_mod.page_js_inert(page_text, headers=headers_dict)
+            static_results = [] if inline_blocked else await asyncio.to_thread(
                 dom_mod.analyze, page_text, is_html=True)
             engine = await asyncio.to_thread(self._resolve_dom_engine)
             dyn_findings: list = []
@@ -175,7 +181,7 @@ class AsyncDetectionLayersMixin:
             # "did we recognise a sink" -- the whitelist version silently
             # disabled browser verification for unlisted sinks (srcdoc).
             # Keep both call sites identical: this is a sync/async parity pair.
-            if engine is not None and await asyncio.to_thread(
+            if engine is not None and not page_inert and await asyncio.to_thread(
                     lambda t: (dom_engine_mod.page_has_client_js(t)
                                and dom_engine_mod.page_can_run_sink(t)),
                     page_text):
@@ -207,6 +213,8 @@ class AsyncDetectionLayersMixin:
             for r in static_results:
                 if _suppressed(r):
                     continue  # confirmed dynamically; dynamic finding covers it
+                if r.get("type") == "dom_sink" and not r.get("source"):
+                    continue  # bare sink, no source: not a taint finding
                 yield Finding(
                     url=url, method="GET", param=None,
                     context=r.get("type"),

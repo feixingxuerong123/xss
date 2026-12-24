@@ -107,6 +107,24 @@
 
 ### Fixed
 
+- **Phase 258 XSSMaze 控制例三类误报根因修复**:
+  ① 跨文档重定向误归属:新增 `document_kind.is_cross_document_redirect`,sync/async
+  在 GET 跟随 302 落到另一文档后不再分析落地页并把 DOM/框架/Trusted Types/
+  postMessage/WebSocket 结论记到原 URL 上,请求探针层仍照常扫原端点;对同文档
+  的尾斜杠/参数排序/强制 http→https 升级不做误判。
+  ② CSP 感知:`csp.analyze` 不再把单独 `'unsafe-eval'` 当成可注入内联脚本的
+  CSP 绕过(必须已有内联执行面);新增 `csp.inline_scripts_blocked` 与
+  `csp.page_js_inert`;`mutation_xss` / 静态 DOM 在严格内联策略下不再对死代码
+  报 high/medium,`postMessage` / `framework` / `websocket` / `trusted_types`
+  在严格内联且无外部 `<script src>` 的页面上不再报静态 XSS。
+  ③ DOM/clobber/WebSocket 启发式收敛:`<img id=x>.src = ...` 不再按可执行
+  DOM sink 报 `dom`;没有 source 的裸 sink 猜测不再报 `dom`;`dom_clobber` 的
+  JS 引用排除 `window.addEventListener` 等原生 API 且仅在页面有可执行脚本时判;
+  `websocket_xss` 不再把 `window.addEventListener('message', ...)` 误判为
+  WebSocket handler。
+  新增 `tests/test_xssmaze_control_fp.py`(9 个非 XSS 控制例 + JSON/text 口径 +
+  async 对照 = 11 passed in 23.73s)与 `tests/test_phase258_control_fp_unit.py`
+  (9 passed in 0.63s);相关回归批 39/39 文件 green in 294s, retried none。
 - **Phase 257 补测时发现并修复的两个 helper 缺陷**:
   ① `mxss_verify.verify_mutation` 成功取得浏览器 page 后从未把
   `out["available"]` 置 True(成功路径也误报 available=False),且 dangerous

@@ -71,7 +71,33 @@ def _tainted_vars(code: str) -> set[str]:
     return tainted
 
 
-def analyze_script(code: str) -> list[dict]:
+# Elements whose ``.src = ...`` never executes JavaScript.  Phase 258:
+# XSSMaze dom-level10's non-XSS control is
+# ``<img id='image'> ... document.getElementById('image').src = query`` --
+# assigning javascript: to an <img> loads nothing executable, but the generic
+# ``.src\s*=`` regex sink reported dom/medium.  iframe/script remain sinks;
+# embed/object.src was measured non-executing in Chromium (Phase 167).
+_NON_EXEC_SRC_TAGS = frozenset({
+    "img", "image", "input", "audio", "video", "source", "track",
+    "embed", "object",
+})
+_TAG_WITH_ID_RE = re.compile(r"<\s*([a-zA-Z][\w-]*)\b[^>]*>", re.S)
+
+
+def _non_exec_src_ids(html: str) -> set[str]:
+    ids: set[str] = set()
+    for tm in _TAG_WITH_ID_RE.finditer(html or ""):
+        if tm.group(1).lower() not in _NON_EXEC_SRC_TAGS:
+            continue
+        im = re.search(r"""\bid\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'=<>`]+))""",
+                       tm.group(0), re.I)
+        if im:
+            ids.add(im.group(1) or im.group(2) or im.group(3))
+    return ids
+
+
+def analyze_script(code: str, non_exec_src_ids: set[str] | None = None
+                   ) -> list[dict]:
     findings = []
     seen = set()
     # Phase 43: AST channel first (DalFox-style data flow).  Real
@@ -91,6 +117,17 @@ def analyze_script(code: str) -> list[dict]:
     tainted = _tainted_vars(code)
     for m in _SINK_RE.finditer(code):
         sink = m.group(0)
+        # ``<img id=x>.src = userInput`` is not an executable sink.  Only skip
+        # when the receiver is getElementById(<id>) for an element we saw in
+        # the page HTML and its tag is known non-executing; unknown receivers
+        # keep the generic .src sink.
+        if (re.fullmatch(r"\.src\s*=", sink, re.I) and non_exec_src_ids):
+            recv = code[max(0, m.start() - 120):m.start()]
+            gm = re.search(
+                r"""getElementById\s*\(\s*['"]([^'"]+)['"]\s*\)\s*$""",
+                recv, re.I)
+            if gm and gm.group(1) in non_exec_src_ids:
+                continue
         line = _line_of(code, m.start())
         snippet = code[max(0, m.start() - 80): m.start() + 80].replace("\n", " ")
         window = code[max(0, m.start() - 200): min(len(code), m.end() + 60)]
@@ -194,8 +231,10 @@ def analyze_handlers_and_uris(html: str) -> list[dict]:
 def analyze(code_or_html: str, is_html: bool = False) -> list[dict]:
     if is_html:
         findings = analyze_handlers_and_uris(code_or_html)
+        non_exec = _non_exec_src_ids(code_or_html)
         for sm in re.finditer(r"<script\b[^>]*>(.*?)</script>", code_or_html,
                               re.S | re.I):
-            findings.extend(analyze_script(sm.group(1)))
+            findings.extend(analyze_script(sm.group(1),
+                                           non_exec_src_ids=non_exec))
         return findings
     return analyze_script(code_or_html)

@@ -15,6 +15,7 @@ from . import verifier
 from . import transform  # noqa: F401  (Mixin 运行时引用:scanner 由 Mixin 组合,静态分析看不见)
 from . import context as ctx
 from . import csp as csp_mod
+from . import document_kind as doc_kind_mod
 from . import cors_check as cors_mod
 from . import xs_leaks as xsleak_mod
 from . import jsonp as jsonp_mod
@@ -38,6 +39,17 @@ def _poly_non_html(resp) -> bool:
         return False
     return bool(ctype) and not any(
         t in ctype for t in ("text/html", "application/xhtml", "image/svg"))
+
+
+def _resp_headers_dict(resp) -> dict:
+    """Case-preserving header dict for csp.policies() from any response-like."""
+    headers = getattr(resp, "headers", None)
+    if headers is None:
+        return {}
+    try:
+        return {k: v for k, v in headers.items()}
+    except Exception:
+        return {}
 
 
 if TYPE_CHECKING:  # only ever referenced inside annotations
@@ -113,9 +125,22 @@ class AdvancedLayerMixin:
         except Exception:
             return "", None
         text = resp.text or ""
+        # Phase 258: a followed redirect lands on a different document.  Do
+        # not analyse the destination and attribute its DOM/framework/TT
+        # findings to the redirect URL (XSSMaze redirect-level1..4 controls).
+        if doc_kind_mod.is_cross_document_redirect(
+                url, getattr(resp, "url", "") or ""):
+            return "", resp
+        headers_dict = _resp_headers_dict(resp)
+        inline_blocked = csp_mod.inline_scripts_blocked(
+            headers=headers_dict, html=text)
+        page_inert = csp_mod.page_js_inert(text, headers=headers_dict)
 
         # --- L3: static taint heuristic (medium/low hints) ---
-        static_results = dommod.analyze(text, is_html=True)
+        # Inline scripts cannot execute under an enforcing strict-inline CSP;
+        # static hints harvested from those dead blocks are false positives.
+        static_results = [] if inline_blocked else dommod.analyze(
+            text, is_html=True)
         # Phase 20-3: record L3 DOM-static layer (always runs).
         self.coverage.touch_layer(url, "L3_dom_static", "GET",
                                   detail=f"{len(static_results)} hint(s)")
@@ -129,7 +154,8 @@ class AdvancedLayerMixin:
         # whitelist (its first version was, and that cost real coverage --
         # see dom_engine.py).  It answers "is this page provably inert?", so
         # the pair skips ONLY pages that cannot execute anything at all.
-        if (engine is not None and dom_engine.page_has_client_js(text)
+        if (engine is not None and not page_inert
+                and dom_engine.page_has_client_js(text)
                 and dom_engine.page_can_run_sink(text)):
             # The layer is recorded only once it has actually run.  This used to
             # `touch_layer` BEFORE `engine.analyze()` and swallow the exception,
@@ -171,6 +197,13 @@ class AdvancedLayerMixin:
         for r in static_results:
             if _suppressed(r):
                 continue  # confirmed dynamically; the dynamic finding covers it
+            # A bare sink with no source in the window is not a taint finding:
+            # e.g. XSSMaze nonce-level2's ``document.title = x`` inside a
+            # nonce'd helper reported dom/low on a non-XSS control.  Keep
+            # inline_handler / javascript_uri hints; only drop source-less
+            # ``dom_sink`` guesses.
+            if r.get("type") == "dom_sink" and not r.get("source"):
+                continue
             # `_sev_conf` is the layer's OWN belief; severity is impact and must
             # not be derived from the graded confidence below, or "no browser
             # checked this" would silently demote the finding in triage.
@@ -549,7 +582,14 @@ class AdvancedLayerMixin:
             self.coverage.record_request(url, method)
         except Exception:
             return
-        result = mxss_mod.analyze(resp.text or "", payload)
+        # Phase 258: with strict-inline CSP the mutated inline script/event
+        # handler cannot run; reporting mutation_xss/high is an over-claim
+        # (XSSMaze csp-bypass-level3/4 and cspbypass-level3 controls).
+        mutated_text = resp.text or ""
+        if csp_mod.inline_scripts_blocked(
+                headers=_resp_headers_dict(resp), html=mutated_text):
+            return
+        result = mxss_mod.analyze(mutated_text, payload)
         if result["exploitable"]:
             with self._lock:
                 self.findings.append(Finding(
@@ -591,6 +631,10 @@ class AdvancedLayerMixin:
         except Exception:
             return
         text = resp.text or ""
+        # No executable script means clobbering an existing script reference
+        # cannot have any effect (strict-inline CSP + no external <script src>).
+        if csp_mod.page_js_inert(text, headers=_resp_headers_dict(resp)):
+            return
         result = clobber_mod.analyze(text, token)
         # Strategy 2: if reflection is confirmed, also check if the page's JS
         # references ANY common clobber target (x, action, location, ...) via
@@ -620,7 +664,25 @@ class AdvancedLayerMixin:
                                     "location", "title", "referrer",
                                     "getElementById", "querySelector",
                                     "createElement", "body", "head",
-                                    "forms", "images", "links", "scripts"):
+                                    "forms", "images", "links", "scripts",
+                                    # Event/observer APIs are not clobber
+                                    # targets; matching window.addEventListener
+                                    # alone used to satisfy this heuristic on
+                                    # any page with a message listener.
+                                    "addEventListener", "removeEventListener",
+                                    "dispatchEvent", "postMessage",
+                                    "setTimeout", "clearTimeout",
+                                    "setInterval", "clearInterval",
+                                    "requestAnimationFrame",
+                                    "cancelAnimationFrame", "fetch",
+                                    "alert", "confirm", "prompt", "eval",
+                                    "open", "close", "focus", "blur",
+                                    "scroll", "scrollTo", "scrollBy",
+                                    "matchMedia", "getComputedStyle",
+                                    "localStorage", "sessionStorage",
+                                    "navigator", "history", "console",
+                                    "parent", "top", "self", "frames",
+                                    "opener", "name", "status"):
                         js_refs.append(f"document.{name}")
             danger = clobber_mod.has_danger_sink(text)
             if js_refs and danger:

@@ -29,10 +29,12 @@ import copy
 import time
 import secrets
 from typing import AsyncIterator
-from urllib.parse import urljoin, urlparse
+from urllib.parse import (parse_qsl, urlencode, urljoin, urlparse,
+                          urlsplit, urlunsplit)
 
 from .scanner import Finding, json_leaf_paths, _set_json_leaf
 from .requester import JsonBody
+from . import document_kind as doc_kind_mod
 from . import context as ctx
 from . import verifier
 from . import waf as wafmod
@@ -99,6 +101,23 @@ from .stealth import (marker as _stem_marker, HeaderRotator as _HeaderRotator, P
                       jitter_interval, load_proxies as _load_proxies)
 
 
+def _requested_url_with_params(url: str, params: dict | None) -> str:
+    """URL actually requested by aiohttp when params are passed separately.
+
+    Needed for redirect comparison: a normal endpoint ``/search`` + params
+    ``{"q": "a"}`` ends at ``/search?q=a`` -- same document, not a redirect to
+    a new page.  Without merging params, every parameterised async baseline
+    would look like a cross-document navigation.
+    """
+    if not params:
+        return url
+    try:
+        parts = urlsplit(url)
+        q = parse_qsl(parts.query, keep_blank_values=True) + list(params.items())
+        return urlunsplit((parts.scheme, parts.netloc, parts.path,
+                           urlencode(q), ""))
+    except Exception:
+        return url
 
 
 class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
@@ -522,6 +541,7 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
                 self._sync_layers_online = self._transport_is_real(
                     aiohttp, session)
                 # 1) Baseline: get the page for reflection + DOM + advanced.
+                final_url = ""
                 try:
                     async with self._semaphore:
                         await self._throttle(url)
@@ -543,6 +563,8 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
                             text = await resp.text()
                             status = getattr(resp, "status", 200)
                             resp_headers = dict(resp.headers)
+                            _final = getattr(resp, "url", None)
+                            final_url = str(_final) if _final else ""
                             self.requests_made += 1
                             self._record_status(status)
                 except (BudgetExhausted, CircuitOpen):
@@ -559,6 +581,13 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
                     _log.warning("async baseline error: %s", e,
                                  exc_info=self.verbose)
                     return
+
+                # Phase 258: do not attribute a followed redirect's landing
+                # page (DOM / framework / Trusted Types / postMessage ...) to
+                # the redirect endpoint itself.  Async parity with sync.
+                redirected_doc = doc_kind_mod.is_cross_document_redirect(
+                    _requested_url_with_params(url, params), final_url)
+                page_text = "" if redirected_doc else text
 
                 # 2) Hidden-parameter mining (Phase 133 sync parity, moved
                 #    after the baseline by Phase 142 -- see the note above).
@@ -584,7 +613,7 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
                 waf_info = None
                 try:
                     waf_info = await asyncio.to_thread(
-                        wafmod.detect, _FakeResp(text, status, resp_headers))
+                        wafmod.detect, _FakeResp(page_text, status, resp_headers))
                     if waf_info.get("waf"):
                         self.waf_name = waf_info["waf"]
                         _log.info("async WAF detected: %s", self.waf_name)
@@ -599,7 +628,7 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
 
                 # L1 reflected: per-param probe (original async behavior).
                 page_tasks.append(("L1_reflected", self._scan_reflected(
-                    session, url, method, params, data, text)))
+                    session, url, method, params, data, page_text)))
 
                 # L3 DOM static analysis.
                 # Phase 176t: pass method+params.  The real-browser pass reads
@@ -610,18 +639,19 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
                 # url showed it an empty location.search and made every
                 # source-read DOM vector structurally unconfirmable
                 # (measured: pos-dom-02 async FN / sync TP).
-                if self.advanced_layers:
+                if self.advanced_layers and not redirected_doc:
                     page_tasks.append(("L3_dom", self._scan_dom_async(
-                        url, text, method, params)))
+                        url, page_text, method, params,
+                        resp_headers=resp_headers)))
 
                 # L5 advanced page layers (postMessage / prototype / SW / etc).
                 # Phase 87: pass the endpoint params -- run_page_layers uses
                 # them for user-controlled reflection sub-layers (import map,
                 # CSSI, dangling markup); the old call left them at None so
                 # those sub-layers saw no params in async mode.
-                if self.advanced_layers:
+                if self.advanced_layers and not redirected_doc:
                     page_tasks.append(("L5_advanced_page", self._scan_advanced_page(
-                        url, text, params)))
+                        url, page_text, params)))
 
                 # Phase 87: L8 request-injection layers (header / path /
                 # cookie / error-page XSS).  Async mode never called
@@ -632,9 +662,9 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
                         url, method, params, data)))
 
                 # L6 CSP analysis.
-                if self.advanced_layers:
+                if self.advanced_layers and not redirected_doc:
                     page_tasks.append(("L6_csp", self._scan_csp_async(
-                        url, resp_headers, text)))
+                        url, resp_headers, page_text)))
 
                 # L6 JSONP callback detection.
                 if self.advanced_layers:
@@ -646,7 +676,7 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
                 if self.advanced_layers:
                     page_tasks.append(("L7_cors", self._scan_cors_async(
                         session, url, method)))
-                if self.advanced_layers and self.xsleak_audit:
+                if self.advanced_layers and self.xsleak_audit and not redirected_doc:
                     page_tasks.append(("L7_xsleaks", self._scan_xsleak_audit_async(
                         url, resp_headers)))
 

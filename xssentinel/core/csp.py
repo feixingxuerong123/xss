@@ -393,12 +393,24 @@ def analyze(csp_header: str) -> CSPReport:
             "payload": inline_payload,
             "reason": inline_reason,
         })
-    if "'unsafe-eval'" in script_src:
+    # ``'unsafe-eval'`` only unlocks eval()/new Function() INSIDE a script
+    # that is already running.  It does not let an injected inline <script>
+    # or on* handler run: with `script-src 'unsafe-eval'` (no
+    # 'unsafe-inline', nonce or hash) the page's own inline script is blocked
+    # too, so the eval bypass payload below can never execute.  Measured on
+    # XSSMaze csp-bypass-level3 / cspbypass-level3 controls: treating it as a
+    # bypass produced a medium ``csp_bypass`` FP and also made is_strict_inline
+    # return False for those endpoints.
+    if "'unsafe-eval'" in script_src and (elem_inline or attr_inline):
+        if elem_inline:
+            eval_payload = "<script>eval('alert(1)')</script>"
+        else:
+            eval_payload = "<img src=x onerror=\"eval('alert(1)')\">"
         rep.weak.append("script-src 'unsafe-eval' -> eval/Function run")
         rep.bypassable = True
         rep.bypasses.append({
             "type": "eval",
-            "payload": "<script>eval('alert(1)')</script>",
+            "payload": eval_payload,
             "reason": "'unsafe-eval' allows eval() and new Function()",
         })
 
@@ -673,6 +685,39 @@ def is_strict_inline(csp_header: str) -> bool:
         return False
     return not any(family_allows_inline(rep.directives, family)
                    for family in SCRIPT_FAMILIES)
+
+
+_EXTERNAL_SCRIPT_SRC_RE = re.compile(r"<script\b[^>]*\bsrc\s*=", re.I)
+
+
+def inline_scripts_blocked(headers: dict | None = None, html: str | None = None,
+                           csp_header: str = "") -> bool:
+    """True when an enforcing policy blocks all inline script execution.
+
+    Checks every enforcing policy (header + ``<meta>``, per the browser rule
+    that a script runs only when ALL enforcing policies allow it).  An explicit
+    ``csp_header`` is accepted for callers that already extracted the policy.
+    Report-Only policies are never consulted.
+    """
+    candidates = list(policies(headers, html).get("enforcing") or [])
+    if csp_header:
+        candidates.append(csp_header)
+    return any(is_strict_inline(p) for p in candidates if p)
+
+
+def page_js_inert(html: str | None = None, headers: dict | None = None,
+                  csp_header: str = "") -> bool:
+    """True when no script on this page can run at all.
+
+    Strict inline CSP + no external ``<script src=...>``: inline blocks are
+    blocked by the policy and no external script exists to execute.  Static
+    DOM / postMessage / WebSocket / Trusted-Types / framework-sink hints on
+    such a page describe dead code and must not be reported as live findings.
+    """
+    if not inline_scripts_blocked(headers=headers, html=html,
+                                  csp_header=csp_header):
+        return False
+    return not _EXTERNAL_SCRIPT_SRC_RE.search(html or "")
 
 
 def best_bypass(csp_header: str) -> dict | None:

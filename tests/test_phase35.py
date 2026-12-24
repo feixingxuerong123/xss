@@ -23,9 +23,23 @@ class TestStrictInline:
         h = "script-src 'self' 'unsafe-inline'"
         assert csp_mod.is_strict_inline(h) is False
 
-    def test_unsafe_eval_not_strict(self):
+    def test_unsafe_eval_alone_does_not_enable_inline_scripts(self):
+        # Phase 258: `unsafe-eval` lets an ALREADY-RUNNING script call eval();
+        # it does not make an injected inline <script>/on* handler executable.
+        # The policy is therefore strict-inline, and csp.analyze must not
+        # report it as bypassable by an inline <script>eval(...)</script>.
         h = "script-src 'self' 'unsafe-eval'"
+        assert csp_mod.is_strict_inline(h) is True
+        rep = csp_mod.analyze(h)
+        assert rep.bypassable is False
+        assert not any(b.get("type") == "eval" for b in rep.bypasses)
+
+    def test_unsafe_eval_with_unsafe_inline_is_bypassable(self):
+        h = "script-src 'self' 'unsafe-eval' 'unsafe-inline'"
         assert csp_mod.is_strict_inline(h) is False
+        rep = csp_mod.analyze(h)
+        assert rep.bypassable is True
+        assert any(b.get("type") == "eval" for b in rep.bypasses)
 
     def test_self_only_is_strict(self):
         assert csp_mod.is_strict_inline("script-src 'self'") is True

@@ -3895,3 +3895,55 @@ test_redteam 18991 / test_oob 8900、覆盖率门禁、`parser_utils` / `sandbox
 
 **未结项**:benchmark-full 仍无 `--strict-gate`/基线对比(CI benchmark-full 未在
 GitHub 真跑);密钥轮换 + git 历史清洗;106 commits 未 push。
+
+### Phase 258 — XSSMaze 控制例 FP 三类病根修复 (2026-12-24)
+
+**背景**:README 的 XSSMaze 表(2026-10-16 实测)server 群 TP913/FN100/FP13,
+13 条 FP 全在 27 个控制例上,其中 4 条 JSON/text `reflected/low` 是声明的计分
+口径差,其余 9 条(csp-bypass-level3/4、cspbypass-level3、dom-level10、
+nonce-level2、redirect-level1..4)是真实误报。本轮从靶源码核对控制页 HTML/CSP
+(web_fetch raw.githubusercontent hahwul/xssmaze, `redirect.cr`/`csp_bypass.cr`/
+`csp_bypass_xss.cr`/`dom.cr`/`html_nonce_xss.cr`/`json_xss.cr`/
+`realworld_xss.cr`),没有改判定去凑分。
+
+**修复(11 个源文件)**:
+- 跨文档重定向:`document_kind.is_cross_document_redirect` 比较 scheme/host/
+  port/path/query;`scanner_layers._scan_dom` 跟随 302 到另一文档后返回 `("", resp)`,
+  `scanner._scan_endpoint` / `async_scanner._scan_raw` 跳过落地页的 CSP、DOM、
+  页级高级层与 XS-Leaks,请求探针层仍打原 URL。同文档归一化(尾斜杠/参数顺序/
+  http→https 升级)不算跨文档。
+- CSP 感知:`csp.analyze` 仅在内联执行面存在(`elem_inline`/`attr_inline`)时把
+  `'unsafe-eval'` 记为 eval bypass;`script-src 'self' 'unsafe-eval'` 现在
+  `is_strict_inline=True`、`bypassable=False`。新增 `csp.inline_scripts_blocked`
+  (读 header+meta,全部 enforcing 策略任一阻断即阻断)与 `csp.page_js_inert`
+  (严格内联 + 无外部 `<script src>`)。`_scan_mutation` 严格内联直接不报;
+  `_scan_dom` 严格内联跳过静态 DOM hints,`trusted_types` 页内防护;
+  `run_page_layers` 对 postmessage/framework/websocket/trusted_types 用
+  `page_js_inert` 闸门;async `_scan_dom_async` 接收 `resp_headers` 做同一闸门。
+- DOM/clobber/WebSocket:`dom.py` 对 `<img>/<input>/<audio>/<video>/...` 等
+  非执行 `.src=` 元素跳过(iframe/script 保留),`_scan_dom` 丢掉无 source 的
+  裸 `dom_sink` 猜测;`dom_clobber` 在 `page_js_inert` 页面跳过且 JS 引用排除
+  `addEventListener` 等原生 API;`websocket_xss` 要求脚本内有 WebSocket 构造/
+  ws URL 才认 `.onmessage`/`.addEventListener('message')`,并排除 window/
+  document 等 receiver,修掉 `window.addEventListener('message')` 被当 WS。
+
+**新增/更新测试**:
+- 新增 `tests/test_xssmaze_control_fp.py`:本地 ThreadingHTTPServer(port 0)按
+  靶源码复刻 9 个非 XSS 控制例 + JSON/text 两个口径例 + landing `/`;parametrize
+  9 条断言零 findings;JSON/text 断言保留 `reflected/low`;async 路径对照
+  csp-level4/redirect-level1/dom-level10 为空。实测 **11 passed in 23.73s**。
+- 新增 `tests/test_phase258_control_fp_unit.py`:9 passed in 0.63s(csp/redirect/
+  dom img.src vs iframe.src/websocket 分类)。
+- 更新 `tests/test_phase35.py::test_unsafe_eval_alone_does_not_enable_inline_scripts`
+  (原 test 断言 unsafe-eval not strict 是旧误判;新增 unsafe-eval+unsafe-inline 可绕例)。
+- 相关回归批 39 文件 `tests/run_all_batched.py --quiet`: **39/39 green in 294s,
+  retried: none, skipped: 0**(日志 `benchmark/results/regression_logs/20261224-232533`);
+  `tests/test_xssmaze_control_fp.py` 单项 24.7s。
+
+**未做/诚实边界**:本机无 XSSMaze 镜像(Docker pull 超时),**未重跑真实
+XSSMaze 容器**,README 的 2026-10-16 数字不更新;按根因预期 9 条可消除、4 条
+JSON/text 口径差保留,但未复跑前不写成实测 13→4。100 条 server FN 分类、
+P2 性能、P0 密钥/历史均未动;未 push。
+
+**未结项**:XSSMaze 容器复跑确认(含 100 FN 分类);benchmark-full 仍无
+`--strict-gate`/基线对比;密钥轮换 + git 历史清洗;110 commits 未 push。

@@ -191,6 +191,10 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   `mutation_xss` / `dom_clobber` 在 `script-src 'self'` 这种内联被禁的页面上开 high；③ `csp_bypass`
   误判可绕。content-type 那 4 条我们报的是 `reflected / low`——**那是计分口径差**（靶：控制例上一切
   检出即 FP；本仓门：只按 high/medium/critical 计），不改判定去凑分。
+  **Phase 258（2026-12-24）已修掉上面三类病**：新增 `tests/test_xssmaze_control_fp.py`
+  用与靶源码同形的本地 fixture（控制页 HTML/CSP/302 对齐）跑 sync+async，9 个非 XSS
+  控制例全部零检出；JSON/text 口径例仍保留 `reflected/low`。真实 XSSMaze 容器复跑待做
+  （本机拉不到镜像），所以上表仍是 2026-10-16 的旧读数，不把“预期 13→4”写成实测。
 - **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
   而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
 - **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例

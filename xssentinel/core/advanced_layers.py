@@ -71,6 +71,7 @@ def run_page_layers(scanner, req, url: str, response_text: str | None = None,
     # (preferred path), we use it directly; otherwise we fetch it here.
     csp_header = ""
     content_type = ""
+    page_js_inert = False
     try:
         # Reuse the text we already have if the caller also passed a
         # response object via scanner state -- but advanced_layers only
@@ -87,6 +88,10 @@ def run_page_layers(scanner, req, url: str, response_text: str | None = None,
                  if hasattr(resp2, "headers") else {})
         _enf = csp_mod.policies(_hdrs, text)["enforcing"]
         csp_header = _enf[0] if _enf else ""
+        # Phase 258: strict-inline CSP + no external <script src> => every
+        # inline handler/flow on the page is dead code.  JS-execution layers
+        # below must not report speculative findings on such a page.
+        page_js_inert = csp_mod.page_js_inert(text, headers=_hdrs)
         # Phase 210b: the same header read settles "is this document code or
         # a page", which decides whether page-policy claims apply at all.
         # No extra request -- this is the GET the CSP check already does.
@@ -98,8 +103,9 @@ def run_page_layers(scanner, req, url: str, response_text: str | None = None,
                              if k.lower() == "content-type"), "")
     except Exception:
         pass
-    layer_guard.run_layer(scanner, "postmessage", _scan_postmessage, scanner,
-                          url, text)
+    if not page_js_inert:
+        layer_guard.run_layer(scanner, "postmessage", _scan_postmessage,
+                              scanner, url, text)
     layer_guard.run_layer(scanner, "prototype", _scan_prototype, scanner,
                           url, text)
     layer_guard.run_layer(scanner, "service_worker", _scan_service_worker,
@@ -107,16 +113,19 @@ def run_page_layers(scanner, req, url: str, response_text: str | None = None,
     layer_guard.run_layer(scanner, "worker", _scan_worker, scanner, url, text)
     layer_guard.run_layer(scanner, "redirect", _scan_redirect, scanner,
                           url, text)
-    layer_guard.run_layer(scanner, "framework", _scan_framework, scanner,
-                          url, text, content_type)
+    if not page_js_inert:
+        layer_guard.run_layer(scanner, "framework", _scan_framework, scanner,
+                              url, text, content_type)
     # Phase 26: new page-level detection layers.
     layer_guard.run_layer(scanner, "graphql", _scan_graphql, scanner, req,
                           url, text)
-    layer_guard.run_layer(scanner, "websocket", _scan_websocket, scanner,
-                          url, text)
+    if not page_js_inert:
+        layer_guard.run_layer(scanner, "websocket", _scan_websocket, scanner,
+                              url, text)
     # Phase 27-2: Trusted Types + CSP nonce reuse.
-    layer_guard.run_layer(scanner, "trusted_types", _scan_trusted_types,
-                          scanner, url, text, csp_header, content_type)
+    if not page_js_inert:
+        layer_guard.run_layer(scanner, "trusted_types", _scan_trusted_types,
+                              scanner, url, text, csp_header, content_type)
     layer_guard.run_layer(scanner, "csp_nonce", _scan_csp_nonce,
                           scanner, url, text, csp_header)
     # Phase 27-3: Cookie tossing XSS + SRI bypass.

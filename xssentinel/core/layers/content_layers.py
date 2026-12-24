@@ -110,6 +110,12 @@ def _scan_trusted_types(scanner, url: str, html: str, csp_header: str = "",
         # A page that only NAMES them in body text (a vulnerability catalog, an
         # admin UI, our own report) is not a page that uses them.
         html = code_projection(html)
+        # Phase 258: strict-inline CSP + no external script => every inline
+        # sink/taint flow on the page is dead code.  Do not report
+        # trusted_types_taint_flow / trusted_types_no_policy on XSSMaze
+        # csp-bypass-level3/4 and cspbypass-level3 controls.
+        if csp_mod.page_js_inert(html, csp_header=csp_header):
+            return
     try:
         result = tt_mod.analyze_page(html, csp_header)
         if not result["violations"]:

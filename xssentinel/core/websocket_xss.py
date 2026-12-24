@@ -72,6 +72,34 @@ ONMESSAGE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Receivers that own generic window/postMessage listeners, not a WebSocket.
+# Phase 258: XSSMaze csp-bypass-level4's control has
+# ``window.addEventListener('message', ...)``; the old bare ONMESSAGE_RE
+# counted it as a WebSocket handler and reported ``websocket_xss`` (capped to
+# medium without browser evidence).  A receiver is accepted unless it is one
+# of these globals; the script must also contain a WebSocket constructor or a
+# ws:// / wss:// URL.
+_NON_WS_RECEIVERS = frozenset({
+    "window", "document", "self", "globalthis", "global", "navigator",
+    "worker", "serviceworker", "port", "broadcastchannel",
+})
+
+
+def _listener_receiver(text: str, pos: int) -> str:
+    """Identifier immediately before the ``.onmessage`` / ``.addEventListener``
+    match at ``pos`` (lower-cased, whitespace removed)."""
+    prefix = text[max(0, pos - 80):pos]
+    m = re.search(r'([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*$',
+                  prefix)
+    if not m:
+        return ""
+    return re.sub(r'\s+', '', m.group(1)).lower()
+
+
+def _is_ws_receiver(text: str, pos: int) -> bool:
+    recv = _listener_receiver(text, pos)
+    return bool(recv) and recv not in _NON_WS_RECEIVERS
+
 # References to ``event.data`` / ``e.data`` / ``msg.data`` / ``evt.data``
 # inside a message handler.
 DATA_REF_RE = re.compile(
@@ -190,6 +218,10 @@ def find_websocket_handlers(html_or_js: str) -> list[dict]:
             ws_urls.append(m.group(0))
 
         for lm in ONMESSAGE_RE.finditer(script):
+            # Without any WebSocket evidence in this script the listener is a
+            # generic window/postMessage handler, not a WebSocket handler.
+            if not ws_urls or not _is_ws_receiver(script, lm.start()):
+                continue
             start = max(0, lm.start() - 40)
             end = min(len(script), lm.end() + 600)
             snippet = script[start:end]
@@ -248,7 +280,8 @@ def detect_websocket_usage(html: str | None) -> dict:
         }
 
     ctor_count = len(WEBSOCKET_CTOR_RE.findall(html))
-    handler_count = len(ONMESSAGE_RE.findall(html))
+    handler_count = sum(1 for m in ONMESSAGE_RE.finditer(html)
+                        if _is_ws_receiver(html, m.start()))
 
     ws_urls: list[str] = []
     seen: set[str] = set()

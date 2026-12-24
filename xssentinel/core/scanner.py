@@ -37,6 +37,7 @@ from . import dom_clobber as clobber_mod  # noqa: F401  (Mixin 运行时引用:s
 from . import template as tpl_mod  # noqa: F401  (Mixin 运行时引用:scanner 由 Mixin 组合,静态分析看不见)
 from . import jsonp as jsonp_mod  # noqa: F401  (Mixin 运行时引用:scanner 由 Mixin 组合,静态分析看不见)
 from . import csp as csp_mod
+from . import document_kind as doc_kind_mod
 from . import polyglot as poly_mod  # noqa: F401  (Mixin 运行时引用:scanner 由 Mixin 组合,静态分析看不见)
 from . import bypass as bypass_mod
 # Phase 13: advanced payload engineering.
@@ -524,6 +525,14 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
             except Exception:
                 pass
         page_text, page_resp = self._scan_dom(req, page_url)
+        # Phase 258: if the GET followed a redirect to a different document,
+        # the response/header layers would otherwise describe the DESTINATION
+        # page under this endpoint's URL.  Skip the destination-derived page
+        # layers; request-probing layers below still target the original URL.
+        redirected_doc = bool(
+            page_resp is not None
+            and doc_kind_mod.is_cross_document_redirect(
+                page_url, getattr(page_resp, "url", "") or ""))
         # L7 Advanced detection layers (Phase 1+):
         #   - JSONP callback injection (probes common callback param names).
         #   - CSP analysis (parses Content-Security-Policy header, reports
@@ -533,11 +542,12 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
         #   - mXSS / DOM clobber / template SSTI are tied to reflection, so
         #     they run inside _scan_param when a marker is reflected.
         self._scan_jsonp(req, url, method, params, data)
-        self._scan_csp(req, url, resp=page_resp)
+        if not redirected_doc:
+            self._scan_csp(req, url, resp=page_resp)
         # Phase 51: target-level CORS audit (once per origin, two probes).
         self._scan_cors(req, url)
         # Phase 53: XS-Leaks surface audit (opt-in, reuses page_resp).
-        if str(method).upper() == "GET":
+        if str(method).upper() == "GET" and not redirected_doc:
             self._scan_xsleak_audit(url, resp=page_resp)
         # L8 Modern XSS vectors (Phase 9-11): postMessage, prototype
         # pollution, service worker, web worker, open redirect, framework
@@ -550,7 +560,7 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
                 # re-fetching the same page 6 times.  Reuse the HTML
                 # already fetched by _scan_dom above (one GET per endpoint
                 # instead of two).
-                if not page_text:
+                if page_resp is None:
                     try:
                         page_resp = req.get(page_url)
                         self._bump()
@@ -561,8 +571,9 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
                 # creation so finding URLs stay clean, but pass params
                 # separately so layers like import_map can detect
                 # user-controlled reflection.
-                advanced_layers.run_page_layers(self, req, url, page_text,
-                                                params=params)
+                if not redirected_doc:
+                    advanced_layers.run_page_layers(self, req, url, page_text,
+                                                    params=params)
                 advanced_layers.run_request_layers(self, req, url, method,
                                                     params, data)
             except Exception as e:
