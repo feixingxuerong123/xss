@@ -137,6 +137,7 @@ def _analyze(page: str):
         return dom_engine.DynamicDomAnalyzer(timeout=20).analyze(url, marker=_MARKER)
     finally:
         srv.shutdown()
+        srv.server_close()
 
 
 def _executed_sinks(hits) -> list:

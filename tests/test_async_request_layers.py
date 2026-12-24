@@ -116,6 +116,7 @@ class TestAsyncRequestLayers:
                     "a high claim must carry a checkable basis"
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_request_layers_coverage_touched(self):
         if not loopback_healthy():
@@ -178,6 +179,7 @@ class TestAsyncRequestLayers:
             assert captured["args"][0] is req, "shim got no sync Requester"
         finally:
             srv.shutdown()
+            srv.server_close()
 
     @pytest.mark.skipif(not SOCKETPAIR_OK,
                         reason="needs loopback (moved down from the file-level gate)")

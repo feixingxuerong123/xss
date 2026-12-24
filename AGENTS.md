@@ -3760,3 +3760,53 @@ setuptools 收进 wheel —— 验证“wheel 里没有秘密”必须在干净�
 ② CI 的“全量/完整”声明必须核对 install 步骤,缺少 `headless` extra 或 Chromium 二进制
 时测试会 skip 而非红;③ 门禁摘要不写 retry,flaky 就被写成 208/208 green;
 ④ 只测 README 里的 `--help` 不测 `--version`,基本 CLI 契约可以长期坏着;
+
+### Phase 255 — 测试 socket 清理债 + 两个零直接测试模块补测 (2026-12-24)
+
+**socket 清理债**:
+- 审计 `tests/test_*.py` 的 `.shutdown()` / `.server_close()` 配对;44 个文件共补
+  **91 处**紧邻 `server_close()`;另有 7 处 `StdlibServer` 包装类
+  (`test_p27_api.py` 3、`test_api_ai_report.py` 4)的 `shutdown()` 已在内部调用
+  `_httpd.shutdown() + server_close()`,不重复关闭,在行尾标
+  `# socket-closed-by-wrapper: StdlibServer closes its socket`。
+- 新静态门 `tests/test_socket_close_hygiene.py` 2 例:扫所有 `test_*.py`,
+  每条 `<var>.shutdown()` 后两行非空非注释内必须有同 var `.server_close()`
+  (wrapper 标注豁免);带合成坏/好样本自检。
+- `tests/test_benchmark_fp.py` 的模块级 `benchmark_server` 从固定端口 18877 改为
+  绑定 `port=0` 再读 `server.server_address[1]`,并发/残留进程不再撞端口。
+- 复验(全部本机单文件/分批独立进程):
+  - 单独跑:passive_proxy **50 passed/30.7s**、auth **22/4.9s**、spa_write_faces
+    **11/14.0s**、async_pipeline **15/12.6s**、csp_nonce_async_parity **3/3.7s**、
+    p27_api **87/48.2s**、api_ai_report **26/23.3s**、spa_stored_persistence
+    **3/11.4s**、second_order_browser_view **3/4.9s**、vuln_server_concurrency
+    **6/4.9s**、stored_e2e_acceptance **3 skipped(opt-in)**;
+    benchmark_fp 单例 `test_no_false_positive[neg-url-03]` **1 passed/0.9s**(仅验证
+    port 0 夹具,未重跑整文件)。
+  - 其余 32 个改动文件:`tests/run_all_batched.py ... --quiet` →
+    **32/32 files green in 945s**、`failures: none`、`retried: none`、
+    `test_auth_sink_gate.py` 3 skipped(whole file,opt-in);slowest:
+    test_dom_sink_matrix 168.8s、test_phase215_crawl_mined_layers 168.5s、
+    test_phase214_crawl_page_layers 104.3s。
+  - 新三文件:`test_import_map_xss.py`(14)+`test_mxss_verify.py`(11)+
+    `test_socket_close_hygiene.py`(2)= **27 passed in 0.54s**;`ruff check .` → All checks passed。
+  - **未重跑全量 208 文件门禁**;44 个改动测试文件已全量覆盖(除 benchmark_fp 仅单例)。
+
+**`mxss_verify.marker_in_exec_context` 静态回退路径修复**:
+- 此前全仓测试对该模块零直接引用;新测 `tests/test_mxss_verify.py` 写测试即抓到真 bug:
+  旧 URI 正则 `[^"'>]*` 排除单双引号,导致 `href="javascript:alert('__MXSS__')"`
+  (带引号 marker 的实际 payload)永不命中;且 free-form regex 会把
+  `alt="x onerror=..."` 文本当成 live handler。已改为标签+属性 tokenizer
+  (`_ATTR_RE` / `_URI_ATTRS`),与 `verifier._marker_in_exec_context` 语义对齐;
+  新增 alt 内嵌 handler、`data-href` 两个回归断言。该模块目前仅被 `sandbox.py`
+  注释提及、无生产调用点(扫描器逻辑本轮未改)。
+
+**`import_map_xss` 补测**:
+- 新测 `tests/test_import_map_xss.py` 14 例:无 map/None、同源与相对条目、http
+  不安全源、跨源(http 同时命中两检查)、scopes 仅记 insecure_origins、坏 JSON /
+  非 dict JSON、多 map、map 在 module 之后、URL query / extra_markers dict+list
+  反射、短 marker 忽略、`build_poc_html` 三形态。
+
+**未结项(与 Phase 254 相同优先队列)**:benchmark-full strict-gate/基线、
+socket 清理债已清 91 处 + 7 处 wrapper 豁免,新静态门锁死、固定端口 test_fixes 8899 /
+test_redteam 18991 / test_oob 8900、覆盖率门禁、`parser_utils` / `sandbox_common` /
+`sandbox_parser` 三个模块仍无直接测试、密钥轮换与 git 历史清洗、104 commits 未 push。

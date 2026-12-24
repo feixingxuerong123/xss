@@ -115,6 +115,7 @@ class TestAuthSinkGate:
                  f"{[f.get('evidence_class') for f in dd]}")
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_unseeded_scan_stays_silent_on_dom_dynamic(self):
         """Counter-proof: without the seed the page renders the anonymous
@@ -132,3 +133,4 @@ class TestAuthSinkGate:
                 "model a post-login shape")
         finally:
             srv.shutdown()
+            srv.server_close()

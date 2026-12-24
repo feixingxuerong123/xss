@@ -54,3 +54,4 @@ def test_async_dom_dynamic_confirmed_live():
         assert dyn[0]["headless"]["confirmed"] is True
     finally:
         server.shutdown()
+        server.server_close()

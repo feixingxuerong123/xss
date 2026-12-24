@@ -153,3 +153,4 @@ def test_async_cli_poc_replays_credentials():
             f"session header missing from async PoCs: {curls[:1]}")
     finally:
         srv.shutdown()
+        srv.server_close()

@@ -90,6 +90,7 @@ class TestSessionManagerUnits:
             assert not mgr.logged_in
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_looks_logged_out_401(self):
         class _Resp:
@@ -166,6 +167,7 @@ class TestSessionManagerUnits:
             assert state["authed"]
         finally:
             srv.shutdown()
+            srv.server_close()
 
 
 class TestCliAuthWiring:
@@ -289,6 +291,7 @@ class TestOAuthRefresh:
             assert served["count"] == 1
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_keep_alive_refreshes_when_stale(self):
         if not loopback_healthy():
@@ -305,6 +308,7 @@ class TestOAuthRefresh:
             assert req.session.headers["Authorization"] == "Bearer new-access"
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_keep_alive_noop_when_fresh(self):
         srv, served = self._token_server()
@@ -319,6 +323,7 @@ class TestOAuthRefresh:
             assert served["count"] == 0, "fresh session must not refresh"
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_keep_alive_detects_loss_and_reauths(self):
         """Target answers 401 -> session is dead -> re-login happens."""
@@ -362,6 +367,7 @@ class TestOAuthRefresh:
             assert state["authed"]
         finally:
             srv.shutdown()
+            srv.server_close()
 
 
 class TestMidScanReauth:
@@ -445,6 +451,7 @@ class TestMidScanReauth:
             assert state["authed"]
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_hook_propagates_to_clones(self):
         """Worker-thread clones own separate sessions; after a re-auth the
@@ -471,3 +478,4 @@ class TestMidScanReauth:
                 f"clone lost the re-authenticated session: {statuses}"
         finally:
             srv.shutdown()
+            srv.server_close()

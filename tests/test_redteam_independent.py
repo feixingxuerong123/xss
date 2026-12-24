@@ -220,6 +220,7 @@ class TestIndependentTarget(unittest.TestCase):
     def tearDownClass(cls):
         try:
             cls._srv.shutdown()
+            cls._srv.server_close()
         except Exception:
             pass
 

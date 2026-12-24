@@ -59,6 +59,7 @@ class TestMarkerFuzzCli:
             out = capsys.readouterr().out
         finally:
             srv.shutdown()
+            srv.server_close()
         assert rc == 0
         assert "marker-fuzz" in out
         assert "confirmed" in out
@@ -77,6 +78,7 @@ class TestMarkerFuzzCli:
             err = capsys.readouterr().err
         finally:
             srv.shutdown()
+            srv.server_close()
         assert rc == 1
         assert "not found in --fuzz-body" in err
 

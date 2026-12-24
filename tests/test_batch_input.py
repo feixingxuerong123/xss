@@ -112,6 +112,7 @@ def live_server():
     t.start()
     yield f"http://127.0.0.1:{port}"
     srv.shutdown()
+    srv.server_close()
 
 
 def _run_cli(args, stdin_text=None, timeout=120):

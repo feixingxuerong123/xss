@@ -387,4 +387,5 @@ def test_browser_actually_behaves_the_way_we_now_judge(shape, expect_dialog):
             br.close()
     finally:
         srv.shutdown()
+        srv.server_close()
     assert (TOKEN in " ".join(fired)) is expect_dialog, (shape, fired)

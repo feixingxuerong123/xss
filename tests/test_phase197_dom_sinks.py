@@ -103,5 +103,6 @@ def test_dom_engine_reports_a_namespaced_handler_hit():
             url, marker=marker)
     finally:
         srv.shutdown()
+        srv.server_close()
     sinks = [str(h.get("sink") if isinstance(h, dict) else h) for h in hits]
     assert any("setAttributeNS" in s for s in sinks), (sinks, hits)

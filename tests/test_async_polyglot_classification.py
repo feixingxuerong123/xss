@@ -107,6 +107,7 @@ def test_polyglot_hit_is_classified_like_sync():
         a_finds = _async_findings(base, "/r/url03")
     finally:
         srv.shutdown()
+        srv.server_close()
 
     assert s_finds, "sync reported nothing on /r/url03 -- fixture changed?"
     assert a_finds, "async reported nothing on /r/url03 -- fixture changed?"
@@ -129,6 +130,7 @@ def test_plain_reflected_hit_is_still_high():
         a_finds = _async_findings(base, "/r/elem01")
     finally:
         srv.shutdown()
+        srv.server_close()
 
     reflected = [f for f in a_finds if f.get("type") == "reflected"]
     assert reflected, (

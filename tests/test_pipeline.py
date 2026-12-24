@@ -35,6 +35,7 @@ def range_base():
     srv = start_range2(8896)
     yield f"http://127.0.0.1:{srv.server_port}"
     srv.shutdown()
+    srv.server_close()
 
 
 def _scan(base: str, path: str, param: str = "q", **kw) -> Scanner:

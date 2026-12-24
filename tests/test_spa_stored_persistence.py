@@ -141,6 +141,7 @@ class TestStoredPersistenceAcrossPages:
             assert "/view" in (f.get("proof") or {}).get("view_url", ""), f
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_escaping_viewer_yields_nothing(self):
         """Counter-proof: extra viewer pages must not manufacture findings.
@@ -158,6 +159,7 @@ class TestStoredPersistenceAcrossPages:
                 f"{[f.data for f in stored][:1]}")
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_without_viewer_candidates_no_high_confidence(self):
         """The self-view downgrade stands when nobody else is asked: the
@@ -175,3 +177,4 @@ class TestStoredPersistenceAcrossPages:
                         f"viewer page: {f.data}")
         finally:
             srv.shutdown()
+            srv.server_close()

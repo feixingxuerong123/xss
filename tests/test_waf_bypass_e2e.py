@@ -112,6 +112,7 @@ def test_waf_detected_and_bypassed():
             f"finding payload is a naive shape the fake WAF 403s: {won!r}")
     finally:
         srv.shutdown()
+        srv.server_close()
 
 
 def test_no_waf_plain_target_still_works():
@@ -139,3 +140,4 @@ def test_no_waf_plain_target_still_works():
         assert sc.findings, "plain (non-WAF) target regressed"
     finally:
         srv.shutdown()
+        srv.server_close()

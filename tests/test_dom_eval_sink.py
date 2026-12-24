@@ -93,6 +93,7 @@ def test_safe_page_that_writes_through_textcontent_stays_clean():
             f"a safe page must not be confirmed: {bad}")
     finally:
         srv.shutdown()
+        srv.server_close()
 
 
 @pytest.mark.skipif(not _HAS_PW, reason="Playwright not installed")
@@ -125,3 +126,4 @@ def test_eval_sink_is_confirmed_live():
             f"the browser did not confirm the eval sink: {sorted(types)}")
     finally:
         srv.shutdown()
+        srv.server_close()

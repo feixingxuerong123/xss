@@ -145,32 +145,42 @@ _SERIALIZED_READBACK_JS = r"""
 """
 
 
+_URI_ATTRS = frozenset(["href", "src", "xlink:href", "formaction", "action"])
+_ATTR_RE = re.compile(
+    r'([a-zA-Z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))')
+
+
 def marker_in_exec_context(html: str, marker: str) -> bool:
     """String-level heuristic used by the static fallback path.
 
     (The real browser path uses the DOM-level scan in _SERIALIZED_READBACK_JS;
     this pure helper remains for callers without Playwright.)
+
+    Phase 255: parse attributes inside real tags instead of running a
+    free-form regex over the whole document.  The old URI pattern excluded
+    quotes, so ``href="javascript:alert('MARK')"`` (quoted marker argument,
+    i.e. every real payload) never matched; it also counted ``onerror=`` text
+    inside another attribute's value as a live handler.
     """
     if not html or not marker:
         return False
-    esc = re.escape(marker)
     # 1. inside a real (unescaped) <script> block
     for m in re.finditer(r"<script\b[^>]*>(.*?)</script>",
                          html, re.IGNORECASE | re.DOTALL):
-        if re.search(esc, m.group(1)):
+        if marker in m.group(1):
             return True
-    # 2. on*="..." handler attribute that actually CONTAINS the marker
-    for m in re.finditer(
-            r"\bon\w+\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))",
-            html, re.IGNORECASE):
-        val = m.group(1) or m.group(2) or m.group(3) or ""
-        if marker in val:
-            return True
-    # 3. javascript: URI carrying the marker (href/src/xlink:href/formaction
-    #    and bare javascript: occurrences with an attribute boundary).
-    if re.search(r"(?:href|src|xlink:href|formaction|action)\s*=\s*"
-                 r"[\"']?\s*javascript:[^\"'>]*" + esc, html, re.I):
-        return True
+    # 2. real attributes of real tags: on* handlers and javascript: URIs.
+    for tag in re.finditer(r"<\s*[a-zA-Z][^>]*>", html):
+        for m in _ATTR_RE.finditer(tag.group(0)):
+            name = m.group(1).lower()
+            val = next((g for g in m.groups()[1:] if g is not None), "") or ""
+            if marker not in val:
+                continue
+            if name.startswith("on"):
+                return True
+            if (name in _URI_ATTRS
+                    and val.strip().lower().startswith("javascript:")):
+                return True
     return False
 
 

@@ -120,6 +120,7 @@ def test_second_client_served_while_keepalive_held():
         if holder is not None:
             holder.close()
         server.shutdown()
+        server.server_close()
 
 
 def test_single_thread_server_still_starves_mutation_control():
@@ -145,6 +146,7 @@ def test_single_thread_server_still_starves_mutation_control():
         if holder is not None:
             holder.close()
         server.shutdown()
+        server.server_close()
 
 
 # ---------------------------------------------------------------------------
@@ -175,6 +177,7 @@ def test_request_handling_runs_under_side_channel_lock(monkeypatch):
         conn.close()
     finally:
         server.shutdown()
+        server.server_close()
     assert seen.get("locked") is True, (
         "handler ran WITHOUT _SIDE_CHANNEL_LOCK held: concurrent requests "
         "would cross-contaminate _LAST_QUERY (ua/raw_body/cookie_theme)")
@@ -237,6 +240,7 @@ def test_concurrent_distinct_ua_no_cross_talk():
                 f"{body[:120]!r} -- side channel crossed under concurrency")
     finally:
         server.shutdown()
+        server.server_close()
 
 
 # ---------------------------------------------------------------------------

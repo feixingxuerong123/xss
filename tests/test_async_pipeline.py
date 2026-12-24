@@ -285,6 +285,7 @@ class TestAsyncUploadParity:
             assert up[0]["param"] == "file[filename]"
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_async_upload_content_confirms_stored_upload(self):
         """Phase 90 (P2): weaponised file CONTENT -- the upload response
@@ -368,6 +369,7 @@ class TestAsyncUploadParity:
             assert "xssupc_" in stored[0]["payload"]
         finally:
             srv.shutdown()
+            srv.server_close()
 
 
 class TestAsyncCspParity:
@@ -415,6 +417,7 @@ class TestAsyncCspParity:
             assert csp[0]["severity"] == "medium"
         finally:
             srv.shutdown()
+            srv.server_close()
 
 
 class TestAsyncPageLayerParity:
@@ -465,6 +468,7 @@ class TestAsyncPageLayerParity:
             assert "postmessage_xss" in types, sorted(types)
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_shim_exposes_coverage(self):
         # The page layers touch scanner.coverage on every call; without it

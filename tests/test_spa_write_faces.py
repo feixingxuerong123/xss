@@ -162,6 +162,7 @@ class TestWriteFaceDiscovery:
                 f"the fixture never received the POST: {seen}"
         finally:
             srv.shutdown()
+            srv.server_close()
             dem.shutdown_thread_browser()
 
     def test_deny_listed_button_is_never_clicked(self):
@@ -181,6 +182,7 @@ class TestWriteFaceDiscovery:
                 f"the deny-listed Delete button was clicked: {seen}")
         finally:
             srv.shutdown()
+            srv.server_close()
             dem.shutdown_thread_browser()
 
     def test_icon_only_button_is_never_clicked(self):
@@ -202,6 +204,7 @@ class TestWriteFaceDiscovery:
                 f"an icon-only button was clicked: {seen}")
         finally:
             srv.shutdown()
+            srv.server_close()
             dem.shutdown_thread_browser()
 
     def test_material_ligature_button_is_still_clicked(self):
@@ -222,6 +225,7 @@ class TestWriteFaceDiscovery:
             assert faces[0]["field"] == "msg", faces
         finally:
             srv.shutdown()
+            srv.server_close()
             dem.shutdown_thread_browser()
 
     def test_harvest_without_the_flag_touches_nothing(self):
@@ -239,6 +243,7 @@ class TestWriteFaceDiscovery:
                 f"{seen}")
         finally:
             srv.shutdown()
+            srv.server_close()
             dem.shutdown_thread_browser()
 
 
@@ -297,4 +302,5 @@ class TestNamesHarvest:
                 "framework-generated ids are wordlist noise: " + str(names))
         finally:
             srv.shutdown()
+            srv.server_close()
             dem.shutdown_thread_browser()

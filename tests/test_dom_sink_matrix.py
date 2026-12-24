@@ -100,6 +100,7 @@ def sink_server():
         yield urls
     finally:
         srv.shutdown()
+        srv.server_close()
 
 
 @pytest.mark.parametrize("shape", REQUIRED)

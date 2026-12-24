@@ -149,6 +149,7 @@ def lab():
     time.sleep(0.2)
     yield f"http://127.0.0.1:{port}"
     srv.shutdown()
+    srv.server_close()
 
 
 def _analyze(url):

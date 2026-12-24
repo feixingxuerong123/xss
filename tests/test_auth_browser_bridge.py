@@ -92,6 +92,7 @@ class TestVerifyHeadlessSeedsLocalStorage:
             assert res.get("confirmed") is True, res
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_no_seed_stays_unconfirmed(self):
         """Counter-proof: without the seed the page renders anonymously and
@@ -112,6 +113,7 @@ class TestVerifyHeadlessSeedsLocalStorage:
             assert res.get("confirmed") is not True, res
         finally:
             srv.shutdown()
+            srv.server_close()
 
 
 class TestCliWiring:

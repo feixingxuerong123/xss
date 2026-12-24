@@ -162,6 +162,7 @@ class TestLateHeaderReflectionIsConfirmed:
                 f"confirmed; header findings were {params}")
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_async_late_header_reflection(self):
         if not loopback_healthy():
@@ -192,3 +193,4 @@ class TestLateHeaderReflectionIsConfirmed:
                 f"finds; header findings were {params}")
         finally:
             srv.shutdown()
+            srv.server_close()

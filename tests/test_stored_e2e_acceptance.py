@@ -169,6 +169,7 @@ class TestStoredPipelineEndToEnd:
                 f"the finding is not browser-confirmed: {f.get('headless')}")
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_without_discovery_nothing_is_confirmed(self):
         """Route knowledge is what makes the stored confirmation reachable:
@@ -201,6 +202,7 @@ class TestStoredPipelineEndToEnd:
                 "are not what makes it reachable after all")
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_without_the_auth_seed_nothing_is_confirmed(self):
         """The sink is post-login: drop the localStorage seed and the
@@ -225,3 +227,4 @@ class TestStoredPipelineEndToEnd:
                 "browser")
         finally:
             srv.shutdown()
+            srv.server_close()

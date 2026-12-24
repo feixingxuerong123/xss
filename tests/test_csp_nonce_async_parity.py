@@ -85,6 +85,7 @@ def test_async_detects_csp_nonce_leak():
             f"{[f.data.get('payload') for f in findings]}")
     finally:
         srv.shutdown()
+        srv.server_close()
 
 
 @pytest.mark.skipif(not SOCKETPAIR_OK,
@@ -124,6 +125,7 @@ def test_host_loop_is_not_hijacked_by_scanner_construction():
         assert findings, "host-loop scenario must still detect the leak"
     finally:
         srv.shutdown()
+        srv.server_close()
 
 
 @pytest.mark.skipif(not SOCKETPAIR_OK,
@@ -187,3 +189,4 @@ def test_async_csp_nonce_uses_probe_response_not_last_variant():
             "marker-reflection snapshot")
     finally:
         srv.shutdown()
+        srv.server_close()

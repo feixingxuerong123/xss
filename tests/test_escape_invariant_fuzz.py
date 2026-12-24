@@ -55,6 +55,7 @@ def fuzz_server():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{port}"
     server.shutdown()
+    server.server_close()
 
 
 def _scan(base: str, ctx: str, esc: str = "html", sink: str = "none"):

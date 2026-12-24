@@ -155,6 +155,7 @@ class TestSecondOrderBrowserView:
             assert hit.get("evidence_class") == "browser-executed", hit
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_html_only_path_is_blind_to_an_spa_viewer(self):
         """The counter-proof that this phase is load-bearing: without
@@ -170,6 +171,7 @@ class TestSecondOrderBrowserView:
                 "spot is not where we thought")
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_escaping_viewer_produces_no_finding(self):
         """Delivery is not execution: the token renders into the DOM as
@@ -183,3 +185,4 @@ class TestSecondOrderBrowserView:
                 "an escaping SPA viewer produced a second-order finding")
         finally:
             srv.shutdown()
+            srv.server_close()

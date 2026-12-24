@@ -78,6 +78,7 @@ def _roundtrip(server_path, view_path, payload):
             "utf-8", "replace")
     finally:
         srv.shutdown()
+        srv.server_close()
 
 
 def test_stored_write_then_view_renders_raw():

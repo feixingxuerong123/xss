@@ -64,6 +64,7 @@ def fixture_server():
     time.sleep(0.2)
     yield f"http://127.0.0.1:{srv.server_address[1]}"
     srv.shutdown()
+    srv.server_close()
 
 
 # ---------------------------------------------------------------------------

@@ -161,6 +161,7 @@ class TestBrowserRenderedViewer:
             assert stored[0].get("confidence") == "high", stored[0]
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_html_only_path_is_blind_to_an_spa_viewer(self):
         """The counter-proof that this phase is load-bearing: the same
@@ -176,6 +177,7 @@ class TestBrowserRenderedViewer:
                 "spot this phase closes is not where we thought it was")
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_render_count_is_bounded_by_views_not_by_payloads(self):
         """Phase 245: the browser arm used to render per (variant, view) --
@@ -221,6 +223,7 @@ class TestBrowserRenderedViewer:
                 "arm is scaling with the payload matrix again")
         finally:
             srv.shutdown()
+            srv.server_close()
             dem.shutdown_thread_browser()
 
     def test_escaping_spa_viewer_produces_no_finding(self):
@@ -235,3 +238,4 @@ class TestBrowserRenderedViewer:
                 "an escaping SPA viewer produced a stored finding")
         finally:
             srv.shutdown()
+            srv.server_close()

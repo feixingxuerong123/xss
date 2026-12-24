@@ -187,7 +187,7 @@ def api_server():
     server = StdlibServer(host="127.0.0.1", port=0)
     server.start_in_thread()
     yield server
-    server.shutdown()
+    server.shutdown()  # socket-closed-by-wrapper: StdlibServer closes its socket
 
 
 @pytest.fixture
@@ -197,7 +197,7 @@ def api_server_ai(tmp_path, mock_llm):
                           ai_config=_write_pool(tmp_path, mock_llm))
     server.start_in_thread()
     yield server
-    server.shutdown()
+    server.shutdown()  # socket-closed-by-wrapper: StdlibServer closes its socket
 
 
 def _a_finding(sev="high", url="http://t.local/search?q=x"):
@@ -589,7 +589,7 @@ class TestScanTimeGeneration:
             assert status == 200
             assert '<section class="ai-report"' in page
         finally:
-            server.shutdown()
+            server.shutdown()  # socket-closed-by-wrapper: StdlibServer closes its socket
             lab.stop()
 
     def test_plain_scan_makes_no_model_call(self, tmp_path, mock_llm):
@@ -615,5 +615,5 @@ class TestScanTimeGeneration:
             assert job._ai_report is None
             assert mock_llm.calls == []
         finally:
-            server.shutdown()
+            server.shutdown()  # socket-closed-by-wrapper: StdlibServer closes its socket
             lab.stop()

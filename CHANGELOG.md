@@ -7,6 +7,12 @@
 
 ### Added
 
+- **Phase 255 测试补测**:新增 `tests/test_import_map_xss.py` 14 例(Import Map 静态
+  分析:http 源、跨源、坏 JSON、多 map、module 后置、URL/extra_markers 反射、
+  PoC 形态)、`tests/test_mxss_verify.py` 11 例(向量语料契约、静态执行上下文判定、
+  event-loop/无浏览器降级、verify_vector_set 接线)、
+  `tests/test_socket_close_hygiene.py` 2 例(扫描全部测试的 shutdown/server_close
+  配对并带合成样本自检)。
 - **测试契约与报告护栏(Phase 254)**:`tests/test_packaging_hygiene.py` 4 例(git 跟踪文件
   密钥形状扫描、example 模板仅占位符、`package-data` 显式白名单、残留 `build/lib` 不得
   含 live 配置);`tests/test_cli_contract.py` 3 例(`--version` / `--help` / 未知参数退出
@@ -88,6 +94,19 @@
 
 ### Fixed
 
+- **测试监听 socket 清理债与零直接测试模块(Phase 255)**:
+  ① 44 个测试文件中 91 处 `.shutdown()` 后补上紧邻的 `.server_close()`;7 处
+  `StdlibServer` 包装类(shutdown 内部已关闭 httpd)以 `# socket-closed-by-wrapper`
+  显式豁免;`test_benchmark_fp.py` 模块夹具由固定 18877 改为 port 0 绑定;
+  ② `mxss_verify.marker_in_exec_context` 静态回退改用标签+属性 tokenizer:修掉旧
+  URI 正则因排除引号导致 `href="javascript:alert('MARK')"` 永不命中的假阴性，以及
+  把 `alt="x onerror=..."` 文本误判为 live handler 的假阳性;与
+  `verifier._marker_in_exec_context` 语义对齐。复验:新 3 文件 27 passed;
+  32 个改动测试文件 batched 复验 `32/32 green in 945s`、`retried: none`、
+  test_auth_sink_gate.py 3 skipped(opt-in);另 11 个高债务文件单独复验通过
+  (passive_proxy 50、auth 22、spa_write_faces 11、async_pipeline 15、
+  csp_nonce_async_parity 3、p27_api 87、api_ai_report 26、spa_stored_persistence 3、
+  second_order_browser_view 3、vuln_server_concurrency 6、stored_e2e 3 skipped)。
 - **测试基建去 CDN/端口/backlog 抖动(Phase 253,无扫描器代码改动)**:
   ① `benchmark/server.py` 的 `/dom/jquery-html` 原先从 `code.jquery.com` 拉 jQuery,CDN
   到达时刻会让 `DynamicDomAnalyzer.analyze()` 的 probe 命中数变化(2026-12-24 全量门禁

@@ -385,7 +385,7 @@ def api_server():
     server = StdlibServer(host="127.0.0.1", port=0)
     server.start_in_thread()
     yield server
-    server.shutdown()
+    server.shutdown()  # socket-closed-by-wrapper: StdlibServer closes its socket
 
 
 @pytest.fixture
@@ -397,7 +397,7 @@ def api_server_with_cors():
     )
     server.start_in_thread()
     yield server
-    server.shutdown()
+    server.shutdown()  # socket-closed-by-wrapper: StdlibServer closes its socket
 
 
 @pytest.fixture
@@ -406,7 +406,7 @@ def api_server_with_key():
     server = StdlibServer(host="127.0.0.1", port=0, api_key="secret123")
     server.start_in_thread()
     yield server
-    server.shutdown()
+    server.shutdown()  # socket-closed-by-wrapper: StdlibServer closes its socket
 
 
 class TestHealthEndpoint:

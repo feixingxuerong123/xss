@@ -152,5 +152,6 @@ def test_real_http_path(tmp_path):
         urls = sitemap_to_urls(f"{host}/sitemap.xml", timeout=5)
     finally:
         srv.shutdown()
+        srv.server_close()
     # child1 expands; the dead child contributes nothing but is tolerated.
     assert urls == ["http://t/s/a?x=1", "http://t/s/b", "http://t/s/c"]

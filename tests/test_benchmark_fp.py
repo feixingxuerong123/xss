@@ -46,14 +46,15 @@ def benchmark_server():
     if not loopback_healthy():
         pytest.skip("loopback degraded mid-session (security software/TCP state)")
     from http.server import ThreadingHTTPServer
-    port = 18877  # Use a non-standard port to avoid conflicts
     routes = load_routes()
     BenchmarkHandler.routes = routes
     # Threading, matching benchmark.server.run_server: this scanner holds a
     # requests.Session pool, and every connection it discards leaves the
     # handler blocked in readinto for `BenchmarkHandler.timeout` seconds on a
     # single-threaded server.  Measured as a ~15x slowdown of this file.
-    server = ThreadingHTTPServer(("127.0.0.1", port), BenchmarkHandler)
+    # Bind port 0 so concurrent test processes cannot collide on 18877.
+    server = ThreadingHTTPServer(("127.0.0.1", 0), BenchmarkHandler)
+    port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     # Wait for readiness
@@ -71,6 +72,7 @@ def benchmark_server():
             time.sleep(0.2)
     yield f"http://127.0.0.1:{port}"
     server.shutdown()
+    server.server_close()
 
 
 # ---------------------------------------------------------------------------

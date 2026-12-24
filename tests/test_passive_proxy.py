@@ -582,6 +582,7 @@ class TestRelayEncoding:
         finally:
             proxy.stop()
             origin.shutdown()
+            origin.server_close()
 
 
 class TestCapturedCookies:
@@ -663,6 +664,7 @@ class TestCapturedCookies:
             proxy.stop()
             stop.set()
             srv.shutdown()
+            srv.server_close()
 
 
 class TestConnectTargetParsing:
@@ -753,6 +755,7 @@ class TestRelayMethods:
         finally:
             proxy.stop()
             srv.shutdown()
+            srv.server_close()
 
 
 class TestRequestBodyHandling:
@@ -850,6 +853,7 @@ class TestRequestBodyHandling:
         finally:
             proxy.stop()
             srv.shutdown()
+            srv.server_close()
 
     def test_oversized_body_refused_413(self):
         """Bodies over the cap must get 413 + connection close, never a
@@ -876,6 +880,7 @@ class TestRequestBodyHandling:
         finally:
             proxy.stop()
             srv.shutdown()
+            srv.server_close()
 
     def test_trickling_oversized_body_gets_bounded_413(self, monkeypatch):
         """Phase 227: a client that DECLARES an oversized body and then
@@ -923,6 +928,7 @@ class TestRequestBodyHandling:
         finally:
             proxy.stop()
             srv.shutdown()
+            srv.server_close()
 
     def test_trickling_chunked_body_gets_bounded_413(self, monkeypatch):
         """The same pin, via the chunked path: a client opens a chunk and
@@ -967,6 +973,7 @@ class TestRequestBodyHandling:
         finally:
             proxy.stop()
             srv.shutdown()
+            srv.server_close()
 
     def test_trickling_under_cap_body_gets_bounded_408(self, monkeypatch):
         """Phase 229 (the residual OPTIMIZATION 3.6.6 left explicit): the
@@ -1015,6 +1022,7 @@ class TestRequestBodyHandling:
         finally:
             proxy.stop()
             srv.shutdown()
+            srv.server_close()
 
 
 class TestMultipartCapture:
@@ -1194,6 +1202,7 @@ class TestPutPatchCapture:
             stop.set()
             proxy.stop()
             origin.shutdown()
+            origin.server_close()
 
 
 class TestPassiveUploadDiscovery:
@@ -1274,6 +1283,7 @@ class TestPassiveUploadDiscovery:
             stop.set()
             proxy.stop()
             origin.shutdown()
+            origin.server_close()
 
 
 class TestJsonCarrierPassive:
@@ -1340,6 +1350,7 @@ class TestJsonCarrierPassive:
             stop.set()
             proxy.stop()
             origin.shutdown()
+            origin.server_close()
 
     def test_passive_detects_json_reflection(self):
         if not loopback_healthy():
@@ -1414,6 +1425,7 @@ class TestJsonCarrierPassive:
             stop.set()
             proxy.stop()
             origin.shutdown()
+            origin.server_close()
 
 
 class TestStoredWatchUnit:
@@ -1508,6 +1520,7 @@ class TestStoredWatchUnit:
         finally:
             proxy.stop()
             origin.shutdown()
+            origin.server_close()
 
     def test_verify_stored_hits_confirms_and_reports(self):
         proxy = PassiveProxy(port=0, host="127.0.0.1", scope=None,
