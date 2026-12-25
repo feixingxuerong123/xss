@@ -11,11 +11,13 @@ XSSentinel 是一款授权测试专用的 XSS 漏洞自动化扫描工具。**�
 如果你在 XSSentinel 本身(扫描器、报告生成、API 服务、导出器)发现安全
 问题,请不要公开 issue,优先走私密渠道:
 
-1. **GitHub 私密安全通告**(推荐):仓库 → Security → Report a vulnerability。
-2. 或联系维护者(联系方式待补充——仓库归属者请在此处填入邮箱/表单)。
+1. **GitHub 私密安全通告**（推荐）：
+   [Report a vulnerability](https://github.com/feixingxuerong123/xss/security/advisories/new)
+   （也可从仓库 → Security → Report a vulnerability 进入）。
+2. 请勿通过公开 issue 披露未修复漏洞、利用细节或敏感样本。
 
-请在报告中包含:受影响模块、复现步骤(最小输入优先)、影响评估。我们会在
-72 小时内确认收到,修复发布前对你致谢(除非你要求匿名)。
+请在报告中包含：受影响模块、版本/commit、复现步骤（最小输入优先）、影响评估。
+我们会在 72 小时内确认收到，修复发布前对你致谢（除非你要求匿名）。
 
 **特别关注的攻击面**(这个工具的特殊性决定):
 
@@ -37,4 +39,5 @@ XSSentinel 是一款授权测试专用的 XSS 漏洞自动化扫描工具。**�
 
 ## 支持版本
 
-仅最新 main 分支接收安全修复;发布 tag 请以 CHANGELOG 为准。
+当前 `1.1.x` 与最新 `main` 分支接收安全修复；发布记录以 [CHANGELOG.md](CHANGELOG.md)
+为准。历史版本不再单独维护。

@@ -6,7 +6,7 @@
 ## 开发环境
 
 ```bash
-git clone <repo> && cd xssentinel
+git clone https://github.com/feixingxuerong123/xss.git && cd xss
 python -m venv .venv && .venv/Scripts/pip install -U pip   # Windows; POSIX 用 .venv/bin/
 pip install -e ".[dev,async,ast,headless,api]"
 playwright install chromium        # 仅 headless 确认层需要
@@ -42,8 +42,9 @@ python range3/runner.py --engine both    # 异形应用靶场,ground truth 独�
 python range4/runner.py --engine both    # React/Vue 真实框架 SPA 靶场(FN/FP/ERROR ⇒ exit 1)
 ```
 
-改动上下文分类、payload 选择、判定/评分路径时,这三个靶场是行为契约;
-只改报告 UI / 导出格式时跑 `tests/test_report*.py` 系列即可。
+改动上下文分类、payload 选择、判定/评分路径时，这些靶场是行为契约；
+只改报告 UI / 导出格式时跑 `tests/test_report*.py` 系列即可。CI 额外覆盖
+`range5`（Lit）与 `range6`（DOMPurify 净化器）双引擎门禁。
 
 ## 架构约定(改代码前必读)
 
@@ -74,12 +75,13 @@ python range4/runner.py --engine both    # React/Vue 真实框架 SPA 靶场(FN/
 
 ## CI
 
-`.github/workflows/ci.yml` 三个 job:
+`.github/workflows/ci.yml` 四个 job:
 
 | job | 触发 | 内容 |
 |---|---|---|
-| tests | push / PR | 全量 pytest + 快速精度矩阵 + range3 + range4 |
-| benchmark-full | 手动 / 定时 | 完整 192 例双引擎矩阵 |
-| nightly-gate | 每日定时 | 全量分批门禁(与本地 run_all_batched 同口径) |
+| tests | push / PR | ruff + 全量 pytest + 64 例快速精度矩阵（sync/async 双引擎 `--strict-gate`）+ Range #2 / #4 / #5 / #6 |
+| windows-smoke | push / PR | Windows 端口/并发/CLI/打包卫生轻量回归 |
+| benchmark-full | 手动 / 定时 | 完整 193 例双引擎矩阵 |
+| nightly-gate | 每日定时 | 全量分批门禁（与本地 `run_all_batched` 同口径） |
 
 PR 只需保证 tests job 绿; nightly 红灯先看是否为已知环境问题。

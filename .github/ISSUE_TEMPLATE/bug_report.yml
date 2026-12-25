@@ -1,0 +1,74 @@
+name: Bug 报告
+description: 报告 XSSentinel 的误报、漏报、崩溃、输出异常或文档问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。提交前请确认：只使用你拥有或已获得书面授权的目标，**不要粘贴未脱敏的真实目标数据、Cookie 或密钥**；复现优先使用仓库内置本地靶场或最小化样例。
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Commit
+      description: 运行 `python -m xssentinel --version` 或填写 `git rev-parse --short HEAD` 的结果
+      placeholder: "1.1.0 / 306cb30"
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: 引擎 / 模式
+      options:
+        - sync（默认）
+        - async（--async）
+        - 被动代理（--passive）
+        - MCP server（--mcp）
+        - 仅报告 / 导出
+        - 其他 / 不确定
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 操作系统、Python 版本、是否安装 Playwright / esprima / aiohttp 等 extras
+      placeholder: "Windows 11, Python 3.9.13, playwright 已安装"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 最小复现步骤
+      description: 给出可执行命令、目标样例或本地靶场端点，以及相关配置
+      placeholder: |
+        1. 启动 `python tests/vuln_server.py`
+        2. 运行 `python -m xssentinel -u ...`
+        3. 观察输出 / 报告
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+      placeholder: 应该检出什么、报告什么或如何退出？
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 可直接贴日志 / 报告片段（请先脱敏）；涉及误报或漏报时请附最小化的响应片段或 PoC 形状
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交检查
+      options:
+        - label: 我确认目标为自有 / 获得授权的系统，或仓库内置本地靶场
+          required: true
+        - label: 已搜索现有 issue，未发现重复问题
+          required: true
+        - label: 内容不包含未脱敏的密钥、Cookie 或生产数据
+          required: true

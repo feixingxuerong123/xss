@@ -1,0 +1,42 @@
+name: 功能建议
+description: 建议新的检测能力、输入入口、报告格式或工程改进
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出建议。请尽量说明使用场景、现有替代方案与可验证的验收方式；涉及新检测能力时，优先给出最小化样例和预期判定（避免只描述“希望更强”）。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的问题
+      description: 当前遇到的盲区、误报、效率问题或使用障碍
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 期望的 CLI 参数、输入形态、报告字段或行为变化
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 现有替代方案 / 相关工具
+      description: 是否已有临时绕法，或其他工具如何处理
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收方式
+      description: 怎样算完成？可附最小样例、预期报告字段或测试思路
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交检查
+      options:
+        - label: 已搜索现有 issue / 文档，未发现重复建议
+          required: true
+        - label: 内容不包含未脱敏的密钥、Cookie 或生产数据
+          required: true

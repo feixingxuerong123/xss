@@ -7,6 +7,14 @@
 
 ### Added
 
+- **Phase 269 GitHub 展示面整理**:根 `README.md` 重做为短首屏门面（banner、统一
+  for-the-badge 徽章、一句话定位、报告截图与 CLI 终端演示、核心能力、Mermaid 架构图、
+  安装/快速开始、实测成绩表、输入与报告矩阵、文档导航），完整 36 项能力清单与历史
+  标定归档到 `docs/README_FULL.md`；新增 `docs/assets/banner.svg`、
+  `terminal-demo.svg`、`demo-report.png`（内置靶场真实扫描报告截图）、
+  `social-preview.png`；补齐 GitHub Issue 表单（bug / feature / config）与 PR 模板；
+  `CONTRIBUTING.md` 修正仓库地址、CI job 说明与 193 例矩阵口径，`SECURITY.md`
+  补齐私密安全通告直达链接与支持版本。未改动扫描逻辑与测试判定。
 - **Phase 257 覆盖率门禁**:新增 `tests/test_coverage_gate.py`,在临时目录用
   `coverage run` 跑精选快速切片(`test_import_map_xss/test_mxss_verify/
   test_parser_utils/test_sandbox_common/test_sandbox_parser/test_sandbox`),

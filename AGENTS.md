@@ -4457,3 +4457,39 @@ controls 0、non-maze 0、unmatched 0。相对 Phase 267 的 TP 1011 / FN 5 / FP
 （Node 单测仅证明 JS 语义可执行，不进入扫描器证据等级）；`nonce-level3` 为静态
 CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JSONP 或上传点。
 `async engine` 仍未同步 Phase 267/268 新增回退；P0 密钥历史与 P2 性能未动；未 push。
+
+## Phase 269：GitHub 展示面整理（2026-12-26）
+
+**目标**：对照 Dalfox / XSStrike / XSpear / nuclei 的 GitHub 仓库首屏，补齐本项目
+公开仓库的门面与协作入口；不改扫描逻辑、不改测试判定。
+
+**改动**：
+- 根 `README.md` 从 162KB 长文重做为短首屏：banner + 徽章 + 一句话定位 + HTML 报告
+  截图 + 核心能力（8 组）+ Mermaid 6 层架构 + 安装 + 快速开始 + CLI 终端演示 +
+  实测成绩表 + 输入/输出矩阵 + 项目结构 + 文档导航 + 贡献/安全/许可。
+- 原 README 全文归档为 `docs/README_FULL.md`（保留 36 项能力明细、Phase 268 记录与
+  历史标定口径；顶部加归档说明与回链）。
+- 新增展示资产：`docs/assets/banner.svg`、`docs/assets/terminal-demo.svg`（来自
+  本地内置靶场真实 CLI 输出的 3 findings / 53 requests / 0.58s）、
+  `docs/assets/demo-report.png`（`tests/demo_scan.py` 生成的 29 findings / 11 high /
+  779 requests 的真实报告截图）、`docs/assets/social-preview.png`（1280x640，供
+  仓库 Social preview 上传）。
+- 新增 `.github/ISSUE_TEMPLATE/{bug_report.yml,feature_request.yml,config.yml}` 与
+  `.github/PULL_REQUEST_TEMPLATE.md`；私密漏洞报告指向 Security Advisories。
+- `CONTRIBUTING.md`：修正 clone 地址为真实仓库、`192 例`→`193 例`、CI 表补齐
+  windows-smoke 并修正 tests job 实际覆盖（Range #2/#4/#5/#6，非 range3+4）。
+- `SECURITY.md`：移除“联系方式待补充”占位，补 Security Advisories 直达链接与
+  1.1.x/main 支持版本说明。
+- 仓库 About（description / topics / social preview）无法由 git 文件设置，需仓库
+  管理员在 GitHub 网页端填写：建议简介“多层级、可验证的 XSS 检测框架：上下文感知反射 /
+  WAF 绕过 / DOM 污点 / 存储型 / 盲打 OOB / 无头浏览器确认，内置可复现 PoC 与
+  SARIF 报告。”；topics：`xss`、`web-security`、`security-tools`、`dast`、
+  `vulnerability-scanner`、`penetration-testing`、`python`、`sarif`。
+
+**验证**：
+- 新 README 不再包含 `test_quick_gate_slice.py` 禁止的陈旧口径字符串；`pytest
+  tests/test_quick_gate_slice.py` 通过。
+- 新增/修改的 YAML 模板经 `yaml.safe_load` 校验；README 中相对资产路径与文档链接
+  存在性检查通过。
+- 仅文档与 GitHub 模板变更，不跑全量测试；`ruff check .` 通过（无代码变更）。
+- 未 push（沿用本地提交约定）。

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 私密报告扫描器自身漏洞
+    url: https://github.com/feixingxuerong123/xss/security/advisories/new
+    about: 发现 XSSentinel 自身的安全问题时请走私密安全通告，不要公开提交 issue。
+  - name: 授权使用与安全边界
+    url: https://github.com/feixingxuerong123/xss/blob/main/SECURITY.md
+    about: 阅读安全政策；XSSentinel 仅限对自有或获得书面授权的系统使用。
+  - name: 开发与测试约定
+    url: https://github.com/feixingxuerong123/xss/blob/main/CONTRIBUTING.md
+    about: 提交 PR 前请先阅读测试门禁、靶场回归与架构约定。

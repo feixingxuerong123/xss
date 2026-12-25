@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="430" viewBox="0 0 1200 430" role="img" aria-label="XSSentinel CLI demo on local test fixture">
+  <defs>
+    <linearGradient id="term-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#090d14"/>
+    </linearGradient>
+    <linearGradient id="term-bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b2433"/>
+      <stop offset="1" stop-color="#141c29"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="428" rx="16" fill="url(#term-bg)" stroke="#30363d" stroke-width="2"/>
+  <path d="M 1 17 Q 1 1 17 1 H 1183 Q 1199 1 1199 17 V 48 H 1 Z" fill="url(#term-bar)"/>
+  <circle cx="26" cy="25" r="6" fill="#ff5f56"/>
+  <circle cx="48" cy="25" r="6" fill="#ffbd2e"/>
+  <circle cx="70" cy="25" r="6" fill="#27c93f"/>
+  <text x="600" y="31" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" fill="#8b949e">xssentinel — local vulnerable fixture (127.0.0.1:8899)</text>
+
+  <g font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="17">
+    <text x="30" y="86" fill="#7ee787">$</text>
+    <text x="50" y="86" fill="#e6edf3">python -m xssentinel -u "http://127.0.0.1:8899/echo?q=test" -o report.json -f json</text>
+
+    <text x="30" y="130" fill="#7ee787">  [+] high  </text>
+    <text x="148" y="130" fill="#f0f6fc">reflected       http://127.0.0.1:8899/echo</text>
+
+    <text x="30" y="160" fill="#d29922">  [+] medium</text>
+    <text x="148" y="160" fill="#c9d1d9">path_xss        http://127.0.0.1:8899/%3Cscript%3Ealert%28%27xsp...</text>
+
+    <text x="30" y="190" fill="#d29922">  [+] medium</text>
+    <text x="148" y="190" fill="#c9d1d9">error_page_xss  http://127.0.0.1:8899/__xssentinel_err__/...</text>
+
+    <text x="30" y="244" fill="#58a6ff">[+] Scan complete: 3 finding(s), 53 request(s) in 0.58s</text>
+    <text x="30" y="276" fill="#58a6ff">[+] Done. 3 finding(s) (1 high). Report: report.json</text>
+
+    <text x="30" y="334" fill="#8b949e"># 同一次运行生成的 JSON 报告包含：</text>
+    <text x="30" y="364" fill="#c9d1d9">  context: "html_element" · param: "q" · severity: "high"</text>
+    <text x="30" y="394" fill="#c9d1d9">  poc.curl / poc.url / poc.html · proof.snippet · cvss_vector</text>
+  </g>
+
+  <text x="1172" y="414" text-anchor="end" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="13" fill="#6e7681">captured from tests/vuln_server.py (2026-12-26)</text>
+</svg>
