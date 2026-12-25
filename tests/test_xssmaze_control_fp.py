@@ -2,9 +2,10 @@
 """XSSMaze control-endpoint false-positive regression gate (Phase 258).
 
 The third-party XSSMaze benchmark counted 13 control endpoints as false
-positives on ``--reach server``.  Four of them are JSON/text responses where
-this project intentionally keeps a low ``reflected`` hint (a scoring-calibre
-difference, documented in README).  The other nine were real defects:
+positives on ``--reach server``.  Phase 267 closed the last four JSON/text
+ones too: non-HTML reflections are now dropped instead of kept as a low
+hint (severity-agnostic consumers counted them as live XSS).  The other
+nine were real defects:
 
   * 302 redirects to ``/`` were followed, and the landing page's DOM /
     framework / postMessage / WebSocket / Trusted-Types findings were
@@ -196,15 +197,16 @@ def test_xssmaze_non_xss_controls_report_nothing(base_url, path, params):
     assert not summary, f"{path} produced control false positives: {summary}"
 
 
-def test_json_and_plain_controls_keep_the_documented_low_hint(base_url):
-    """The content-type controls are a declared calibre difference, not FP noise."""
-    json_findings = _scan(base_url, "/json/level2/", {"query": "a"})
-    assert any(f.data.get("type") == "reflected"
-               and f.data.get("severity") == "low" for f in json_findings), \
-        [(f.data.get("type"), f.data.get("severity")) for f in json_findings]
-    plain_findings = _scan(base_url, "/realworld/level6/", {"query": "a"})
-    assert any(f.data.get("type") == "reflected"
-               and f.data.get("severity") == "low" for f in plain_findings)
+def test_json_and_plain_controls_report_nothing(base_url):
+    """Phase 267: JSON/plain bodies cannot execute markup in a browser tab.
+
+    They used to be kept as low/low hints, which severity-agnostic consumers
+    still counted as live XSS (control FPs in XSSMaze).  Both now stay silent.
+    """
+    for path in ("/json/level2/", "/realworld/level6/"):
+        findings = _scan(base_url, path, {"query": "a"})
+        assert not findings, [
+            (f.data.get("type"), f.data.get("severity")) for f in findings]
 
 
 def test_async_scanner_has_the_same_control_clean_sheet(base_url):

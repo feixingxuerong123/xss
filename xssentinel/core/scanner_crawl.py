@@ -10,6 +10,7 @@ from . import layer_guard
 from . import param_miner
 from . import form_miner
 from . import js_miner
+from . import document_kind as doc_kind_mod
 from . import verifier  # noqa: F401  (Mixin 运行时引用:scanner 由 Mixin 组合,静态分析看不见)
 from . import transform  # noqa: F401  (Mixin 运行时引用:scanner 由 Mixin 组合,静态分析看不见)
 from . import csp as csp_mod  # noqa: F401  (Mixin 运行时引用:scanner 由 Mixin 组合,静态分析看不见)
@@ -73,6 +74,25 @@ class CrawlMixin:
         html = getattr(resp, "text", "") or ""
         self._same_page_html = html
         self._same_page_final_url = getattr(resp, "url", "") or url
+        # Phase 267 follow-up: a redirect landing on another document (e.g.
+        # open-redirect controls 302 -> "/") is not this endpoint's own page.
+        # Discovering the destination's forms/JSON APIs scanned "/" and
+        # produced the lone unmatched "/" finding in the 2026-12-25 run.
+        # Compare against the FULL requested URL (including params); passing
+        # the bare base URL makes a normal ?query=a response look like a
+        # cross-document redirect and silently drops same-page forms
+        # (multipart-level1 regression caught before commit).
+        _requested = url
+        if params:
+            from urllib.parse import urlencode
+            _qs = urlencode(params, doseq=True)
+            if _qs:
+                _requested = (url + ("&" if "?" in url else "?") + _qs)
+        if doc_kind_mod.is_cross_document_redirect(
+                _requested, self._same_page_final_url):
+            self._same_page_html = ""
+            self._same_page_final_url = ""
+            return []
         if not html or "<form" not in html.lower():
             return []
         try:
@@ -120,6 +140,27 @@ class CrawlMixin:
             if not visible:
                 continue
             same_path = (action_path.rstrip("/") or "/") == target_path
+            # Phase 267 follow-up: a form pointing at "/" from a deeper page
+            # is the site home/navigation, not a write handler for this
+            # endpoint.  Scanning it produced the single remaining unmatched
+            # "/" finding on the 2026-12-25 benchmark.
+            if action_path in ("", "/") and target_path != "/":
+                continue
+            # Phase 267: decoy/off-page form actions (multi_vector's
+            # /search /filter /sort, bounty's minimal /login,
+            # prototype's options.php, ...) 404 on GET and are not maze
+            # endpoints; scanning them produced 8 unmatched-path findings
+            # (404 DOM/theme noise) in the 2026-12-25 benchmark.  A real
+            # cross-path POST handler answers 405/200/302, not 404, so only
+            # 404 is discarded.
+            if not same_path:
+                try:
+                    probe = self.req.get(f_url)
+                    self._bump()
+                    if getattr(probe, "status_code", 0) == 404:
+                        continue
+                except Exception:
+                    continue
             candidates.append((0 if same_path else 1, f_url, f_method,
                                f_params or {}, f_data or {}))
         candidates.sort(key=lambda c: c[0])
@@ -169,9 +210,17 @@ class CrawlMixin:
                 self._bump()
                 html = getattr(resp, "text", "") or ""
                 page_url = getattr(resp, "url", "") or url
+                _req = url
+                if params:
+                    from urllib.parse import urlencode
+                    _qs = urlencode(params, doseq=True)
+                    if _qs:
+                        _req = url + ("&" if "?" in url else "?") + _qs
+                if doc_kind_mod.is_cross_document_redirect(_req, page_url):
+                    return []
             except Exception:
                 return []
-        if not html or "<script" not in html.lower():
+        if not html:
             return []
         fallback_keys: list[str] = []
         try:
@@ -219,6 +268,47 @@ class CrawlMixin:
             keys = found.get(clean) or []
             if keys:
                 out.append((clean, "POST", {}, {key: "a" for key in keys}))
+        # Phase 267: some JSON APIs are documented in visible page text
+        # rather than submitted by inline JS (realworld_input-level2 shows
+        # `POST JSON with {"name": "value"}`).  When no script-discovered
+        # API was found, read a JSON object example from the visible text
+        # when the page mentions POST + JSON, and probe that same-URL JSON
+        # endpoint.  Bounded to one endpoint x three safe keys.
+        if not out:
+            import html as _html_mod
+            try:
+                visible = _html_mod.unescape(re.sub(
+                    r"(?is)<(script|style)\b[^>]*>.*?</\1>", " ", html))
+                visible = re.sub(r"<[^>]+>", " ", visible)
+            except Exception:
+                visible = ""
+            if (visible and re.search(r"\bPOST\b", visible)
+                    and re.search(r"\bJSON\b", visible, re.I)):
+                for m in re.finditer(r"\{[^{}]{0,400}\}", visible):
+                    keys = []
+                    for km in re.finditer(
+                            r'"([A-Za-z_][\w-]{0,40})"\s*:', m.group(0)):
+                        key = km.group(1)
+                        if key not in keys:
+                            keys.append(key)
+                    low_keys = {k.lower() for k in keys}
+                    if not keys or (low_keys & {
+                            "password", "passwd", "pass", "pwd",
+                            "file", "upload"}):
+                        continue
+                    try:
+                        fu = urlparse(page_url)
+                        clean = urlunparse((fu.scheme, fu.netloc,
+                                            fu.path or "/", "", "", ""))
+                    except Exception:
+                        continue
+                    if (fu.scheme not in ("http", "https")
+                            or (self.scope and not clean.startswith(self.scope))
+                            or self._UNSAFE_FORM_ACTION_RE.search(fu.path or "/")):
+                        continue
+                    out.append((clean, "POST", {},
+                                {key: "a" for key in keys[:3]}))
+                    break
         if out:
             self.coverage.touch_layer(
                 url, "L9_same_page_json", "GET",

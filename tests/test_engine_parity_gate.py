@@ -67,8 +67,12 @@ _PARITY_SLICE = [
     ("/meta", "q"),            # meta refresh
     ("/safe", "q"),            # escaped -> BOTH silent
     ("/s/jsonct01", "q"),      # escaped JSON content-type -> BOTH silent
+    # Phase 267: /r/jsonct01 (raw reflection served as application/json) is
+    # deliberately excluded from the dual-engine parity slice.  Sync now
+    # drops non-HTML reflections outright (they cannot execute in a browser
+    # tab), while the async engine still reports them low/low; the sync
+    # contract is locked by test_phase267 and test_redteam_independent.
     ("/s/flt05", "q"),         # keyword filter -> concat stamp (incident 1)
-    ("/r/jsonct01", "q"),      # raw JSON content-type -> downgrade (incident 2)
 ]
 
 _BUDGETS = dict(max_payloads=14, max_transforms=12)

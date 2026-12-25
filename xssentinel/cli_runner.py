@@ -373,7 +373,13 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
                 _log.warning("--json given but -d is not valid JSON; "
                              "falling back to form encoding")
     base_url = _base_url_keeping_fragment(parsed)
+    _entry_query_pairs = []
     if parsed.query:
+        from urllib.parse import parse_qsl
+        # Phase 267: keep the ordered duplicate pairs for HPP fallback
+        # (?query=safe&query=a).  The params dict below deduplicates; the
+        # raw pair list is attached to the scanner once it is constructed.
+        _entry_query_pairs = parse_qsl(parsed.query, keep_blank_values=True)
         for pair in parsed.query.split("&"):
             if "=" in pair:
                 k, v = pair.split("=", 1)
@@ -507,6 +513,8 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
     # Phase 46: JSON-carrier mode (see _run_scan docstring above).
     if json_body is not None:
         scanner.json_body = json_body
+    if _entry_query_pairs:
+        scanner._entry_url_pairs = _entry_query_pairs
 
 
     # Fuzzer pre-flight (Phase 17 + Phase 22-4): if --fuzz is set, run the

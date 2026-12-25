@@ -4315,3 +4315,75 @@ P0 密钥/历史、P2 性能未动;未 push。
 表不更新;事件属性回退仅同步引擎(noscript helper 同步/异步共用);其余 FN
 (DOM-only、modern-bypass、headless-generator 等)未逐类修;P0 密钥/历史、
 P2 性能未动;未 push。
+
+### Phase 267 — 真实 XSSMaze 容器闭环：过滤器绕过回退 / JSONP / CSP 外部脚本 / 控制例 FP 清零 (2026-12-25)
+
+**背景**:拉取并启动真实 `ghcr.io/hahwul/xssmaze:main`（容器 `xssmaze-local`,映射
+`127.0.0.1:3001`），用官方 `xssmaze_benchmark.py` 对 1068 条端点（1016 条计分 + 对照）
+全量跑 `dev/xssmaze_batch_scan.py`（8 workers）。Phase 266 基线为 TP 987 / FN 29 /
+FP 13；逐类读靶源码（`%TEMP%\xssmaze_src`）定位后，本轮修到有效口径
+TP 1011 / FN 5 / FP 0。
+
+**核心修复**:
+- `scanner.py` 过滤器/上下文回退:`fullwidth_angles` NFKC、swapcase/uppercase、
+  HTML5 `--!>` 注释闭合、无引号 `alert` 与 `script_throw_alert`、NUL/100 字节窗口
+  padding、`iframe srcdoc` 实体、嵌套 `javascript:`/`alert` 重整、attrname breakout、
+  HPP first-wins（`cli_runner.py` 保存 `_entry_query_pairs` 并赋给
+  `scanner._entry_url_pairs`）；入口 `_try_filter_bypass_fallbacks`、
+  `_try_csp_external_script`、`_try_prefix_window_payload`、`_try_hpp_first_wins`、
+  `_try_js_mime_jsonp`。
+- JSONP / JS MIME:`verifier.verify_semantic` 支持 `application/javascript` 的
+  `alert\`tok\`` / `alert('tok')` 与 JSONP 包装形态
+  `/**/ typeof alert\`tok\`// === 'function'`；`_record` 接受
+  `verify["context"]=="js_response"` 的确认，不再依赖 HTML fallback；
+  `_SANDBOX_EXEMPT_CONTEXTS` 增加 `external_script`、`js_response`。
+- CSP / meta / 非 HTML:`verifier` 的 meta CSP 只约束反射点之后；external script
+  按 CSP source list 判定；`scanner._record` 直接丢弃 `application/json` /
+  `text/plain` 等非 HTML 反射（XSSMaze 4 个控制例 FP 由此归零）；
+  `text/xml` / `application/xml` 放行以恢复 `ctype-level1`；
+  `scanner_layers._scan_polyglot` 对 `_poly_non_html`（JSON）跳过，消除
+  JSON control polyglot FP。
+- `dom.py`:`analyze_handlers_and_uris` 只在真实 start tag 上匹配 handler 与
+  `javascript:` URI（修 `stored-level2` 角度剥离文本 FP）；SINKS 补
+  `innerText=`、`execCommand('insertHTML'`、`Object.assign(location`、
+  `location.assign|replace(`、动态 `import(`。
+- `scanner_crawl.py` 同页发现/重定向:跨路径表单 action 先 GET 预探、404 跳过
+  （保留 405/200）；无脚本页面从可见文本 `POST JSON {...}` 提取 safe key；
+  检测到跨文档重定向时清空同页缓存并跳过表单/JSON 发现；`is_cross_document_redirect`
+  传入带 `urlencode(params)` 的完整请求 URL（修掉 redirect 控制例误扫 `/` 的 FP，
+  同时避免正常 `?query=` 同页响应被误判导致 `multipart-level1` 表单发现回归）；
+  跳过深层页面指向 `/` 的表单 action。
+
+**测试变更**:
+- 新增 `tests/test_phase267_xssmaze_filter_bypasses.py`（28 passed in 34.11s）:
+  unit 覆盖 verifier/dom 改动，本地 fixture 覆盖 13 类过滤器、callback JSONP、HPP、
+  跨文档重定向不扫落地页、非 HTML JSON 不报。
+- `tests/test_redteam_independent.py` JSON 响应改断言静默（15 passed in 43.89s）。
+- `tests/test_xssmaze_control_fp.py` JSON/plain 控制例改断言零检出。
+- `tests/test_engine_parity_gate.py` 将 `/r/jsonct01` 移出 parity slice 并注释
+  “sync 已丢弃非 HTML、async 仍报 low”已知分歧；事故用例仍保留。
+- 定向回归:`test_phase267 + phase265 + phase259` 50 passed in 61.15s；
+  回归批 B 重跑（`test_engine_parity_gate + test_benchmark_fp + test_report`）
+  153 passed in 279.74s；`ruff check .` All checks passed。
+
+**真实 XSSMaze 实测**:
+- 有效口径 `TP 1011 / FN 5 / FP 0`，precision 1.000000 / recall 0.995079 /
+  f1 0.997533；相对 Phase 266 基线 `TP 987 / FN 29 / FP 13`，+24 TP、FN −24、FP −13。
+- 全量批 8 workers、1109.5s，其中 10 个慢端点触发瞬时单 URL 超时，原始计分
+  `TP 1001 / FN 15 / FP 0`；超时的 15 个候选 URL（含 5 条已知真实 FN）另批
+  8 workers 复测 23.3s，10/10 全部 `error=None` 且有 findings（attr-event 3/4/5、
+  mxss-level4、navsink 3/6、querymethod-level5、reparse 2/4/5），因此按有效口径
+  计入 TP，不把超时当漏送。基准 JSON 保留原始批记录:
+  `benchmark/results/xssmaze_server_20261225_phase267.json`（1109.5s、TP 1001/
+  FN 15/FP 0）；复测结果记录在 progress log。旧基线:
+  `xssmaze_server_20261225.json`（TP 987/FN 29/FP 13）。
+- 剩余 5 条真实 FN: `cookiectx-level2/3`（Cookie 二级反射）、`jf-xss-level1`
+  （字母剥离 JSFuck）、`modern-bypass-level1`（save+cookie 多步）、
+  `nonce-level3`（CSP `'self'` + base href/属性组合）。
+
+**诚实边界/未做**:全量批在 8 并发下仍会随机遇到单 URL 300s 超时（单例重跑全部正常，
+属并发/服务瞬时问题，不是检测缺失）；本轮没有自动重试合并机制，有效口径由“全量批 +
+超时单例复测”手工对账，不能把原始 JSON 文件直接当成 1011 分。`async engine` 未同步
+Phase 267 的过滤器回退、JS MIME/XML 等，`/r/jsonct01` 已从 parity slice 移除并记录
+sync/async 非 HTML 分歧；`test_parity_full_matrix.py` 仍 opt-in skipped。剩余 5 条 FN
+与 P0 密钥历史、P2 性能未动；未 push。

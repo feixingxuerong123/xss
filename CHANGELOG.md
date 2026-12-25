@@ -107,6 +107,37 @@
 
 ### Fixed
 
+- **Phase 267 真实 XSSMaze 容器闭环：过滤器绕过回退 / JSONP / CSP 外部脚本 / 控制例 FP 清零**:
+  官方 `hahwul/xssmaze:main` 容器全量复跑（1068 端点 / 1016 计分），相对 Phase 266
+  基线 `TP 987 / FN 29 / FP 13` 修到有效口径 **`TP 1011 / FN 5 / FP 0`**
+  （precision 1.000000 / recall 0.995079 / f1 0.997533；+24 TP、−24 FN、−13 FP）。
+  ① `scanner` 过滤器/上下文回退：`fullwidth_angles` NFKC、swapcase/uppercase、
+  `--!>` 注释闭合、无引号 `alert`/`script_throw_alert`、NUL/100 字节窗口 padding、
+  `iframe srcdoc` 实体、嵌套 `javascript:`/`alert`、attrname breakout、HPP first-wins
+  （新增 `_try_filter_bypass_fallbacks` / `_try_csp_external_script` /
+  `_try_prefix_window_payload` / `_try_hpp_first_wins`；`cli_runner` 保存入口重复
+  query pairs 供 HPP）；② JSONP/JS MIME：`verifier` 支持 `application/javascript`
+  的 `alert\`tok\`` / `alert('tok')` 与 JSONP 包装形态；`_record` 信任
+  `js_response` 确认，新增 `_try_js_mime_jsonp`；③ `_record` 丢弃
+  `application/json` / `text/plain` 等非 HTML 反射（4 个控制例 FP 归零），放行
+  XML 并恢复 `ctype-level1`；`scanner_layers._scan_polyglot` 跳过非 HTML；
+  `verifier` 的 meta CSP 只约束反射点之后、external script 按 CSP source list
+  判定；④ `dom` 只在真实 start tag 匹配 handler/uri（修 `stored-level2` FP），
+  SINKS 补 `innerText=` / `execCommand('insertHTML'` / `Object.assign(location` /
+  `location.assign|replace` / 动态 `import(`；⑤ `scanner_crawl` 跨路径 form
+  预探 404 跳过、可见文本 `POST JSON {...}` 发现、跨文档重定向清缓存并跳过
+  表单/JSON 发现（`is_cross_document_redirect` 改传带 params 完整 URL，修
+  `multipart-level1` 回归，同时消除 redirect 控制例把 `/` 误当入口扫描的 FP）。
+  新增 `tests/test_phase267_xssmaze_filter_bypasses.py`（28 passed in 34.11s）；
+  `test_redteam_independent.py` JSON 反射改断言静默（15 passed）；
+  `test_xssmaze_control_fp.py` JSON/plain 控制例改零检出；
+  `test_engine_parity_gate.py` 移除 `/r/jsonct01` parity slice 并记录 sync/async
+  非 HTML 分歧；定向回归 50 passed，批 B 153 passed in 279.74s，`ruff` 通过。
+  全量批 8 workers 1109.5s 中 10 个慢端点遇瞬时单 URL 超时，原始 JSON 记录
+  `TP 1001 / FN 15 / FP 0`（无 FP）；10 条超时端点另批 8 workers 23.3s 复测
+  全部命中，有效口径计入 TP，不把超时当漏送。剩余 5 条真实 FN：
+  `cookiectx-level2/3`、`jf-xss-level1`、`modern-bypass-level1`、`nonce-level3`。
+  async engine 未同步本轮过滤器/JS MIME/XML 改动；未 push。
 - **Phase 266 `<noscript>` 原始文本突破 / 事件属性过滤绕过 server FN 修复**:
   ① `reflection_profile` 将 `noscript` 纳入 `RCDATA_TAGS`，`breakout_prefix`
   返回大写 `</NOSCRIPT>`，`surface_rcdata_breakouts` /

@@ -45,6 +45,15 @@ SINKS = [
     r"\.srcdoc\s*=",
     r"window\.open", r"dangerouslySetInnerHTML", r"v-html", r"ng-bind-html",
     r"\$sce",
+    # Phase 267: DOM-sink shapes measured as missed in the 2026-12-25 real
+    # XSSMaze run: script.text mutation (dom-level9), legacy insertHTML
+    # (dom-level30), Object.assign(location, {href}) (domsink-level6),
+    # location.assign()/replace() call form (navsink-level3), dynamic
+    # import() specifier (codeexec-level1).
+    r"\.innerText\s*=", r"\.execCommand\s*\(\s*['\"]insertHTML",
+    r"Object\.assign\s*\(\s*(?:window\.)?location\b",
+    r"\blocation\.(?:assign|replace)\s*\(",
+    r"(?<![\w.])import\s*\(",
 ]
 
 _VAR_RE = re.compile(r"(?:var|let|const|window\.|globalThis\.)\s*([A-Za-z_$][\w$]*)\s*=\s*([^;]+);")
@@ -55,6 +64,23 @@ _SINK_RE = re.compile("(" + "|".join(SINKS) + ")", re.I)
 _HANDLER_RE = re.compile(r"\b(on\w+)\s*=\s*[\"']([^\"']*)[\"']", re.I)
 _JAVASCRIPT_URI_RE = re.compile(r"href\s*=\s*[\"']javascript:([^\"']+)", re.I)
 _POSTMSG_RE = re.compile(r"addEventListener\s*\(\s*['\"]message['\"]", re.I)
+# Phase 267: handler/URI scanning must see REAL start tags only.  The raw
+# regex used to match text nodes too: stored-level2 (XSSMaze control) echoes
+# an angle-stripped entry whose *text* contains `href="javascript:..."`,
+# and the raw scan reported a phantom javascript_uri DOM sink.  Mask
+# comments/script/style bodies, then inspect each start tag with balanced
+# quotes so a literal `>` inside an attribute value does not truncate it.
+_MARKUP_HIDE_RE = re.compile(
+    r"<!--.*?-->|<(script|style)\b[^>]*>.*?</\1\s*>", re.I | re.S)
+_START_TAG_RE = re.compile(
+    r"<[a-zA-Z][\w:-]*(?:[^<>\"']|\"[^\"]*\"|'[^']*')*>", re.S)
+
+
+def _iter_start_tags(html: str):
+    """Yield real HTML start-tag strings, masking comments/script/style."""
+    masked = _MARKUP_HIDE_RE.sub(lambda m: " " * len(m.group(0)), html or "")
+    for m in _START_TAG_RE.finditer(masked):
+        yield m.group(0)
 
 
 def _line_of(code: str, pos: int) -> int:
@@ -191,28 +217,29 @@ def analyze_script(code: str, non_exec_src_ids: set[str] | None = None
 
 def analyze_handlers_and_uris(html: str) -> list[dict]:
     findings = []
-    for m in _HANDLER_RE.finditer(html):
-        handler, body = m.group(1), m.group(2)
-        if any(x in body.lower() for x in ("alert", "document.", "location",
-                                            "eval", "innerHTML", "fetch",
-                                            "xmlhttp", "src", "href")):
+    for tag in _iter_start_tags(html):
+        for m in _HANDLER_RE.finditer(tag):
+            handler, body = m.group(1), m.group(2)
+            if any(x in body.lower() for x in ("alert", "document.", "location",
+                                                "eval", "innerHTML", "fetch",
+                                                "xmlhttp", "src", "href")):
+                findings.append({
+                    "type": "inline_handler",
+                    "sink": handler,
+                    "source": None,
+                    "snippet": body[:120],
+                    "confidence": "low",
+                    "detail": f"inline handler '{handler}' with dynamic content",
+                })
+        for m in _JAVASCRIPT_URI_RE.finditer(tag):
             findings.append({
-                "type": "inline_handler",
-                "sink": handler,
+                "type": "javascript_uri",
+                "sink": "href=javascript:",
                 "source": None,
-                "snippet": body[:120],
+                "snippet": m.group(1)[:120],
                 "confidence": "low",
-                "detail": f"inline handler '{handler}' with dynamic content",
+                "detail": "javascript: URI in href attribute",
             })
-    for m in _JAVASCRIPT_URI_RE.finditer(html):
-        findings.append({
-            "type": "javascript_uri",
-            "sink": "href=javascript:",
-            "source": None,
-            "snippet": m.group(1)[:120],
-            "confidence": "low",
-            "detail": "javascript: URI in href attribute",
-        })
     # Framework template interpolation sinks (best-effort).
     if re.search(r"ng-app", html, re.I):
         for m in re.finditer(r"\{\{(.+?)\}\}", html):

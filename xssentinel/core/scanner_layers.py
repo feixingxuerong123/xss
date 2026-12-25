@@ -38,7 +38,8 @@ def _poly_non_html(resp) -> bool:
     except Exception:
         return False
     return bool(ctype) and not any(
-        t in ctype for t in ("text/html", "application/xhtml", "image/svg"))
+        t in ctype for t in ("text/html", "application/xhtml", "image/svg",
+                             "text/xml", "application/xml"))
 
 
 def _resp_headers_dict(resp) -> dict:
@@ -844,6 +845,12 @@ class AdvancedLayerMixin:
             except Exception:
                 continue
             text = resp.text or ""
+            # Phase 267: markup reflections in JSON / plain-text responses
+            # cannot execute in a browser tab.  Downgrading the finding to
+            # low still counted as a live detection for severity-agnostic
+            # consumers (4/5 remaining control FPs on 2026-12-25); drop it.
+            if _poly_non_html(resp):
+                continue
             # The polyglot token appears in the alert call -- if it's reflected
             # in an EXECUTABLE context (not just echoed as escaped text), the
             # page is vulnerable in some context (the polyglot tries multiple

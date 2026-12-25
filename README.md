@@ -189,12 +189,12 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   （稳定行为，不是噪声）。逐条取 type 级读数后是**三种病 + 一条口径差**：① 跨文档误归属——跟
   `302 Location: /` 到落地页后，把别人的文档当成控制例的结论报了出来；② 高级层不看 CSP——
   `mutation_xss` / `dom_clobber` 在 `script-src 'self'` 这种内联被禁的页面上开 high；③ `csp_bypass`
-  误判可绕。content-type 那 4 条我们报的是 `reflected / low`——**那是计分口径差**（靶：控制例上一切
-  检出即 FP；本仓门：只按 high/medium/critical 计），不改判定去凑分。
+  误判可绕。content-type 那 4 条旧口径下报 `reflected / low`，但控制例计分是任意检出即 FP；
+  **Phase 267（2026-12-25）改为丢弃非 HTML 反射**（JSON/text 无法在浏览器 tab 执行），
+  四个口径例随之归零，不再依赖严重级别豁免。
   **Phase 258（2026-12-24）已修掉上面三类病**：新增 `tests/test_xssmaze_control_fp.py`
   用与靶源码同形的本地 fixture（控制页 HTML/CSP/302 对齐）跑 sync+async，9 个非 XSS
-  控制例全部零检出；JSON/text 口径例仍保留 `reflected/low`。真实 XSSMaze 容器复跑待做
-  （本机拉不到镜像），所以上表仍是 2026-10-16 的旧读数，不把“预期 13→4”写成实测。
+  控制例全部零检出；Phase 267 补齐剩余 4 个 JSON/text 口径例并接入真实 XSSMaze 重跑。
   **Phase 259（2026-12-24）继续修掉三类 server FN 根因**：① `path_xss.build_test_url`
   以前替换 path 中第一个子串（`/path/level1/a` 的 `a` 命中祖先段 `path`），现改为替换
   最后一个完整 path 段；② 单 URL 扫描（未开 `--crawl`）新增有界同页表单发现，自动填写并
@@ -292,6 +292,33 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   `tests/test_phase266_noscript_and_event_attrs.py`（12 passed），noscript
   3 个正例 + 事件属性 3 个正例全部检出，5 个转义对照零检出；CLI 冒烟 8/8。
   真实 XSSMaze 容器仍未重跑（缺镜像），不把预期 6 条恢复写成实测。
+  **Phase 267（2026-12-25）真实 XSSMaze 全量重跑：1016 例有效口径 TP 1011 / FN 5 / FP 0，
+  precision 1.000000 / recall 0.995079 / f1 0.997533**（Phase 266 基线 TP 987 / FN 29 /
+  FP 13，precision 0.987 / recall 0.971457 / f1 0.979167，606.8s）。本轮用
+  `dev/xssmaze_batch_scan.py`（8 workers、单 URL 240s）跑官方 benchmark；全量批 1109.5s
+  中有 10 个慢端点遇到瞬时单 URL 超时（原始计分 1001/15/0），复核时 10 条超时单例另批
+  8 workers 23.3s 全部命中，未把超时当漏报送数；FP 在原始批里也是 0（controls 0 +
+  unmatched 0）。修复根因：
+  ① `verifier`：`--!>`→`-->` 注释归一化、meta CSP 只约束反射点之后、`script-src *`/通配
+  外部脚本确认、`application/javascript` JSONP 危险调用确认、`text/xml`/`application/xml`
+  文档支持；
+  ② `scanner`：`_record` 丢弃 JSON/text 非 HTML 反射（XSSMaze 4 个控制例 FP 归零）；
+  `fullwidth_angles`、大写/swapcase/去引号括号反引号/数字前缀/`srcdoc` 实体/嵌套
+  `javascript:` 与 `alert` 重组等 15 条有界过滤器回退；CSP 外部脚本、100 字节窗口长
+  padding、HPP first-wins（`cli_runner` 保存入口重复 query pairs）、JSONP 危险调用回退；
+  ③ `scanner_crawl`：跨路径 form 预探 404 跳过、跨文档重定向不把落地页表单/JSON API
+  当入口页（同时修掉 `redirect-level*` 误扫 `/` 与 `multipart-level1` 表单回归）、可见文本
+  `POST JSON {...}` 文档发现同 URL JSON 端点；
+  ④ `dom`：只在真实 start tag 上匹配 handler/javascript URI（修 `stored-level2` 角度剥离
+  文本 FP），SINKS 补 `innerText=`、`execCommand('insertHTML'`、`Object.assign(location`、
+  `location.assign/replace`、动态 `import(`。
+  新增 `tests/test_phase267_xssmaze_filter_bypasses.py`（28 passed in 34.11s）；
+  相关回归 `test_phase267 + phase265 + phase259` 50 passed，`test_redteam_independent.py`
+  15 passed，`test_engine_parity_gate.py` 等批 B 全绿，`test_xssmaze_control_fp.py`
+  的口径例断言同步改为零检出。剩余 5 条 FN：`cookiectx-level2/3`（Cookie 反射）、
+  `jf-xss-level1`（字母剥离 JSFuck）、`modern-bypass-level1`（保存+cookie+预览多步）、
+  `nonce-level3`（CSP `'self'` base href 组合）。真实基准产物：
+  `benchmark/results/xssmaze_server_20261225_phase267.json`。
 - **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
   而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
 - **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例

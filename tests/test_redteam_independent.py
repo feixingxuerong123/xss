@@ -330,23 +330,16 @@ class TestIndependentTarget(unittest.TestCase):
     def test_decoy_requires_auth(self):
         self._silent("/api/private/item")
 
-    def test_json_body_is_reported_at_LOW_confidence(self):
-        """Not an FP and not a plain TP -- it locks the engine's own choice.
+    def test_json_response_is_not_reported_as_xss(self):
+        """Phase 267: a JSON response cannot execute markup in a browser tab.
 
-        Phase 32 (scanner.py) sees a non-HTML content type, keeps the finding
-        and drops it to low confidence.  That decision used to live only in a
-        comment; this asserts it, including that the detail line names the
-        content type.  It does NOT assert exploitability.
+        Phase 32 used to keep the finding at low/low, but severity-agnostic
+        consumers (including XSSMaze's detection contract) still counted it
+        as a live XSS -- four control-case false positives on 2026-12-25.
+        Non-HTML reflections are now dropped; JSONP served as
+        application/javascript is handled separately by verify_semantic.
         """
-        # Phase 179: severity drops WITH confidence -- a severity-high
-        # finding on a non-HTML response triaged like a live sink in every
-        # severity-only consumer (benchmark FP gate, SARIF error level).
-        got = _scan(self.base, "/api/echo-json?msg=probe", min_severity=None)
-        self.assertTrue(got, "the reflection should still be recorded")
-        for f in got:
-            self.assertEqual(f.get("confidence"), "low")
-            self.assertEqual(f.get("severity"), "low")
-            self.assertIn("application/json", f.get("detail") or "")
+        self._silent("/api/echo-json?msg=probe")
 
 
 if __name__ == "__main__":
