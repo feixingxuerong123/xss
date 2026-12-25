@@ -63,6 +63,8 @@ from urllib.parse import quote
 INJECTABLE_COOKIES: list[str] = [
     "theme",
     "lang",
+    "uid",
+    "next",
     "user",
     "pref",
     "session",
@@ -95,6 +97,13 @@ INJECTABLE_COOKIES: list[str] = [
 COOKIE_PAYLOADS: list[str] = [
     # Plain marker -- test whether ANY of the value lands raw.
     "xssentinel",
+    # Phase 268: bare JS expression and javascript: URI shapes.  Cookie
+    # values cannot carry a raw double quote or semicolon, but parentheses,
+    # single quotes, ':' and '/' survive; these are the shortest working
+    # payloads when the cookie lands as an unquoted JS expression or an
+    # <a href> URL (XSSMaze cookiectx-level2/3).
+    "alert(1)",
+    "javascript:alert(1)",
     # HTML-context break-outs.  No spaces: ``onload=alert(1)`` works
     # without spaces, and we avoid ``src=x onerror=`` by using the
     # event-handler-only form where possible.

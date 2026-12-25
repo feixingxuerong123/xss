@@ -4387,3 +4387,73 @@ TP 1011 / FN 5 / FP 0。
 Phase 267 的过滤器回退、JS MIME/XML 等，`/r/jsonct01` 已从 parity slice 移除并记录
 sync/async 非 HTML 分歧；`test_parity_full_matrix.py` 仍 opt-in skipped。剩余 5 条 FN
 与 P0 密钥历史、P2 性能未动；未 push。
+
+### Phase 268 — 最后 5 条真实 XSSMaze FN 闭环，全量 1016/1016 / FP 0 (2026-12-26)
+
+**结果**:真实 `ghcr.io/hahwul/xssmaze:main` 容器、官方 benchmark `--reach server`
+全量 1068 端点（1016 计分 + 28 controls + 24 client），**`TP 1016 / FN 0 / FP 0`，
+precision / recall / f1 = 1.000000，865.8s，reported findings 1141**；无未恢复超时，
+controls 0、non-maze 0、unmatched 0。相对 Phase 267 的 TP 1011 / FN 5 / FP 0：
++5 TP、FN 5→0，F1 0.997533→1.000000。基准产物:
+`benchmark/results/xssmaze_server_20261226_phase268.json`、
+`xssmaze_inv_20261226_phase268.tsv`。
+
+**核心修复**:
+- `cookie_xss.py` / `transport_layers.py`（`cookiectx-level2/3`):
+  `INJECTABLE_COOKIES` 前 8 个加入 `uid`、`next`（transport L8 切片 5→8）；
+  `COOKIE_PAYLOADS` 前置裸 JS `alert(1)` 与 `javascript:alert(1)`，分别适配
+  `<script>var uid = COOKIE;</script>` 裸表达式和 `<a href="COOKIE">` 属性；
+  `level4` 转义控制例仍零检出。cookie finding 仍为 `medium` / browser-unavailable
+  静态语义确认。
+- `scanner.py`（`jf-xss-level1`）:
+  `_build_letter_free_alert_call` / `_letter_free_alert_js` 仅用 `[]()!+` 和数字
+  构造 `Function("return alert")()(<numeric token>)`（从 `Array.prototype.filter`
+  的 `constructor` 与 `"false"`/`"true"`/`"undefined"` 字符索引拼串，无任何 ASCII
+  字母）；`_try_letter_stripped_js` 先发纯数字探针（8-9 位随机数，字母不会存活），
+  确认反射在 `script_block` 后发 JSFuck 并走 `verify_semantic` 结构确认。
+  第一遍全量批曾出现 `TP 1015 / FN 1`（唯一漏 `jf-level1`）：旧实现用字母数字 marker
+  去字母后的残留长度做门槛，随机 marker 约 2% 概率剩余下标不足 4；改为独立数字探针后
+  单例 10/10 全检出，第二遍全量 1016/0/0。JSFuck payload 已在 Node 中实际执行验证。
+- `verifier.py` + `scanner.py`（`nonce-level3`）:
+  `_external_script_allowed` 新增 `response_url` 与 `self_anchor_ok`：支持 CSP
+  `'self'`，相对 `src` 按响应 URL 解析并比较 scheme/host/effective port，且要求页面
+  原本已有同源 `<script src>`（`/js/app.js`），防止普通 `script-src 'self'` 空页
+  上仅注入一条外链脚本就误报（守住 `test_csp_gadget_chain` 的 strict-CSP lab FP 守卫）；
+  通配 `*` 保持原行为（无 response_url 时 scheme-relative 允许）。`verify_semantic`
+  → `_verify_semantic_impl` → `_structural_confirm` 透传 `response_url`。
+  `_try_csp_external_script` 扩展到 `url_href` / html attr 等上下文，依次尝试
+  html_element 的 wildcard/self 普通形态与 attr 的双/单引号 breakout
+  （`"><script src="/TOKEN.js">` 等）。finding 为 `external_script` 静态 CSP 许可，
+  不宣称已有同源 JS gadget 执行；`nonce-level2` 控制例仍零检出。
+- `scanner_crawl.py` + `scanner.py`（`modern-bypass-level1`）:
+  `_try_same_page_form_stored`：对同页发现的最多 2 个 POST form × 2 个字段 × 3 个
+  `html_element` payload，用私有 `req.clone()` 提交（保留 POST 返回的 `Set-Cookie`
+  会话），再 GET 原入口 URL（保留 query 参数），以 `verify_semantic` 确认 stored
+  渲染；Finding URL 落在预览页（catalog 路径），`proof.inject_url` 指向
+  `/modern-bypass/level1/save`，`proof.view_url` 为预览页；非草稿视图零检出。
+- `dev/xssmaze_batch_scan.py`:
+  超时/无输出自动重试一次（默认 `XSSMAZE_RETRY_TIMEOUT=90`、`XSSMAZE_RETRIES=1`），
+  重试成功即产出正常 JSON 行；本次全量 4 条首试超时端点（`noscript-level2`、
+  `numericcontext-level6`、`querymethod-level1/3`）全部重试恢复；invlog 保留首试
+  超时行与重试行，最终 benchmark JSON 为 1016/0/0。
+
+**测试变更**:
+- 新增 `tests/test_phase268_xssmaze_remaining_fns.py`：11 passed（verifier `'self'`
+  相对/跨域/无 anchor/nonce-only 单测、JSFuck 无字母/结构确认/Node 执行、cookiectx
+  level2/3 正例与 level4 控制、jf 正例、nonce level3 正例与 level2 控制、
+  modern-bypass stored 正例与非草稿视图控制）。
+- 真实单例复测：5 条原 FN 端点全部 findings（cookiectx-level2/3、jf-level1、
+  modern-bypass-level1 preview、nonce-level3）；`jf-level1` 连续 10 次 10/10 检出；
+  真实 28 条 controls 单批 0 检出 0 error。
+- 定向回归（最终代码）：13 个相关测试文件 **212 passed in 463.49s**（含
+  phase268、phase267、cookie_xss、csp_families、csp_gadget_chain、verifier_uri_csp、
+  verifier_semantic、verifier_event_handler、phase258_control_fp_unit、
+  phase259_path_and_same_page_forms、phase265_json_post_form_discovery、form_miner、
+  xssmaze_control_fp）；此前一轮 210 passed / 2 failed 暴露的 wildcard 无
+  response_url 兼容与 strict-CSP lab FP 守卫已修并纳入上述 212 通过。
+  `ruff check .` All checks passed。
+
+**诚实边界/未做**:`jf-level1` 的 JSFuck 在无浏览器时靠 `script_block` 结构确认
+（Node 单测仅证明 JS 语义可执行，不进入扫描器证据等级）；`nonce-level3` 为静态
+CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JSONP 或上传点。
+`async engine` 仍未同步 Phase 267/268 新增回退；P0 密钥历史与 P2 性能未动；未 push。

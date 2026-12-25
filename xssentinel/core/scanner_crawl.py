@@ -4,6 +4,7 @@ as a Scanner mixin.  Phase 40 split: moved verbatim from scanner.py.
 from __future__ import annotations
 
 import re
+import secrets
 
 from . import payloads  # noqa: F401  (Mixin 运行时引用:scanner 由 Mixin 组合,静态分析看不见)
 from . import layer_guard
@@ -186,6 +187,95 @@ class CrawlMixin:
                 url, "L9_same_page_forms", "GET",
                 detail=f"discovered {len(out)} form(s) without crawl")
         return out
+
+    def _try_same_page_form_stored(self, page_url: str,
+                                   params: dict | None,
+                                   forms: list) -> bool:
+        """Phase 268: bounded form-submit -> revisit stored check.
+
+        A same-page form POST may create server-side/session state that the
+        entry page renders on the next GET (XSSMaze modern-bypass-level1:
+        POST /save stores a draft, Set-Cookie session_id, then preview
+        renders it).  The normal endpoint scan only sees the POST JSON ack,
+        so it cannot confirm the stored reflection.  Use a private clone per
+        attempt (so the session cookie set by the POST survives only into
+        the paired GET), submit a small fixed set of html_element payloads
+        into up to two visible fields of up to two POST forms, then re-fetch
+        the original page and verify the token structurally.  The finding is
+        reported on ``page_url`` (the viewer) with proof.inject_url pointing
+        at the form action -- never on the write endpoint, which is not a
+        catalogued XSS page.
+        """
+        if not forms:
+            return False
+        post_forms = [f for f in forms
+                      if (f[1] or "").upper() == "POST" and (f[3] or {})]
+        if not post_forms:
+            return False
+        self.coverage.touch_layer(
+            page_url, "L4_stored_form", "GET",
+            detail="same-page form submit -> revisit stored check")
+        for f_url, f_method, f_params, f_data in post_forms[:2]:
+            fields = [str(k) for k in (f_data or {}) if k]
+            for field in fields[:2]:
+                token = "xsst_" + secrets.token_hex(4)
+                stored_payloads = (
+                    f"<svg/onload=alert('{token}')>",
+                    f"<img src=x onerror=alert('{token}')>",
+                    f"\"><svg/onload=alert('{token}')>",
+                )
+                for payload in stored_payloads:
+                    try:
+                        rel = self.req.clone()
+                    except Exception:
+                        rel = self.req
+                    post_data = dict(f_data or {})
+                    post_data[field] = payload
+                    try:
+                        rel.request("POST", f_url, params=f_params or None,
+                                    data=post_data)
+                        self._bump()
+                        self.coverage.record_request(page_url, "POST")
+                    except Exception:
+                        continue
+                    try:
+                        vresp = rel.get(page_url, params=params or None,
+                                        cache_get=False)
+                        self._bump()
+                        self.coverage.record_request(page_url, "GET")
+                    except Exception:
+                        continue
+                    view_text = getattr(vresp, "text", "") or ""
+                    if token not in view_text:
+                        continue
+                    v = verifier.verify_semantic(
+                        view_text, token,
+                        response_headers=dict(vresp.headers),
+                        response_url=page_url)
+                    if not v.get("confirmed"):
+                        continue
+                    _d0 = (
+                        f"form {f_url} field '{field}' persisted and rendered "
+                        f"on {page_url} ({v['detail']}; same-session "
+                        f"submit+revisit roundtrip)")
+                    _cls, _conf, _det = _grade_evidence(None, "high", _d0)
+                    self._add(Finding(**{
+                        "url": page_url, "method": "GET", "param": field,
+                        "type": "stored", "context": "stored_view",
+                        "payload": payload,
+                        "transform": ["same_page_form_roundtrip"],
+                        "severity": "high", "confidence": _conf,
+                        "detail": _det, "evidence_class": _cls,
+                        "proof": {
+                            "inject_url": f_url,
+                            "view_url": page_url,
+                            "token": token,
+                            "snippet": _safe_snippet(view_text, token),
+                        },
+                    }))
+                    self.coverage.record_finding(page_url, "GET")
+                    return True
+        return False
 
     def _discover_same_page_json_apis(self, url: str,
                                       params: dict | None = None,

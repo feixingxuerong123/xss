@@ -237,15 +237,21 @@ def _csp_blocks_js_uri(headers: dict | None,
 
 
 def _external_script_allowed(headers: dict | None, html: str | None,
-                             src_url: str) -> bool:
-    """Phase 267: is an injected external ``<script src=...>`` allowed?
+                             src_url: str,
+                             response_url: str | None = None,
+                             self_anchor_ok: bool = False) -> bool:
+    """Phase 267/268: is an injected external ``<script src=...>`` allowed?
 
     ``script-src *`` (XSSMaze cspbypass-level6) blocks inline scripts and
     handlers but explicitly allows network script sources, so an injected
-    ``<script src=//attacker/x.js>`` is the working vector.  Returns True
-    only when every enforcing policy allows the URL's host/scheme; with no
-    CSP at all it returns False because this helper only exists for the
-    CSP-wildcard case (the normal inline ladder already covers no-CSP pages).
+    ``<script src=//attacker/x.js>`` is the working vector.  Phase 268 adds
+    the same-origin case: ``script-src 'self'`` permits a relative or
+    same-origin script URL (XSSMaze nonce-level3), but only when the caller
+    tells us the response URL so the relative ``src`` can be resolved.
+    Returns True only when every enforcing policy allows the URL's
+    host/scheme; with no CSP at all it returns False because this helper only
+    exists for the CSP external-script cases (the normal inline ladder already
+    covers no-CSP pages).
     """
     import urllib.parse
     from . import csp as csp_mod
@@ -255,13 +261,27 @@ def _external_script_allowed(headers: dict | None, html: str | None,
     if not policies:
         return False
     try:
-        parts = urllib.parse.urlsplit(src_url or "")
+        resolved = (urllib.parse.urljoin(response_url, src_url)
+                    if response_url else src_url)
+        parts = urllib.parse.urlsplit(resolved)
+        base = (urllib.parse.urlsplit(response_url)
+                if response_url else None)
     except Exception:
         return False
+
+    def _origin(p):
+        if p is None:
+            return None
+        port = p.port
+        if port is None:
+            port = 443 if (p.scheme or "").lower() == "https" else 80
+        return ((p.scheme or "").lower(), (p.hostname or "").lower(), port)
+
     host = (parts.hostname or "").lower()
     scheme = (parts.scheme or "").lower()
     if not host:
         return False
+    src_origin = _origin(parts)
     for policy in policies:
         directives = csp_mod.parse_csp(policy)
         sources = csp_mod.family_sources(directives, "elem")
@@ -270,8 +290,24 @@ def _external_script_allowed(headers: dict | None, html: str | None,
         allowed = False
         for source in sources:
             low = source.lower()
+            if low == "'self'":
+                # Require both a resolvable response URL and at least one
+                # pre-existing same-origin <script src> in the page.  A lone
+                # injected script on a plain ``script-src 'self'`` page has
+                # no proven same-origin JS gadget/sink (Phase 268 lab FP
+                # guard); XSSMaze nonce-level3 already loads /js/app.js.
+                if (self_anchor_ok and base is not None
+                        and src_origin == _origin(base)):
+                    allowed = True
+                    break
+                continue
             if low == "*":
-                if scheme in ("", "http", "https"):
+                # A scheme-relative URL inherits the page's scheme; without
+                # a response URL it may be either http/https (legacy tests
+                # call this helper with no response_url).
+                eff_scheme = scheme or ((base.scheme or "").lower()
+                                        if base is not None else "")
+                if eff_scheme in ("", "http", "https"):
                     allowed = True
                     break
                 continue
@@ -280,20 +316,37 @@ def _external_script_allowed(headers: dict | None, html: str | None,
                     allowed = True
                     break
                 continue
-            parsed = urllib.parse.urlsplit(
-                low if "://" in low else "//" + low)
-            if parsed.scheme and scheme and parsed.scheme.lower() != scheme:
+            src_host = ""
+            src_scheme = ""
+            src_port = None
+            try:
+                parsed = urllib.parse.urlsplit(
+                    low if "://" in low else "//" + low)
+                src_scheme = (parsed.scheme or "").lower()
+                src_host = (parsed.hostname or "").lower()
+                src_port = parsed.port
+            except Exception:
                 continue
-            src_host = (parsed.hostname or "").lower()
+            if src_scheme and scheme and src_scheme != scheme:
+                continue
             if not src_host:
                 continue
+            host_ok = False
             if src_host.startswith("*."):
-                if host.endswith(src_host[1:]) or host == src_host[2:]:
-                    allowed = True
-                    break
+                host_ok = (host.endswith(src_host[1:])
+                           or host == src_host[2:])
             elif src_host == host:
-                allowed = True
-                break
+                host_ok = True
+            if not host_ok:
+                continue
+            if src_port is not None:
+                eff_port = parts.port
+                if eff_port is None:
+                    eff_port = 443 if scheme == "https" else 80
+                if src_port != eff_port:
+                    continue
+            allowed = True
+            break
         if not allowed:
             return False
     return True
@@ -622,7 +675,8 @@ _SANDBOX_EXEMPT_CONTEXTS = frozenset({
 
 
 def verify_semantic(response_text: str, token: str,
-                    response_headers: dict | None = None) -> dict:
+                    response_headers: dict | None = None,
+                    response_url: str | None = None) -> dict:
     """Return confirmation based on where the token reflected.
 
     Wraps `_verify_semantic_impl` with the Phase 169 HTML sandbox, which may
@@ -656,6 +710,8 @@ def verify_semantic(response_text: str, token: str,
         token: The unique verification token injected into the payload.
         response_headers: Optional dict of HTTP response headers. Used to
             detect CSP policies that block inline script execution.
+        response_url: Optional URL of the response, used to resolve relative
+            ``<script src>`` values against a CSP ``'self'`` source.
     """
     # Phase 267: HTML5 treats ``--!>`` as a comment terminator just like
     # ``-->`` (XSSMaze commentinj-level5).  lxml/BeautifulSoup only knows
@@ -664,7 +720,8 @@ def verify_semantic(response_text: str, token: str,
     # confirmation and the sandbox gate, see this same normalized copy.
     parsed_text = (response_text.replace("--!>", "-->")
                    if "--!>" in (response_text or "") else response_text)
-    verdict = _verify_semantic_impl(parsed_text, token, response_headers)
+    verdict = _verify_semantic_impl(parsed_text, token, response_headers,
+                                    response_url=response_url)
     # Phase 267: JavaScript (JSONP) responses are judged as script text, not
     # as an HTML DOM; the HTML sandbox must neither veto nor promote them.
     if verdict.get("context") == "js_response":
@@ -741,7 +798,8 @@ def verify_semantic(response_text: str, token: str,
 
 
 def _verify_semantic_impl(response_text: str, token: str,
-                          response_headers: dict | None = None) -> dict:
+                          response_headers: dict | None = None,
+                          response_url: str | None = None) -> dict:
     """Confirmation based on where the token reflected, before the sandbox gate.
 
     Uses a real HTML parser (not naive regex) so a transform that merely
@@ -807,7 +865,8 @@ def _verify_semantic_impl(response_text: str, token: str,
         soup = BeautifulSoup(response_text, _bs_parser())
         token_attr_host = _attribute_hosting_token(soup, token)
         verdict = _structural_confirm(soup, token, csp_blocks,
-                                      response_headers, response_text)
+                                      response_headers, response_text,
+                                      response_url=response_url)
         if verdict is not None:
             return verdict
     except Exception:
@@ -889,7 +948,8 @@ def _verify_semantic_impl(response_text: str, token: str,
 
 def _structural_confirm(soup, token: str, csp_blocks: bool,
                         response_headers: dict | None,
-                        html: str | None = None) -> dict | None:
+                        html: str | None = None,
+                        response_url: str | None = None) -> dict | None:
     """Authoritative BeautifulSoup-based confirmation (verify_semantic
     steps 1-4).  Returns a verdict dict or None when no structural sink
     matched and parsing should fall through to the raw-text fallback."""
@@ -902,6 +962,33 @@ def _structural_confirm(soup, token: str, csp_blocks: bool,
         _tok_pos = html.find(token)
         if _tok_pos >= 0:
             csp_html = html[:_tok_pos]
+    # Phase 268: for CSP ``script-src 'self'``, establish that the page
+    # already loads a pre-existing same-origin external script (nonce-level3
+    # loads /js/app.js).  A raw reflection on a page with only our injected
+    # script is not enough proof of a same-origin script sink.
+    self_anchor_ok = False
+    if response_url:
+        try:
+            _bp = urllib.parse.urlsplit(response_url)
+            _bport = _bp.port or (443 if (_bp.scheme or "").lower() == "https"
+                                  else 80)
+            _borigin = ((_bp.scheme or "").lower(),
+                        (_bp.hostname or "").lower(), _bport)
+            for _ts in soup.find_all("script"):
+                _es = _ts.get("src")
+                if not (isinstance(_es, str) and _es and token not in _es):
+                    continue
+                _ep = urllib.parse.urlsplit(
+                    urllib.parse.urljoin(response_url, _es))
+                _eport = _ep.port or (
+                    443 if (_ep.scheme or "").lower() == "https" else 80)
+                if ((_ep.scheme or "").lower(),
+                        (_ep.hostname or "").lower(),
+                        _eport) == _borigin:
+                    self_anchor_ok = True
+                    break
+        except Exception:
+            self_anchor_ok = False
     # 1) token inside a real <script> element's text (or an external src
     #    whose host a wildcard CSP allows -- Phase 267)
     for s in soup.find_all("script"):
@@ -925,10 +1012,12 @@ def _structural_confirm(soup, token: str, csp_blocks: bool,
                     "detail": "token reflected inside <script> element text"}
         _src = s.get("src")
         if (isinstance(_src, str) and token in _src
-                and _external_script_allowed(response_headers, csp_html, _src)):
+                and _external_script_allowed(
+                    response_headers, csp_html, _src, response_url,
+                    self_anchor_ok=self_anchor_ok)):
             return {"confirmed": True, "context": "external_script",
-                    "detail": "token in external <script src> whose host CSP "
-                              "explicitly allows"}
+                    "detail": "token in external <script src> whose source "
+                              "CSP explicitly allows"}
 
     # 2) token inside an event-handler attr, or a javascript: URI
     for tag in soup.find_all(True):

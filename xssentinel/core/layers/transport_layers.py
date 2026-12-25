@@ -205,7 +205,10 @@ def _scan_cookie_xss(scanner, req, url: str) -> None:
     scanner.coverage.touch_layer(url, "L8_cookie", "GET",
                                  detail="probe injectable cookies")
     try:
-        for cookie_name in cookie_mod.candidate_cookies()[:5]:  # top 5 cookies
+        # Phase 268: probe 8 common names (adds uid/next after the original
+        # theme/lang/user/pref/session five -- XSSMaze cookiectx-level2
+        # uses uid and level3 uses next as the cookie-delivered reflection).
+        for cookie_name in cookie_mod.candidate_cookies()[:8]:
             token = "xsck_" + secrets.token_hex(3)
             marker_payload = f"<svg/onload=alert('{token}')>"
             try:

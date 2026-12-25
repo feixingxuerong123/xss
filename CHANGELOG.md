@@ -107,6 +107,27 @@
 
 ### Fixed
 
+- **Phase 268 补齐最后 5 条真实 XSSMaze FN，官方全量 1016/1016 TP / 0 FP / F1 1.000**:
+  真实 `hahwul/xssmaze:main` 容器 1068 端点（1016 计分 + 28 controls + 24 client）
+  官方 benchmark 实测 **`TP 1016 / FN 0 / FP 0`，precision / recall / f1 = 1.000000，
+  865.8s，reported findings 1141**（Phase 267 基线 TP 1011 / FN 5 / FP 0）。
+  ① `cookie_xss`：`INJECTABLE_COOKIES` 前 8 个加入 `uid`/`next`，`COOKIE_PAYLOADS`
+  增加裸 JS `alert(1)` 与 `javascript:alert(1)`，修 `cookiectx-level2/3`，
+  `level4` 转义控制例零检出；② `scanner`：新增无字母 JSFuck 构造
+  `_letter_free_alert_js`（`[]()!+` + 数字 token 调用 `alert(<token>)`）与
+  `_try_letter_stripped_js`（独立纯数字探针确认 `script_block` 后发 JSFuck），
+  修 `jf-xss-level1`；第一遍全量因旧残留长度门槛随机漏 jf（1015/1/0）改为数字探针后
+  单例 10/10，第二遍全量 1016/0/0；③ `verifier._external_script_allowed` 支持
+  CSP `'self'`（`response_url` 解析相对 src，且要求已有同源 `<script src>` anchor），
+  `scanner._try_csp_external_script` 扩到 attr/url_href 并做双/单引号 breakout，
+  修 `nonce-level3` 且守住 strict-CSP 空页 FP 守卫，`nonce-level2` 控制例仍静默；
+  ④ `scanner_crawl._try_same_page_form_stored` 用私有会话 clone 提交同页 POST 表单并
+  回访原页面确认 stored 渲染，修 `modern-bypass-level1`，finding 落在预览页、
+  proof.inject_url 指向保存接口；⑤ `dev/xssmaze_batch_scan.py` 增加超时自动重试一次
+  （`XSSMAZE_RETRY_TIMEOUT=90`、`XSSMAZE_RETRIES=1`），本次 4 条首试超时端点全部恢复。
+  新增 `tests/test_phase268_xssmaze_remaining_fns.py`（11 passed in 12.47s）；
+  28 条真实 controls 复测 0 检出；13 个相关测试文件 212 passed in 463.49s；
+  `ruff check .` 通过。async engine 未同步本轮改动；未 push。
 - **Phase 267 真实 XSSMaze 容器闭环：过滤器绕过回退 / JSONP / CSP 外部脚本 / 控制例 FP 清零**:
   官方 `hahwul/xssmaze:main` 容器全量复跑（1068 端点 / 1016 计分），相对 Phase 266
   基线 `TP 987 / FN 29 / FP 13` 修到有效口径 **`TP 1011 / FN 5 / FP 0`**

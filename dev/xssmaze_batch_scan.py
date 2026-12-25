@@ -14,6 +14,8 @@ Usage:
 Environment:
     XSSMAZE_WORKERS            concurrent scanner processes (default 8)
     XSSMAZE_WRAPPER_TIMEOUT    per-URL timeout passed to xssmaze_scan.py (240)
+    XSSMAZE_RETRY_TIMEOUT      timeout for a retry after timeout/no_output (90)
+    XSSMAZE_RETRIES            extra attempts for timeout/no_output (default 1)
     XSSMAZE_PROGRESS_FILE      optional progress log path (appended)
 """
 import concurrent.futures
@@ -28,6 +30,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCAN_PY = os.path.join(HERE, "xssmaze_scan.py")
 WORKERS = max(1, int(os.environ.get("XSSMAZE_WORKERS", "8")))
 PER_URL_TIMEOUT = int(os.environ.get("XSSMAZE_WRAPPER_TIMEOUT", "240"))
+RETRY_TIMEOUT = int(os.environ.get("XSSMAZE_RETRY_TIMEOUT", "90"))
+RETRIES = max(0, int(os.environ.get("XSSMAZE_RETRIES", "1")))
 PROGRESS_FILE = os.environ.get("XSSMAZE_PROGRESS_FILE", "")
 _LOCK = threading.Lock()
 _DONE = 0
@@ -45,18 +49,18 @@ def _progress(msg):
         pass
 
 
-def _scan_one(url):
-    global _DONE
+def _run_attempt(url, timeout_s):
+    """Run xssmaze_scan.py once.  Return (lines, err, timed_out)."""
     env = dict(os.environ)
-    env["XSSMAZE_WRAPPER_TIMEOUT"] = str(PER_URL_TIMEOUT)
+    env["XSSMAZE_WRAPPER_TIMEOUT"] = str(timeout_s)
     lines = []
     err = ""
-    t0 = time.time()
+    timed_out = False
     try:
         proc = subprocess.run(
             [sys.executable, SCAN_PY, url],
             capture_output=True, text=True, encoding="utf-8",
-            errors="replace", timeout=PER_URL_TIMEOUT + 60, env=env)
+            errors="replace", timeout=timeout_s + 60, env=env)
         for line in (proc.stdout or "").splitlines():
             line = line.strip()
             if not line:
@@ -70,12 +74,40 @@ def _scan_one(url):
             err = "exit=%s" % proc.returncode
     except subprocess.TimeoutExpired:
         err = "timeout"
+        timed_out = True
     except OSError as e:
         err = "oserror=%s" % e
+    if lines:
+        try:
+            first = json.loads(lines[0])
+            if first.get("error"):
+                err = str(first.get("error"))
+                if "timeout" in err.lower():
+                    timed_out = True
+        except ValueError:
+            pass
+    return lines, err, timed_out
+
+
+def _scan_one(url):
+    global _DONE
+    t0 = time.time()
+    lines, err, timed_out = _run_attempt(url, PER_URL_TIMEOUT)
+    attempt = 0
+    while attempt < RETRIES and (timed_out or not lines):
+        attempt += 1
+        _progress("retry %d %s after %s" % (attempt, url, err or "no_output"))
+        rlines, rerr, rto = _run_attempt(url, RETRY_TIMEOUT)
+        if rlines:
+            lines, err, timed_out = rlines, rerr, rto
+        elif not err:
+            err = rerr
+        if lines and not err:
+            break
     if not lines:
+        err = err or "no_output"
         lines.append(json.dumps({"url": url, "findings": [],
-                                 "error": err or "no_output"},
-                                ensure_ascii=True))
+                                 "error": err}, ensure_ascii=True))
     with _LOCK:
         _DONE += 1
         if _DONE % 25 == 0 or err:

@@ -319,6 +319,31 @@ python -X utf8 dev/xssmaze_benchmark.py http://127.0.0.1:3001 --reach server --s
   `jf-xss-level1`（字母剥离 JSFuck）、`modern-bypass-level1`（保存+cookie+预览多步）、
   `nonce-level3`（CSP `'self'` base href 组合）。真实基准产物：
   `benchmark/results/xssmaze_server_20261225_phase267.json`。
+  **Phase 268（2026-12-26）真实 XSSMaze 全量重跑：1016/1016 TP、0 FN、0 FP，
+  precision / recall / f1 全部 1.000000，865.8s，reported findings 1141**
+  （相对 Phase 267 的 TP 1011 / FN 5 / FP 0 补齐最后 5 条）。
+  ① `cookie_xss` + transport L8：可注 Cookie 名扩到 8 个（补 `uid`/`next`），
+  Cookie payload 增加裸 JS 表达式 `alert(1)` 与 `javascript:alert(1)`，
+  `cookiectx-level2`（uid 裸 JS）与 `level3`（next href）检出，`level4` 转义控制例零检出；
+  ② `jf-xss-level1`：新增 `_letter_free_alert_js`（只用 `[]()!+` 与数字 token 的 JSFuck
+  调用 `alert(<numeric token>)`）与 `_try_letter_stripped_js`（先发纯数字探针确认落在
+  `script_block`，再发 JSFuck 并做语义校验）。第一遍全量批因随机字母数字 marker
+  被剥离后残留下标不足 4 的 ~2% 低概率路径漏过 `jf-level1`（TP 1015/FN 1/FP 0），
+  改为独立纯数字探针后 10/10 单例复测通过，第二次全量批 1016/0/0；
+  ③ `nonce-level3`：`verifier._external_script_allowed` 支持 CSP `'self'`（用 response
+  URL 解析相对 `src`，且要求页面已有同源 `<script src>` 作为 anchor，避免纯 `'self'`
+  空页 FP 守卫被破坏）；`scanner._try_csp_external_script` 扩到 attr/url_href 上下文并
+  尝试 `"><script src="/...">` / `'><script ...>` 突破，`nonce-level2` 控制例仍零检出；
+  ④ `modern-bypass-level1`：`scanner_crawl._try_same_page_form_stored` 对同页 POST 表单
+  用私有会话 clone 提交有限组 payload，感知 `Set-Cookie` 后回访原页面确认 stored 渲染，
+  发现 URL 落在预览页（proof.inject_url 指向保存接口），非草稿视图零检出；
+  ⑤ `dev/xssmaze_batch_scan.py` 增加超时单次自动重试（默认 90s，`XSSMAZE_RETRY_TIMEOUT`
+  / `XSSMAZE_RETRIES`）；本次全量 4 条首试超时端点（`noscript-level2`、
+  `numericcontext-level6`、`querymethod-level1/3`）重试后全部命中，最终 JSON 无未恢复
+  超时；28 条真实控制例单批复测 0 检出。新增 `test_phase268_xssmaze_remaining_fns.py`
+  （11 passed in 12.47s）；13 个相关回归测试文件 **212 passed in 463.49s**，
+  `ruff check .` 通过；真实基准产物：
+  `benchmark/results/xssmaze_server_20261226_phase268.json`。
 - **同一次跑里的 nuclei 那一列作废**：它的适配器 0.4s 跑完 1013 个 URL 且 0 检出，是**装置空转**
   而不是"扫不出"。三工具同靶对照要等我们把它的适配器跑真，届时才有资格谈"比商业工具强"。
 - **自家矩阵的 f1=1.000 与这里的 0.942 不是同一件事**：前者证明内部一致（每层都有用例、每个用例
