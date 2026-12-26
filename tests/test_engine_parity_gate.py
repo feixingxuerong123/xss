@@ -54,6 +54,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
 
 from server import run_server as bench_run_server  # noqa: E402
 
+# Phase 271: the DOM parity slice legitimately takes 250-270s on a 4-vCPU
+# CI runner.  The global 120s --timeout killed attempt 1 and silently turned
+# a green gate into a rerun; give this file a real budget.
+pytestmark = pytest.mark.timeout(420)
+
 # One endpoint per reflection family that has a deterministic manifest
 # case, plus BOTH incident shapes and two safe twins.  (path, param)
 _PARITY_SLICE = [

@@ -4513,7 +4513,7 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - 版本与发布：`xssentinel/__init__.py` → `1.2.0`；README 版本徽章、SECURITY 支持版本 `1.2.x`、CHANGELOG `[1.2.0] - 2026-12-26` 同步；CONTRIBUTING 测试命令/CI 表同步。
 
 **验证**：
-- 本机最终全量 xdist（三 opt-in gate 全开，`-n 4 --dist loadfile -p no:benchmark`，ignore `tests/test_benchmark.py`）：`3352 passed, 2 skipped, 4 warnings in 420.34s (0:07:00)`；修复前首跑 422s 有 3 failed，最终全绿。
+- 本机 xdist（三 opt-in gate 全开，`-n 4 --dist loadfile -p no:benchmark`，ignore `tests/test_benchmark.py`）：当时输出 `3352 passed, 2 skipped`，但 Phase 271 复核发现该次运行末尾有 `[gw1] node down` + `INTERNALERROR`（pytest-rerunfailures crash 钩子与 loadfile 调度器不兼容），实际有 71 例未执行、并非全绿；修复与真实全绿结果见 Phase 271。
 - 清理 `test_range5.py` 的 sys.path 注入后复跑 `tests/test_quick_gate_slice.py tests/test_range5.py`：`12 passed in 21.81s`；`tests/test_range5.py` 单独 `6 passed in 21.96s`。
 - 定向：把本地 `dev/_js_out` 移走后 `test_auth_sink_gate.py test_stored_e2e_acceptance.py`：`6 passed in 110.66s`；`test_coverage_matrix_parity.py test_layer_registry_parity.py`：`5 passed in 0.44s`；phase188 / csp gadget / phase267 / phase268 定向通过。
 - 本机 acceptance 全部通过：
@@ -4525,3 +4525,28 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - 遗留：本机 Windows xdist 曾在 `test_second_order_browser_view.py` 出现一次 `gw2 node down`（单跑 3 passed 5.03s，最终全量绿），CI Linux 是否复现待新 run 验证；GitHub Social preview 仍需网页手动上传 `docs/assets/social-preview.png`。
 
 **发布**：提交并推送 `main`；本地 `v1.2.0` tag 指向本 Phase 提交并推送远端；通过 GitHub REST API 创建 `v1.2.0` Release。旧 `v1.1.0` 仍仅本地保留（远端未有 tag）。
+
+---
+
+## Phase 271 — 测试基建修复、覆盖率门禁与 CI 矩阵补全（2026-12-27）
+
+**目标**：落实测试体系评估的 P0/P1——修复本机 xdist worker 崩溃被 `INTERNALERROR` 掩盖的问题、消除重测试 120s 超时导致的 silent rerun、补全仓覆盖率门禁、给全量 benchmark 加 strict-gate、补 Python 3.9/3.12 与 Windows 浏览器 smoke，并验证夜间任务。
+
+**改动**：
+- `tests/conftest.py`：新增 `_install_rerunfailures_crash_guard()`，在 `pytest_configure` 中包住 `pytest_rerunfailures.XDistHooks.pytest_handlecrashitem`；当 xdist `loadfile`/`loadscope` 调度器对 `mark_test_pending` 抛 `NotImplementedError` 时，记录 crash 为正常 failed 报告（保留非零退出码、不中断会话），`load`/`worksteal` 仍按原逻辑重排队。
+- `tests/test_xdist_rerun_crash_guard.py`（新增）：2 例锁定 loadfile 记失败不发 INTERNALERROR、worksteal 仍 rerun。
+- `tests/test_engine_parity_gate.py` / `tests/test_benchmark_fp.py`：文件级 `pytestmark = pytest.mark.timeout(420)` / `360`，覆盖全局 120s。
+- `tests/test_coverage_gate.py`：内层 `coverage run ... pytest` 增加 `-p no:benchmark`（本机安装 pytest-benchmark 时 xdist 警告升级为 Werror 导致误失败）。
+- `.github/workflows/ci.yml`：
+  - `tests` job 加 `--cov=xssentinel --cov-report=xml:coverage.xml --cov-report=term:skip-covered --cov-fail-under=75`，新增 `coverage-xml` artifact 上传；
+  - `benchmark-full` 的 sync/async 全量 193 例均改 `--strict-gate`；
+  - 新增 `windows-dom-smoke`（`test_async_dom_live.py`、`test_phase251_htmlunsafe_sinks.py`、`test_cli_contract.py`，Windows + Chromium 预检）；
+  - 新增 `python-matrix`（Python 3.9 / 3.12，`test_cli_contract.py`、`test_packaging_hygiene.py`、`test_noqa_hygiene.py`、`test_units.py`）；
+  - 共 7 job。
+- `CONTRIBUTING.md`：同步 7 job 表、覆盖率命令、xdist crash 排查说明；`CHANGELOG.md` 增 `[Unreleased]` Phase 271 条目。
+
+**验证**：
+- 本机全量 xdist + coverage（三 opt-in gate 全开，`-n 4 --dist loadfile -p no:benchmark --cov=xssentinel --cov-fail-under=75`，ignore `tests/test_benchmark.py`）：`3425 passed, 2 skipped, 68 warnings in 574.86s (0:09:34)`，退出码 0；覆盖率 **80.35%**（21576 statements / 4239 missed；CLI 子进程未计入）；日志无 `INTERNALERROR` / `node down`。
+- `tests/test_xdist_rerun_crash_guard.py` 2 passed；`tests/test_coverage_gate.py` 1 passed（4.10s）；`tests/test_async_dom_live.py tests/test_phase251_htmlunsafe_sinks.py tests/test_cli_contract.py tests/test_packaging_hygiene.py tests/test_noqa_hygiene.py` 定向 16 passed（85.47s）。
+- `ruff check .` 全绿；CI YAML `yaml.safe_load` 后 job 列表为 `tests/acceptance/benchmark-full/nightly-gate/windows-smoke/windows-dom-smoke/python-matrix`，`--cov-fail-under=75` 在 tests 命令中。
+- 已手动触发旧版本 workflow_dispatch run `51985196939` 验证夜间任务：`tests` / `acceptance` / `windows-smoke` 已通过，`benchmark-full`（sync 已通过、async 运行中）与 `nightly-gate` 见 Actions 实际结果；新提交的 push run 需验证新增 job。

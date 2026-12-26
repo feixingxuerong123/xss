@@ -5,6 +5,27 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Phase 271 测试基建与 CI 门禁加固**:① `tests/conftest.py` 新增
+  `_install_rerunfailures_crash_guard()`：xdist `loadfile`/`loadscope` 调度器不
+  支持 `mark_test_pending`，worker 崩溃时原本会把整场会话变成 `INTERNALERROR`
+  并漏报剩余用例；现在记录为正常失败并保持非零退出码（worksteal/load 仍保留
+  重跑行为），`tests/test_xdist_rerun_crash_guard.py` 2 例锁定；②
+  `test_engine_parity_gate.py` / `test_benchmark_fp.py` 加文件级 timeout
+  420s/360s，避免 4-vCPU CI 上 120s 全局超时把重测试变成静默 rerun；③
+  `test_coverage_gate.py` 内层 pytest 加 `-p no:benchmark`，避免本机装有
+  pytest-benchmark 时 xdist 警告升级为失败；④ CI `tests` job 增加
+  `--cov=xssentinel --cov-report=xml:coverage.xml --cov-fail-under=75` 并上传
+  `coverage-xml` artifact（本机 Py3.9 基线 80.35%，21576 statements / 4239
+  missed；CLI 子进程代码未计入）；⑤ `benchmark-full` 的 sync/async 全量 193
+  例矩阵均改为 `--strict-gate`；⑥ 新增 `windows-dom-smoke`（Windows + 真实
+  Chromium：`test_async_dom_live.py`、`test_phase251_htmlunsafe_sinks.py`、
+  `test_cli_contract.py`）与 `python-matrix`（Python 3.9 / 3.12 无浏览器 smoke）；
+  ⑦ CONTRIBUTING 同步 7 job 表与排查说明。
+
+### Changed
+
 ## [1.2.0] - 2026-12-26
 
 收口自 1.1.0(2026-10-09)以来的 Phase 208–270 工作：XSSMaze 外部基准达到

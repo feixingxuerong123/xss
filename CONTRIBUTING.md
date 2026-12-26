@@ -12,7 +12,7 @@ pip install -e ".[dev,async,ast,headless,api]"
 playwright install chromium        # 仅 headless 确认层需要
 ```
 
-- Python >= 3.9(3.9 上实测可安装运行;CI 跑 3.11)。
+- Python >= 3.9(主套件在 CI 跑 3.11；3.9 / 3.12 有独立 smoke 矩阵)。
 - core 仅依赖 requests / beautifulsoup4 / lxml,其余能力全部走 extras,按需安装。
 
 ## 测试
@@ -23,7 +23,8 @@ runner（或显式按文件并行）：
 ```bash
 python tests/run_all_batched.py --quiet   # 全量逐文件门禁(本机约 60-75 分钟)
 python -m pytest tests/ -q --ignore=tests/test_benchmark.py --timeout=120 \
-  -n 4 --dist loadfile                   # 快速全量（等同 CI tests job）
+  -n 4 --dist loadfile --cov=xssentinel --cov-report=term:skip-covered \
+  --cov-fail-under=75                   # 快速全量（等同 CI tests job）
 python -m pytest tests/test_report.py -q  # 单文件快速迭代
 ```
 
@@ -38,6 +39,11 @@ worker，避免固定端口/模块级 fixture 冲突）；`pytest-xdist` 已写�
   是否为环境伪影(复跑、隔离跑)。
 - `pyproject.toml` 已配置 pytest-timeout / rerunfailures(本机 loopback 抖动
   由一次自动重跑吸收;真回归会连续两次失败)。
+- xdist `loadfile` 下 worker 崩溃时，`pytest-rerunfailures` 的默认 crash 钩子会
+  把整场会话变成 `INTERNALERROR` 并漏报其余用例；`tests/conftest.py` Phase 271
+  的 guard 会把它记为一次正常失败并保持非零退出码，本机/CI 出现 `node down`
+  时应把它当红灯修。`test_engine_parity_gate.py`（420s）与
+  `test_benchmark_fp.py`（360s）用文件级 timeout 覆盖全局 120s，避免重跑掩盖。
 
 ## 回归靶场(改判定层必跑)
 
@@ -80,15 +86,17 @@ python range4/runner.py --engine both    # React/Vue 真实框架 SPA 靶场(FN/
 
 ## CI
 
-`.github/workflows/ci.yml` 五个 job:
+`.github/workflows/ci.yml` 七个 job:
 
 | job | 触发 | 内容 |
 |---|---|---|
-| tests | push / PR | ruff + 全量 pytest（opt-in 验收门全开，xdist 4 worker 按文件分片） |
+| tests | push / PR | ruff + 全量 pytest（opt-in 验收门全开，xdist 4 worker 按文件分片）；上传 `coverage.xml`，全仓覆盖率底线 75%（Phase 271 本机基线 80%） |
 | acceptance | push / PR | 64 例快速精度矩阵（sync/async 双引擎 `--strict-gate`）+ Range #2 / #4 / #5 / #6 |
 | windows-smoke | push / PR | Windows 端口/并发/CLI/打包卫生轻量回归 |
-| benchmark-full | 手动 / 定时 | 完整 193 例双引擎矩阵 |
+| windows-dom-smoke | push / PR | Windows + Chromium：async DOM 确认、HTML-unsafe sink、CLI 契约 |
+| python-matrix | push / PR | Python 3.9 / 3.12 smoke（CLI 契约、打包/NoQA 卫生、核心单测） |
+| benchmark-full | 手动 / 定时 | 完整 193 例双引擎矩阵（sync/async 均 `--strict-gate`） |
 | nightly-gate | 每日定时 | 全量分批门禁（与本地 `run_all_batched` 同口径） |
 
-`tests` 与 `acceptance` 并行；PR 只需保证两者与 `windows-smoke` 绿。nightly 红灯
-先看是否为已知环境问题。
+`tests`、`acceptance`、`windows-smoke`、`windows-dom-smoke`、`python-matrix` 并行；
+PR 需全部绿。nightly 红灯先看是否为已知环境问题。

@@ -55,7 +55,11 @@ def test_core_helper_coverage_gate(tmp_path):
     run = subprocess.run(
         [sys.executable, "-m", "coverage", "run",
          "--source=" + ",".join(CORE_MODULES),
-         "-m", "pytest", *test_paths, "-q", "--timeout=120"],
+         "-m", "pytest", *test_paths, "-q", "--timeout=120",
+         # Local hosts may have pytest-benchmark installed; its xdist
+         # warning is promoted to an error under this repo's warning policy.
+         # Disabling an absent plugin is a harmless no-op.
+         "-p", "no:benchmark"],
         cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=180,
     )
     assert run.returncode == 0, (

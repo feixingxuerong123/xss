@@ -30,6 +30,11 @@ name: CI
 #      - curated Windows-only regression surface: loopback server backlog,
 #        fixture port hygiene, CLI contract, packaging hygiene, pure DOM
 #        probe-URL tests.
+#   6. windows-dom-smoke (push / pull_request / workflow_dispatch)
+#      - Windows + real Chromium: async DOM confirmation and HTML-unsafe sink
+#        execution, so browser paths are not Linux-only.
+#   7. python-matrix (push / pull_request / workflow_dispatch)
+#      - Python 3.9 and 3.12 smoke (project supports >=3.9; main suite is 3.11).
 #
 # Async/asyncio.run tests self-skip via tests/conftest.py when the runner's
 # loopback socketpair is throttled.
@@ -99,6 +104,16 @@ jobs:
         run: >-
           pytest tests/ -q --ignore=tests/test_benchmark.py
           --timeout=120 -rs -n 4 --dist loadfile --durations=25
+          --cov=xssentinel --cov-report=xml:coverage.xml
+          --cov-report=term:skip-covered --cov-fail-under=75
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: ignore
 
   acceptance:
     runs-on: ubuntu-latest
@@ -210,13 +225,12 @@ jobs:
         run: |
           python -c "from xssentinel.core.dom_engine import DynamicDomAnalyzer; assert DynamicDomAnalyzer.available(), 'playwright missing'; print('DOM engine dependency OK')"
       - name: Full benchmark (sync)
-        # No --strict-gate here yet: the zero-error claim is measured for the
-        # 64-case push slice, not for this full run on the CI host (the
-        # Phase 251 local full run was FP0/FN0/ERR0 on both engines).
-        # Tighten once a full both-engines CI run has passed clean.
-        run: python -m benchmark.runner
+        # Phase 271: the full 193-case matrix is now a hard gate too.  A
+        # scheduled benchmark that tolerates FP/FN cannot catch a quality
+        # regression outside the 64-case push slice.
+        run: python -m benchmark.runner --strict-gate
       - name: Full benchmark (async)
-        run: python -m benchmark.runner --engine async
+        run: python -m benchmark.runner --engine async --strict-gate
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -296,6 +310,58 @@ jobs:
           tests/test_cli_contract.py
           tests/test_packaging_hygiene.py
           tests/test_dom_engine_probe_urls.py
+          -q --timeout=120 -rs
+      - name: CLI version smoke
+        run: python -m xssentinel --version
+
+  windows-dom-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install (with Chromium)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,async,ast,api,headless]"
+          python -m playwright install chromium
+      - name: Preflight browser
+        run: |
+          python -c "from xssentinel.core.dom_engine import DynamicDomAnalyzer; assert DynamicDomAnalyzer.available(), 'playwright missing'; from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); b.close(); p.stop(); print('Windows Chromium OK')"
+      - name: Windows browser regression slice
+        run: >-
+          pytest
+          tests/test_async_dom_live.py
+          tests/test_phase251_htmlunsafe_sinks.py
+          tests/test_cli_contract.py
+          -q --timeout=180 -rs
+
+  python-matrix:
+    name: Python ${{ matrix.python-version }} smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install (no browser)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,async,ast,api]"
+      - name: Smoke tests
+        run: >-
+          pytest
+          tests/test_cli_contract.py
+          tests/test_packaging_hygiene.py
+          tests/test_noqa_hygiene.py
+          tests/test_units.py
           -q --timeout=120 -rs
       - name: CLI version smoke
         run: python -m xssentinel --version

@@ -20,6 +20,10 @@ sys.path.insert(0, ROOT)
 
 from benchmark.server import load_routes, BenchmarkHandler  # noqa: E402
 
+# Phase 271: one full scan per safe manifest case takes ~240s on a 4-vCPU
+# CI runner; the global 120s --timeout turned it into a timeout+rerun.
+pytestmark = pytest.mark.timeout(360)
+
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------

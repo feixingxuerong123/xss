@@ -158,11 +158,54 @@ def loopback_healthy(timeout: float = 3.0) -> bool:
 # Set this to verify a gate-related change, and unset it afterwards.
 
 
+def _install_rerunfailures_crash_guard():
+    """Phase 271: make a worker crash loud instead of an INTERNALERROR.
+
+    pytest-rerunfailures' xdist hook calls ``sched.mark_test_pending()`` to
+    requeue a crashed test.  xdist's ``loadfile``/``loadscope`` schedulers
+    deliberately do not implement that method, so on Windows a dying worker
+    turned the whole session into ``NotImplementedError`` and silently
+    dropped the remaining ~70 tests from the summary.  xdist has already
+    re-queued the dead worker's workload before calling this hook; when the
+    scheduler cannot requeue the single crashed item, record it as a normal
+    failure (report.outcome stays ``failed``) and let the session finish
+    with a real non-zero exit code.
+    """
+    try:
+        import pytest_rerunfailures as _prf
+        hooks = getattr(_prf, "XDistHooks", None)
+        if hooks is None:
+            return
+        original = hooks.pytest_handlecrashitem
+        if getattr(original, "_xssentinel_guarded", False):
+            return
+
+        def _guarded(self, crashitem, report, sched):
+            try:
+                return original(self, crashitem, report, sched)
+            except NotImplementedError:
+                db = getattr(getattr(sched, "config", None),
+                             "failures_db", None)
+                if db is not None:
+                    db.add_test_failure(crashitem)
+                print(f"\n[xdist-crash] {crashitem}: scheduler "
+                      f"{type(sched).__name__} cannot requeue a crashed test; "
+                      "recorded as a failure", file=sys.stderr)
+
+        _guarded._xssentinel_guarded = True
+        hooks.pytest_handlecrashitem = _guarded
+    except Exception:
+        # Test infrastructure must never break collection if a future
+        # pytest-rerunfailures renames its hook class.
+        pass
+
+
 def pytest_configure(config):
     config.addinivalue_line(
         "markers",
         "no_loopback: this test makes no network request, so a host whose "
         "loopback is degraded must not skip it")
+    _install_rerunfailures_crash_guard()
 
 
 # ---------------------------------------------------------------------------
