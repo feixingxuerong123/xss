@@ -17,13 +17,18 @@ playwright install chromium        # 仅 headless 确认层需要
 
 ## 测试
 
-**必须用分批 runner,不要裸跑单进程 pytest**——个别长预算文件在单进程下会
-互相拖垮:
+单进程裸跑全量 pytest 时，个别长预算文件会互相拖垮；本地全量请用逐文件分批
+runner（或显式按文件并行）：
 
 ```bash
 python tests/run_all_batched.py --quiet   # 全量逐文件门禁(本机约 60-75 分钟)
+python -m pytest tests/ -q --ignore=tests/test_benchmark.py --timeout=120 \
+  -n 4 --dist loadfile                   # 快速全量（等同 CI tests job）
 python -m pytest tests/test_report.py -q  # 单文件快速迭代
 ```
+
+CI 的 `tests` job 使用 xdist 4 worker + `loadfile` 分片（同一文件落在同一
+worker，避免固定端口/模块级 fixture 冲突）；`pytest-xdist` 已写入 `dev` extra。
 
 - runner 对每个文件独立 540s 预算(可覆盖),失败/超时才写日志到
   `benchmark/results/regression_logs/<时间戳>/`。
@@ -75,13 +80,15 @@ python range4/runner.py --engine both    # React/Vue 真实框架 SPA 靶场(FN/
 
 ## CI
 
-`.github/workflows/ci.yml` 四个 job:
+`.github/workflows/ci.yml` 五个 job:
 
 | job | 触发 | 内容 |
 |---|---|---|
-| tests | push / PR | ruff + 全量 pytest + 64 例快速精度矩阵（sync/async 双引擎 `--strict-gate`）+ Range #2 / #4 / #5 / #6 |
+| tests | push / PR | ruff + 全量 pytest（opt-in 验收门全开，xdist 4 worker 按文件分片） |
+| acceptance | push / PR | 64 例快速精度矩阵（sync/async 双引擎 `--strict-gate`）+ Range #2 / #4 / #5 / #6 |
 | windows-smoke | push / PR | Windows 端口/并发/CLI/打包卫生轻量回归 |
 | benchmark-full | 手动 / 定时 | 完整 193 例双引擎矩阵 |
 | nightly-gate | 每日定时 | 全量分批门禁（与本地 `run_all_batched` 同口径） |
 
-PR 只需保证 tests job 绿; nightly 红灯先看是否为已知环境问题。
+`tests` 与 `acceptance` 并行；PR 只需保证两者与 `windows-smoke` 绿。nightly 红灯
+先看是否为已知环境问题。

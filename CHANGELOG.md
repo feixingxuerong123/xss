@@ -5,8 +5,36 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-26
+
+收口自 1.1.0(2026-10-09)以来的 Phase 208–270 工作：XSSMaze 外部基准达到
+1016/1016 TP、0 FP、F1 1.000；补齐 XSSMaze 剩余 FN/FP 修复、CSP/JSONP/Cookie/
+表单与存储型链路；重做 GitHub 展示面；同时修复 CI 12 个失败用例并把 50+ 分钟
+串行门禁拆成并行 job。
+
 ### Added
 
+- **Phase 270 CI 修复、并行化与报告截图收口**:① `coverage.LAYERS` 补登记 5 个
+  已实际 `touch_layer()` 却从未进入覆盖率表的 layer_id（`L1_key_reflected`、
+  `L1_csp_external_script`、`L4_stored_form`、`L9_same_page_forms`、
+  `L9_same_page_json`），并同步 `benchmark/layer_coverage.py` 的矩阵映射，修复
+  `test_every_touch_layer_id_is_registered`、覆盖率统计漏报与
+  `test_coverage_map_covers_every_registered_layer`；② `test_auth_sink_gate.py` /
+  `test_stored_e2e_acceptance.py` 在写 CLI JSON 输出前创建 `dev/_js_out`，修复
+  fresh clone CI 的 `FileNotFoundError`；③ `test_nuclei_replay_live.py` 恢复
+  `_HAS_NUCLEI` skip 条件，未安装 nuclei 的环境不再 3 例误失败；④ CSP gadget 链
+  不再把 Phase 267 的 `external_script` 静态判定当作 JSONP gadget 已执行，恢复
+  “无浏览器保持沉默、有浏览器由 headless 确认”的契约（sync/async 同步）；
+  ⑤ 新增 `_HeadlessExecutor`，async 浏览器确认的 worker 线程退出前在自身线程调用
+  `shutdown_thread_browser()`，修复每个 headless async 扫描泄漏一个 Chromium
+  进程的问题；⑥ `test_range5.py` 的 live fixture 改为按路径加载
+  `range5/server.py`，不再用裸 `from server import`——`test_quick_gate_slice.py`
+  导入 `benchmark.runner` 后会在 `sys.modules['server']` 留下 benchmark 的同名
+  模块，range5 实测因此起错靶场服务器（正例空扫描、安全孪生假绿）；构造有效性
+  测试同时断言响应含 `Range5` 壳页做敏感度锚点；⑦ `tests/demo_scan.py` 的 meta
+  补 `requests_attempted` / `requests_failed` / `responses_truncated`，重拍
+  `docs/assets/demo-report.png`，报告顶部 `Status: unknown` 改为
+  `Status: completed`。
 - **Phase 269 GitHub 展示面整理**:根 `README.md` 重做为短首屏门面（banner、统一
   for-the-badge 徽章、一句话定位、报告截图与 CLI 终端演示、核心能力、Mermaid 架构图、
   安装/快速开始、实测成绩表、输入与报告矩阵、文档导航），完整 36 项能力清单与历史
@@ -65,6 +93,13 @@
 
 ### Changed
 
+- **CI 拆分与提速(Phase 270)**:原 `tests` job 串行跑 3410 例 pytest（50:44）再加
+  64 例双引擎基准与 Range #2/#4/#5/#6，超过 60 分钟上限；现拆为两个并行 job：
+  `tests` 只跑 ruff + pytest（`-n 4 --dist loadfile`，同一文件固定落一个 worker，
+  `--durations=25` 暴露慢用例），`acceptance` 跑 64 例双引擎 `--strict-gate` 与
+  Range #2/#4/#5/#6，预算分别为 45/60 分钟；顶层增加 `permissions: contents: read`，
+  push/PR 增加同分支并发取消（schedule 独立分组不受影响）；`dev` extra 新增
+  `pytest-xdist>=3.5`。版本号升至 **1.2.0**，README 徽章与 CHANGELOG 同步。
 - **CI 门禁环境统一(Phase 254)**:`tests` / `benchmark-full` / `nightly-gate` 全部改用
   `pip install -e ".[dev,async,ast,api,headless]"` + `playwright install chromium
   --with-deps` 并加 preflight(导入 + 真实启动 Chromium,失败即红而不是静默 skip);

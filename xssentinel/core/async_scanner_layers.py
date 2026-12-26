@@ -1232,7 +1232,13 @@ class AsyncDetectionLayersMixin:
             _gv = await asyncio.to_thread(
                 verifier.verify_semantic, _gtext, _gtok,
                 response_headers=_ghdrs)
-            if not _gv.get("confirmed"):
+            # Phase 270: Phase 267's external-script static confirmation
+            # cannot confirm a CSP gadget chain by itself -- the token only
+            # rides a src URL, and whether the allowlisted host executes it
+            # as JSONP is measured by the browser leg, not by this verdict.
+            _gv_static = (bool(_gv.get("confirmed"))
+                           and _gv.get("context") != "external_script")
+            if not _gv_static:
                 # JSONP-shaped gadgets have no honest static verdict (the
                 # token rides a src attribute).  Sync measures those under
                 # headless; here the Phase-183 wrapper is the browser -- but

@@ -26,7 +26,9 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "range5"))
+# Phase 270: do NOT put range5/ on sys.path -- its server.py and runner.py
+# collide with benchmark/runner.py's top-level `server` and with other
+# `runner` modules in a full session.  Both are loaded by path below.
 
 ATTACKER = "<svg/onload=alert('r5probe')>"
 
@@ -53,7 +55,18 @@ def _server_response(path: str, port: int) -> tuple[int, bytes]:
 
 @pytest.fixture(scope="module")
 def lab_port():
-    from server import run_server
+    # Phase 270: import range5/server.py BY PATH, never `from server import`.
+    # benchmark.runner imports its own top-level `server` module into
+    # sys.modules; test_quick_gate_slice imports benchmark.runner, so the bare
+    # name resolved to benchmark/server.py, the fixture started the wrong
+    # server, and the live positive test saw an empty scan while the safe
+    # twin stayed silent -- a false green on the twin plus a red positive.
+    import importlib.util
+    path = os.path.join(ROOT, "range5", "server.py")
+    spec = importlib.util.spec_from_file_location("range5_server", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    run_server = mod.run_server
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]
@@ -79,6 +92,10 @@ def test_construct_validity_bytes_are_query_independent(lab_port):
             f"param leaked into the server-side response, which is exactly "
             f"the range4 FP factory")
         assert ATTACKER.encode() not in attacked[1]
+        # Sensitivity anchor: prove the fixture actually started range5/server.py
+        # (not a same-named `server` module left in sys.modules by another test).
+        assert b"Range5" in attacked[1], (
+            f"{path} did not serve the range5 shell -- wrong server module?")
 
 
 def test_vendor_integrity_and_import_map_targets():

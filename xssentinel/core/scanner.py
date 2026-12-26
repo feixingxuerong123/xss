@@ -1577,7 +1577,11 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
                                           or {}))
             except Exception:
                 _nv = None
-            if not (_nv or {}).get("confirmed"):
+            # Phase 270: an external-script static verdict is not proof the
+            # allowlisted JSONP gadget executed -- only headless measures it.
+            _nv_static = (bool((_nv or {}).get("confirmed"))
+                          and (_nv or {}).get("context") != "external_script")
+            if not _nv_static:
                 # Framework gadgets confirmed above; JSONP-shaped payloads
                 # (token rides a src attribute) have no honest static verdict
                 # -- only a browser can measure them, and without one the

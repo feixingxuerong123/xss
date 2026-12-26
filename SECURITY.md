@@ -39,5 +39,5 @@ XSSentinel 是一款授权测试专用的 XSS 漏洞自动化扫描工具。**�
 
 ## 支持版本
 
-当前 `1.1.x` 与最新 `main` 分支接收安全修复；发布记录以 [CHANGELOG.md](CHANGELOG.md)
+当前 `1.2.x` 与最新 `main` 分支接收安全修复；发布记录以 [CHANGELOG.md](CHANGELOG.md)
 为准。历史版本不再单独维护。

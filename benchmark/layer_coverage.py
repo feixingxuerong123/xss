@@ -89,6 +89,13 @@ COVERAGE = {
     "L9_upload_filename": (["upload_echo"], "added in Phase 110"),
     "L9_js_miner": (["crawl_js_vuln"], "added in Phase 120 (behavioural)"),
     "L9_form_miner": (["crawl_form_vuln"], "added in Phase 120 (behavioural)"),
+    # Phase 270: five layer ids were added to coverage.LAYERS after the parity
+    # gate caught them missing; the matrix must cover every registered id.
+    "L1_key_reflected": (["raw_*"], "Phase 270: parameter-name reflection probe (all reflected modes)"),
+    "L1_csp_external_script": (["csp_*"], "Phase 270: CSP-allowed external script static check"),
+    "L4_stored_form": (["stored_write", "stored_api_write"], "Phase 270: stored XSS via same-page form"),
+    "L9_same_page_forms": (["crawl_form_vuln"], "Phase 270: same-page form discovery"),
+    "L9_same_page_json": (["crawl_js_vuln"], "Phase 270: same-page JSON endpoint discovery"),
 }
 
 

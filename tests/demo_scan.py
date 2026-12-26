@@ -50,6 +50,11 @@ sc.attach_pocs()
 meta = {
     "generated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     "requests": sc.requests_made,
+    # Egress accounting so the report's Status field reads "completed"
+    # instead of "unknown" (Phase 270; same fields cli_runner writes).
+    "requests_attempted": getattr(req, "attempted_requests", None),
+    "requests_failed": getattr(req, "failed_requests", None),
+    "responses_truncated": getattr(req, "truncated_responses", None),
     "waf": sc.waf_name,
 }
 

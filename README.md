@@ -6,7 +6,7 @@
   <a href="https://github.com/feixingxuerong123/xss/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/feixingxuerong123/xss/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/feixingxuerong123/xss?style=for-the-badge" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.9+" />
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.1.0-2ea44f?style=for-the-badge" alt="version 1.1.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.2.0-2ea44f?style=for-the-badge" alt="version 1.2.0" /></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen?style=for-the-badge" alt="PRs welcome" /></a>
 </p>
 

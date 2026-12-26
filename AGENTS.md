@@ -4493,3 +4493,35 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
   存在性检查通过。
 - 仅文档与 GitHub 模板变更，不跑全量测试；`ruff check .` 通过（无代码变更）。
 - 未 push（沿用本地提交约定）。
+
+---
+
+## Phase 270 — CI 12 项失败修复、测试并行化、演示截图与 1.2.0 收口（2026-12-26）
+
+**目标**：落实 GitHub 展示面维护后的三项收口——修复远端 CI 12 个失败并缩短 50+ 分钟串行门禁、修复 README 演示截图 `Status: unknown`、统一版本号并发布 v1.2.0（tag + GitHub Release）。
+
+**改动**：
+- 测试根因修复：
+  - `tests/test_auth_sink_gate.py` / `tests/test_stored_e2e_acceptance.py`：CLI JSON 输出目录 `dev/_js_out` 在 fresh clone 不存在，写文件前 `os.makedirs(..., exist_ok=True)`。
+  - `xssentinel/core/coverage.py` / `benchmark/layer_coverage.py`：补登记 5 个已实际 `touch_layer()` 的 layer_id（`L1_key_reflected`、`L1_csp_external_script`、`L4_stored_form`、`L9_same_page_forms`、`L9_same_page_json`）；修复层注册表一致性 + 覆盖率矩阵一致性门禁。
+  - `tests/test_nuclei_replay_live.py`：`TestNucleiReplayLive` 加 `skipif(not _HAS_NUCLEI)`，未装 nuclei 不再 3 例误失败。
+  - `xssentinel/core/scanner.py` / `async_scanner_layers.py`：CSP gadget 路径中 `external_script` 的静态 confirmed 不再当作 JSONP gadget 已执行（`_nv_static` / `_gv_static`），恢复“无浏览器沉默、有浏览器 headless 确认”，修复 `test_phase188.py::test_async_jsonp_gadget_silent_without_browser`。
+  - `xssentinel/core/async_scanner_verify.py`：新增 `_HeadlessExecutor`（按需创建 daemon worker，队列 + Future），worker 退出前调用 `dom_engine.shutdown_thread_browser()`；`shutdown_headless()` 改 `wait=True`，避免每次 headless async 扫描泄漏 Chromium；`tests/test_async_headless_verify.py` 补回归测试。
+  - `tests/test_range5.py`：fixture 改为 `importlib.util.spec_from_file_location("range5_server", range5/server.py)` 按路径加载，并移除 range5/ 的 sys.path 注入——`test_quick_gate_slice.py` 导入 `benchmark.runner` 后 `sys.modules['server']` 指向 benchmark 同名 server，原裸 import 起错靶场；构造有效性断言响应含 `b"Range5"` 敏感度锚点。
+- CI（`.github/workflows/ci.yml`）：拆为 5 job——`tests`（45 分钟，ruff + 全量 pytest `-n 4 --dist loadfile --timeout=120`，三 opt-in gate 开启，preflight 启动 Chromium）、`acceptance`（60 分钟，64 例双引擎 `--strict-gate` + Range #2/#4/#5/#6）、`benchmark-full`（schedule/dispatch）、`nightly-gate`（180 分钟，`XSSENTINEL_PARITY_FULL=1`）、`windows-smoke`（20 分钟）；顶层加 `permissions: contents: read` 与 `concurrency`（push/PR 自动取消旧 run，schedule 独立分组）；`pyproject.toml` dev extras 加 `pytest-xdist>=3.5`。
+- 截图：`tests/demo_scan.py` meta 补 `requests_attempted` / `requests_failed` / `responses_truncated`；重跑内置 vuln_server demo（29 findings, 11 high, 779 requests, status=completed, attempted=765, failed=0），Playwright 1440×980 重拍 `docs/assets/demo-report.png`（149428 bytes，顶部 `Status: completed`）。
+- 版本与发布：`xssentinel/__init__.py` → `1.2.0`；README 版本徽章、SECURITY 支持版本 `1.2.x`、CHANGELOG `[1.2.0] - 2026-12-26` 同步；CONTRIBUTING 测试命令/CI 表同步。
+
+**验证**：
+- 本机最终全量 xdist（三 opt-in gate 全开，`-n 4 --dist loadfile -p no:benchmark`，ignore `tests/test_benchmark.py`）：`3352 passed, 2 skipped, 4 warnings in 420.34s (0:07:00)`；修复前首跑 422s 有 3 failed，最终全绿。
+- 清理 `test_range5.py` 的 sys.path 注入后复跑 `tests/test_quick_gate_slice.py tests/test_range5.py`：`12 passed in 21.81s`；`tests/test_range5.py` 单独 `6 passed in 21.96s`。
+- 定向：把本地 `dev/_js_out` 移走后 `test_auth_sink_gate.py test_stored_e2e_acceptance.py`：`6 passed in 110.66s`；`test_coverage_matrix_parity.py test_layer_registry_parity.py`：`5 passed in 0.44s`；phase188 / csp gadget / phase267 / phase268 定向通过。
+- 本机 acceptance 全部通过：
+  - quick benchmark sync strict gate：`FP0 FN0 ERROR0 over 64 scored cases`；
+  - async strict gate：`PASSED: FP0 FN0 ERROR0 over 63 scored cases (1 SKIP)`（本机 Windows 1 例 SKIP）；
+  - Range #2：`TP20 FN0 TN6 FP0 (n=26) recall=100.00% precision=100.00%`；
+  - Range #4：双引擎 `TP2 FP0 TN2 FN0 ERR0`；Range #5：双引擎 `TP1 FP0 TN1 FN0 ERR0`；Range #6：双引擎 `TP1 FP0 TN1 FN0 ERR0`。
+- `python -m xssentinel --version` → `xssentinel 1.2.0`；新 CI YAML `yaml.safe_load` job 列表 `tests/acceptance/benchmark-full/nightly-gate/windows-smoke`，timeout `45/60`。
+- 遗留：本机 Windows xdist 曾在 `test_second_order_browser_view.py` 出现一次 `gw2 node down`（单跑 3 passed 5.03s，最终全量绿），CI Linux 是否复现待新 run 验证；GitHub Social preview 仍需网页手动上传 `docs/assets/social-preview.png`。
+
+**发布**：提交并推送 `main`；本地 `v1.2.0` tag 指向本 Phase 提交并推送远端；通过 GitHub REST API 创建 `v1.2.0` Release。旧 `v1.1.0` 仍仅本地保留（远端未有 tag）。

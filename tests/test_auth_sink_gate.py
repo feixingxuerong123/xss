@@ -72,6 +72,7 @@ def _start_fixture():
 def _scan(url: str, token: str | None, out_name: str,
           engine: str = "sync") -> dict:
     out = os.path.join(ROOT, "dev", "_js_out", out_name)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
     if os.path.exists(out):
         os.remove(out)
     cmd = [sys.executable, "-m", "xssentinel", "-u", url, "--headless",

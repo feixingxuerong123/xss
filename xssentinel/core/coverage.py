@@ -99,6 +99,13 @@ LAYERS: list[tuple[str, str, str]] = [
     ("L8_request",            "Request-level checks (async shim)", "L8"),
     ("L9_scenario",           "Scenario replay",                  "L9"),
     ("L9_upload_filename",    "Upload filename probing",          "L9"),
+    # Phase 270: the CI layer-parity gate caught five more live layer_ids
+    # introduced since Phase 115 that were never added to this registry.
+    ("L1_key_reflected",      "Parameter-name reflection probe",  "L1"),
+    ("L1_csp_external_script", "CSP-allowed external script probe", "L1"),
+    ("L4_stored_form",        "Stored XSS via same-page form",    "L4"),
+    ("L9_same_page_forms",    "Same-page form discovery",         "L9"),
+    ("L9_same_page_json",     "Same-page JSON endpoint discovery", "L9"),
 ]
 
 LAYER_IDS = {lid for lid, _, _ in LAYERS}

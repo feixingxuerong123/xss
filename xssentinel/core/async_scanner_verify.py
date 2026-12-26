@@ -7,6 +7,9 @@ source and compares it against the pre-split snapshot.
 """
 from __future__ import annotations
 import asyncio
+import concurrent.futures
+import queue
+import threading
 from .scanner import Finding
 from .findings import (EVIDENCE_OOB,
                        _grade_evidence)
@@ -14,6 +17,80 @@ from . import verifier
 from .async_scanner_common import (
     _log,
 )
+
+
+class _HeadlessExecutor(concurrent.futures.Executor):
+    """Thread pool whose workers stop their own thread-bound Chromium.
+
+    Phase 270: ThreadPoolExecutor workers kept their Playwright browser in
+    dom_engine's process-wide registry until interpreter exit -- every
+    browser-confirmed async scan leaked one Chromium.  Here each worker
+    calls ``shutdown_thread_browser()`` on its own thread before exiting,
+    which is the only thread allowed to stop a sync Playwright instance.
+    """
+
+    def __init__(self, max_workers: int = 1, prefix: str = "xss-headless"):
+        self._max_workers = max(1, int(max_workers or 1))
+        self._prefix = prefix
+        self._q: queue.Queue = queue.Queue()
+        self._threads: list[threading.Thread] = []
+        self._lock = threading.Lock()
+        self._shutdown = False
+        self._counter = 0
+
+    def _worker(self) -> None:
+        from . import dom_engine
+        while True:
+            item = self._q.get()
+            if item is None:
+                break
+            fut, fn, args, kwargs = item
+            if not fut.set_running_or_notify_cancel():
+                continue
+            try:
+                fut.set_result(fn(*args, **kwargs))
+            except BaseException as exc:
+                fut.set_exception(exc)
+        try:
+            dom_engine.shutdown_thread_browser()
+        except Exception:
+            pass
+
+    def submit(self, fn, /, *args, **kwargs):
+        with self._lock:
+            if self._shutdown:
+                raise RuntimeError("cannot schedule new futures after shutdown")
+            fut = concurrent.futures.Future()
+            self._q.put((fut, fn, args, kwargs))
+            if len(self._threads) < self._max_workers:
+                self._counter += 1
+                t = threading.Thread(
+                    target=self._worker, daemon=True,
+                    name=f"{self._prefix}-{self._counter}")
+                self._threads.append(t)
+                t.start()
+            return fut
+
+    def shutdown(self, wait: bool = True, *, cancel_futures: bool = False):
+        with self._lock:
+            if self._shutdown:
+                return
+            self._shutdown = True
+            n = len(self._threads)
+            if cancel_futures:
+                while True:
+                    try:
+                        item = self._q.get_nowait()
+                    except queue.Empty:
+                        break
+                    if item and item[0].cancel():
+                        continue
+            for _ in range(n):
+                self._q.put(None)
+            threads = list(self._threads)
+        if wait:
+            for t in threads:
+                t.join(timeout=10)
 
 
 class AsyncHeadlessVerifyMixin:
@@ -36,21 +113,26 @@ class AsyncHeadlessVerifyMixin:
         skip ``__init__``, so every knob must survive that shape."""
         pool = getattr(self, "_headless_pool", None)
         if pool is None:
-            import concurrent.futures
             cap = max(1, int(getattr(self, "headless_concurrency", 1) or 1))
-            pool = concurrent.futures.ThreadPoolExecutor(
-                max_workers=cap, thread_name_prefix="xss-headless")
+            pool = _HeadlessExecutor(max_workers=cap,
+                                     prefix="xss-headless")
             self._headless_pool = pool
         return pool
 
     def shutdown_headless(self) -> None:
-        """Release the verification executor (idempotent).  With the worker
-        threads gone, their thread-bound Chromiums become collectable; the
-        process-wide registry in dom_engine still closes stragglers atexit."""
+        """Release the verification executor and its thread-bound Chromiums.
+
+        The worker thread stops its own Playwright instance before exiting
+        (see _HeadlessExecutor); waiting here makes that cleanup complete
+        before the next scan or test starts.
+        """
         pool = getattr(self, "_headless_pool", None)
         if pool is not None:
-            pool.shutdown(wait=False)
             self._headless_pool = None
+            try:
+                pool.shutdown(wait=True)
+            except Exception:
+                pass
 
     @staticmethod
     def _probe_token(payload: str) -> str | None:

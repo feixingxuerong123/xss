@@ -127,6 +127,7 @@ def _run_cli(base: str, extra: list, tag: str) -> dict:
     # A fresh output name per run (never os.remove: the sandbox's
     # safe-delete layer refuses it, which is how this helper first failed).
     out = os.path.join(ROOT, "dev", "_js_out", f"stored_e2e_{tag}.json")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
     # The app ROOT, the way an operator points at a real SPA: the nav links
     # there teach --discover the routes, and the write face is reaped from
     # the "#/write" route (Phase 247 -- base-only reaping found nothing).
@@ -186,6 +187,7 @@ class TestStoredPipelineEndToEnd:
         try:
             base = f"http://127.0.0.1:{holder['p']}"
             out = os.path.join(ROOT, "dev", "_js_out", "stored_e2e_nodisc.json")
+            os.makedirs(os.path.dirname(out), exist_ok=True)
             cmd = [sys.executable, "-m", "xssentinel",
                    "-u", base + "/", "--headless",
                    "--login-token", "SESS-TOKEN",
@@ -211,6 +213,7 @@ class TestStoredPipelineEndToEnd:
         try:
             base = f"http://127.0.0.1:{holder['p']}"
             out = os.path.join(ROOT, "dev", "_js_out", "stored_e2e_noauth.json")
+            os.makedirs(os.path.dirname(out), exist_ok=True)
             cmd = [sys.executable, "-m", "xssentinel",
                    "-u", base + "/", "--discover", "--headless",
                    "--spa-write-faces",

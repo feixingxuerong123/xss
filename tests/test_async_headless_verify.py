@@ -239,3 +239,27 @@ def test_cli_sync_only_flags_no_longer_list_headless():
 ])
 def test_probe_token_extraction(payload, want):
     assert AsyncScanner._probe_token(payload) == want
+
+
+def test_headless_executor_stops_worker_browsers_on_shutdown(monkeypatch):
+    """Phase 270: every worker thread must unwind its own sync Playwright
+    browser before exiting, otherwise a browser-confirmed async scan leaks
+    one Chromium process for the life of the interpreter."""
+    from xssentinel.core.async_scanner_verify import _HeadlessExecutor
+    from xssentinel.core import dom_engine
+
+    stopped = []
+    monkeypatch.setattr(
+        dom_engine, "shutdown_thread_browser",
+        lambda: stopped.append(threading.current_thread().name))
+    ex = _HeadlessExecutor(max_workers=2, prefix="xss-headless-test")
+    try:
+        futs = [ex.submit(lambda: threading.current_thread().name)
+                for _ in range(4)]
+        names = [f.result(timeout=5) for f in futs]
+    finally:
+        ex.shutdown(wait=True)
+    assert names and all(n.startswith("xss-headless-test")
+                         for n in names)
+    assert stopped, "worker threads did not call shutdown_thread_browser()"
+    assert all(n.startswith("xss-headless-test") for n in stopped)
