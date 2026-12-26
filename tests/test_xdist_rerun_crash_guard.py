@@ -29,6 +29,16 @@ class _DB:
         self.failures.append(item)
 
 
+def _config():
+    # pytest-rerunfailures >=16.7 reads config.option.max_suite_reruns and
+    # handles the loadscope NotImplementedError itself; older versions raise
+    # straight into the conftest guard.  Both paths must pass this test.
+    return types.SimpleNamespace(
+        failures_db=_DB(),
+        option=types.SimpleNamespace(max_suite_reruns=None),
+    )
+
+
 def _hooks():
     pytest.importorskip("pytest_rerunfailures")
     from tests.conftest import _install_rerunfailures_crash_guard
@@ -42,7 +52,7 @@ def test_loadfile_crash_is_recorded_as_failure_not_internalerror():
 
     class Sched:
         def __init__(self):
-            self.config = types.SimpleNamespace(failures_db=_DB())
+            self.config = _config()
 
         def mark_test_pending(self, item):
             raise NotImplementedError()
@@ -61,7 +71,7 @@ def test_worksteal_scheduler_still_gets_its_rerun():
 
     class Sched:
         def __init__(self):
-            self.config = types.SimpleNamespace(failures_db=_DB())
+            self.config = _config()
             self.pending = []
 
         def mark_test_pending(self, item):
