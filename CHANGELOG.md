@@ -26,6 +26,14 @@
   3.9 构建）；
   ⑦ CONTRIBUTING 同步 7 job 表与排查说明。
 
+- **Phase 272 Nuclei live 回放纳入 push CI**:新增 `nuclei-replay` job，安装
+  固定版本 nuclei `v3.11.1`（校验 SHA-256
+  `ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6`），运行
+  `tests/test_nuclei_replay_live.py` 3 个 live 回放测试（header / cookie / path
+  模板必须真实命中本地 echo 靶场），并加 preflight 断言 binary 存在——此前三个
+  用例在所有 runner 上因 `shutil.which("nuclei") is None` 静默跳过；顺带修正
+  `ci.yml` 中 benchmark-full 仍写着“未 strict-gate”的过期注释。
+
 ### Changed
 
 ## [1.2.0] - 2026-12-26

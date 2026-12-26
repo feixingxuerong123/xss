@@ -19,8 +19,7 @@ name: CI
 #      Runs in parallel with `tests`; the old single job serialised 50+ minutes
 #      of pytest ahead of all four browser ranges and hit its 60-minute ceiling.
 #   3. benchmark-full (nightly + workflow_dispatch)
-#      - full 193-case matrix on both engines (not yet strict-gated; see the
-#        comment on the step)
+#      - full 193-case matrix on both engines, --strict-gate (FP0/FN0/ERROR0)
 #   4. nightly-gate (nightly + workflow_dispatch)
 #      - FULL file-by-file gate (tests/run_all_batched.py, whatever
 #        test_*.py files exist at run time, per-file timeout + one retry)
@@ -35,6 +34,10 @@ name: CI
 #        execution, so browser paths are not Linux-only.
 #   7. python-matrix (push / pull_request / workflow_dispatch)
 #      - Python 3.9 and 3.12 smoke (project supports >=3.9; main suite is 3.11).
+#   8. nuclei-replay (push / pull_request / workflow_dispatch)
+#      - pinned nuclei binary (v3.11.1, SHA-256 verified) + the three live
+#        replay-fidelity tests (header / cookie / path templates), so the
+#        exporter cannot silently regress into templates that do not fire.
 #
 # Async/asyncio.run tests self-skip via tests/conftest.py when the runner's
 # loopback socketpair is throttled.
@@ -371,3 +374,40 @@ jobs:
           -q --timeout=120 -rs
       - name: CLI version smoke
         run: python -m xssentinel --version
+
+  nuclei-replay:
+    # The three live replay tests in tests/test_nuclei_replay_live.py skip
+    # when no nuclei binary is on PATH.  A skip on every runner is how a
+    # broken exporter ships unnoticed, so install a pinned binary + verify
+    # its SHA-256 and run the tests for real (Phase 272).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install (no browser needed)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,async,ast,api]"
+      - name: Install pinned nuclei
+        run: |
+          set -euo pipefail
+          VERSION=v3.11.1
+          ZIP="nuclei_${VERSION#v}_linux_amd64.zip"
+          SHA256="ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6"
+          curl -fsSLO "https://github.com/projectdiscovery/nuclei/releases/download/${VERSION}/${ZIP}"
+          printf '%s  %s\n' "${SHA256}" "${ZIP}" | sha256sum -c -
+          unzip -q "${ZIP}" nuclei
+          sudo install -m 0755 nuclei /usr/local/bin/nuclei
+          nuclei -version
+      - name: Preflight (fail instead of silently skipping)
+        run: |
+          python - <<'PY'
+          import shutil
+          assert shutil.which("nuclei"), "nuclei binary missing"
+          print("nuclei preflight OK:", shutil.which("nuclei"))
+          PY
+      - name: Live replay fidelity tests
+        run: pytest tests/test_nuclei_replay_live.py -q --timeout=180 -rs

@@ -4550,3 +4550,20 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - `tests/test_xdist_rerun_crash_guard.py` 2 passed；`tests/test_coverage_gate.py` 1 passed（4.10s）；`tests/test_async_dom_live.py tests/test_phase251_htmlunsafe_sinks.py tests/test_cli_contract.py tests/test_packaging_hygiene.py tests/test_noqa_hygiene.py` 定向 16 passed（85.47s）。
 - `ruff check .` 全绿；CI YAML `yaml.safe_load` 后 job 列表为 `tests/acceptance/benchmark-full/nightly-gate/windows-smoke/windows-dom-smoke/python-matrix`，`--cov-fail-under=75` 在 tests 命令中。
 - 已手动触发旧版本 workflow_dispatch run `51985196939` 验证夜间任务：`tests` / `acceptance` / `windows-smoke` 已通过，`benchmark-full`（sync 已通过、async 运行中）与 `nightly-gate` 见 Actions 实际结果；新提交的 push run 需验证新增 job。
+
+---
+
+## Phase 272 — Nuclei live 回放纳入 push CI（2026-12-27）
+
+**目标**：关闭 P1-6 —— `tests/test_nuclei_replay_live.py` 的 3 个 live 回放用例此前在所有 CI runner 上因未安装 `nuclei` 静默 skip，导出器的 header/cookie/path 模板即使失效也不会被门禁发现。
+
+**改动**：
+- `.github/workflows/ci.yml`：新增第 8 个 job `nuclei-replay`（push / PR / dispatch，`ubuntu-latest`，15 分钟超时）：安装 `.[dev,async,ast,api]`；`curl` 下载固定版本 nuclei `v3.11.1` 的 `nuclei_3.11.1_linux_amd64.zip`，用 `sha256sum -c` 校验 `ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6`，安装到 `/usr/local/bin/nuclei` 并打印 `nuclei -version`；preflight 断言 `shutil.which("nuclei")` 非空（防止再次静默 skip）；运行 `pytest tests/test_nuclei_replay_live.py -q --timeout=180 -rs`。
+- 修正 `ci.yml` 头部 benchmark-full 仍写着 “not yet strict-gated” 的过期注释，并补第 8 个 job 说明。
+- `CONTRIBUTING.md`：CI 表 7 → 8 job，新增 `nuclei-replay` 行与并行 job 列表；`CHANGELOG.md` 在 `[Unreleased]` 增加 Phase 272 条目。
+
+**验证**：
+- 本机 Windows 下载 `nuclei_3.11.1_windows_amd64.zip` 校验 SHA-256 通过，`nuclei -version` 输出 `v3.11.1`；`PATH` 指向解压目录后 `pytest tests/test_nuclei_replay_live.py -q -p no:benchmark --timeout=180 -rs` → **3 passed in 3.00s**（此前为 3 skipped）。
+- CI YAML 经 `yaml.safe_load` 校验，job 列表为 `tests/acceptance/benchmark-full/nightly-gate/windows-smoke/windows-dom-smoke/python-matrix/nuclei-replay`；`nuclei-replay` 内 `preflight`、`sha256sum -c` 与测试命令存在。
+- Phase 271 push run `51991747333` 已确认 `completed / success`：`tests` 3422 passed / 5 skipped / 0 rerun（13:01，覆盖率 81.13%，门槛 75%）、`acceptance`、`windows-smoke`、`windows-dom-smoke`、`Python 3.9 smoke`、`Python 3.12 smoke` 全部绿；`benchmark-full` / `nightly-gate` 按事件配置 skipped。
+- 手动 dispatch run `51985196939` 的 `tests` / `acceptance` / `benchmark-full` / `windows-smoke` 已 success；`nightly-gate` 于 17:49:55 UTC 启动后长时间运行（顺序 file-by-file + opt-in 全开），结果持续观察中。

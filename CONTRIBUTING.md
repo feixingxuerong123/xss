@@ -86,7 +86,7 @@ python range4/runner.py --engine both    # React/Vue 真实框架 SPA 靶场(FN/
 
 ## CI
 
-`.github/workflows/ci.yml` 七个 job:
+`.github/workflows/ci.yml` 八个 job:
 
 | job | 触发 | 内容 |
 |---|---|---|
@@ -95,8 +95,9 @@ python range4/runner.py --engine both    # React/Vue 真实框架 SPA 靶场(FN/
 | windows-smoke | push / PR | Windows 端口/并发/CLI/打包卫生轻量回归 |
 | windows-dom-smoke | push / PR | Windows + Chromium：async DOM 确认、HTML-unsafe sink、CLI 契约 |
 | python-matrix | push / PR | Python 3.9 / 3.12 smoke（CLI 契约、打包/NoQA 卫生、核心单测） |
+| nuclei-replay | push / PR | 固定 nuclei v3.11.1（SHA-256 校验）+ 3 个 live 回放测试（header / cookie / path 模板必须真实命中本地靶场） |
 | benchmark-full | 手动 / 定时 | 完整 193 例双引擎矩阵（sync/async 均 `--strict-gate`） |
 | nightly-gate | 每日定时 | 全量分批门禁（与本地 `run_all_batched` 同口径） |
 
-`tests`、`acceptance`、`windows-smoke`、`windows-dom-smoke`、`python-matrix` 并行；
-PR 需全部绿。nightly 红灯先看是否为已知环境问题。
+`tests`、`acceptance`、`windows-smoke`、`windows-dom-smoke`、`python-matrix`、
+`nuclei-replay` 并行；PR 需全部绿。nightly 红灯先看是否为已知环境问题。
