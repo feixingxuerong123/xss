@@ -21,7 +21,9 @@
   missed；CLI 子进程代码未计入）；⑤ `benchmark-full` 的 sync/async 全量 193
   例矩阵均改为 `--strict-gate`；⑥ 新增 `windows-dom-smoke`（Windows + 真实
   Chromium：`test_async_dom_live.py`、`test_phase251_htmlunsafe_sinks.py`、
-  `test_cli_contract.py`）与 `python-matrix`（Python 3.9 / 3.12 无浏览器 smoke）；
+  `test_cli_contract.py`）与 `python-matrix`（Python 3.9 / 3.12 无浏览器 smoke；
+  3.9 固定 `ubuntu-22.04`，因 `ubuntu-latest` 已切到 26.04 且 setup-python 无
+  3.9 构建）；
   ⑦ CONTRIBUTING 同步 7 job 表与排查说明。
 
 ### Changed
