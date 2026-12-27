@@ -504,6 +504,13 @@ class Scanner(StoredBlindMixin, AdvancedLayerMixin, CrawlMixin):
             except Exception as e:
                 _log.warning("param_miner integration error: %s", e,
                              exc_info=self.verbose)
+            # Phase 273: enrichment can collapse two crawl entries into one
+            # signature (a bare link /form? plus the form-miner endpoint
+            # /form?q=... where hidden-param mining discovers the same q).
+            # Phase-32 dedup ran before enrichment, so the same endpoint was
+            # then scanned twice and each pass emitted a reflected finding.
+            # Re-dedup after enrichment; entry 0 still always survives.
+            endpoints = self._dedupe_endpoint_signatures(endpoints)
         # Phase 259: bounded same-page form discovery.  `--crawl` walks the
         # whole site, but the default single-URL scan used to skip the page's
         # own <form> entirely -- so a POST endpoint that renders its input on

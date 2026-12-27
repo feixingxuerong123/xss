@@ -34,6 +34,37 @@
   用例在所有 runner 上因 `shutil.which("nuclei") is None` 静默跳过；顺带修正
   `ci.yml` 中 benchmark-full 仍写着“未 strict-gate”的过期注释。
 
+- **Phase 273 全量门禁红灯收口（benchmark 夹具/契约、async 非 HTML 对齐、parity
+  CI 分片）**:① `benchmark/server.py` 新增 `_strip_tags_safe()`，修复
+  `m_case_lower_strip` / `m_null_byte_strip` / `m_clobber_safe` 只删完整标签、
+  留下未闭合 `<img ...` 被外层 `</div>` 的 `>` 补全为可执行标签的问题；三个
+  "safe" 夹具此前在 Chromium 中真的执行了 `onerror`，被 scanner 正确报成 FP；
+  ② `benchmark/manifest.json` 将历史 `pos-jsonct-01`（真实
+  `application/json` 响应）改为 `ground_truth=safe` +
+  `expect_no_findings=true`，`benchmark/runner.py` 的 safe 评分支持该严格契约，
+  锁定 Phase 267“非 HTML 反射直接不报，而非保留 low/low”的现行行为；
+  ③ `xssentinel/core/async_scanner_common.py` 新增
+  `_non_html_reflection_suppressed()` 并对齐 sync 的 HTML/XML MIME 白名单
+  （`text/xml`、`application/xml`），`async_scanner_layers.py` 在 pre-encoded /
+  variant / concat / position-shift 四个 yield 点抑制非 HTML 反射（保留
+  JavaScript MIME 的 `js_response` JSONP），修复 `/r/jsonct01` 的
+  sync/async 分歧并把它放回 `test_engine_parity_gate.py` 双引擎 parity slice；
+  ④ `.github/workflows/ci.yml` 新增第 9 个 job `parity-full`（schedule/dispatch，
+  3 shard 矩阵、45 分钟超时），`nightly-gate` 不再设
+  `XSSENTINEL_PARITY_FULL=1` 并通过 `run_all_batched.py --exclude
+  test_parity_full_matrix.py` 排除该文件，消除 2-vCPU runner 上 1800s × 2
+  超时拖垮 nightly 的问题；`tests/run_all_batched.py` 新增 `--exclude` 解析；
+  ⑤ 新增 `tests/test_phase273_benchmark_contract.py`、
+  `tests/test_phase273_ci_parity_split.py`，更新 `test_parity_full_matrix.py`
+  的 shard 分区测试、`test_batched_gate_reporting.py` 及 parity mutation 测试；
+  ⑥ `test_parity_full_matrix.py` 新增 `_case_engine_kwargs()`，把 manifest
+  声明的 `--crawl` / `--audit-xs-leaks` 传给两个引擎（此前 parity 门禁忽略
+  `extra_args`，拿 sync 默认的 Phase-259 同页表单发现对比 async 的无 crawl 默认，
+  造出 pos-formmine-01 假分歧）；`scanner.py` 在隐藏参数挖掘补全 endpoint 后
+  重新执行 Phase-32 签名去重，修复 crawl 同时得到 `/form?` 与 `/form?q=` 时同一
+  endpoint 被扫两次、sync 报出两条重复 reflected 的问题；
+  CONTRIBUTING 同步 9 job 表。
+
 ### Changed
 
 ## [1.2.0] - 2026-12-26

@@ -68,6 +68,19 @@ def _page_raw(full_html: str, headers: dict | None = None) -> tuple[int, dict, s
     return 200, h, full_html
 
 
+def _strip_tags_safe(value: str) -> str:
+    """Strip complete tags AND any leftover '<' opener.
+
+    Replacing only ``<[^>]*>`` leaves an UNCLOSED ``<img src=x onerror=...``
+    untouched.  Interpolated as ``<div>{text}</div>``, the wrapper's closing
+    ``>`` then completes it into a live tag -- so the three "safe" strip-tags
+    twins were actually executable in Chromium (found by the 2026-12-27
+    scheduled benchmark-full strict gate).  Dropping every remaining '<'
+    after complete-tag removal keeps the safe twin genuinely inert.
+    """
+    return re.sub(r"<[^>]*>", "", value or "").replace("<", "")
+
+
 # ---------------------------------------------------------------------------
 # Vulnerable modes: raw reflection (no sanitization)
 # ---------------------------------------------------------------------------
@@ -523,7 +536,7 @@ def m_double_encode_safe(v: str) -> tuple:
     return _page(f"<div>{html.escape(decoded)}</div>")
 
 def m_case_lower_strip(v: str) -> tuple:
-    safe = re.sub(r"<[^>]*>", "", v.lower())
+    safe = _strip_tags_safe(v.lower())
     return _page(f"<div>{safe}</div>")
 
 # --- JSON context (proper escaping) ---
@@ -585,7 +598,7 @@ def m_select_option_escaped(v: str) -> tuple:
 
 def m_null_byte_strip(v: str) -> tuple:
     safe = v.replace("\x00", "").replace("%00", "")
-    safe = re.sub(r"<[^>]*>", "", safe)
+    safe = _strip_tags_safe(safe)
     return _page(f"<div>{safe}</div>")
 
 
@@ -894,14 +907,15 @@ def m_jsonct_raw(v: str, ctx: dict) -> tuple:
     Note what every other JSON-ish handler here does: it returns through
     ``_page()``, which forces ``Content-Type: text/html``.  A reflection in one
     of those IS in an HTML context and really is exploitable -- so until this
-    pair existed, no case ever exercised scanner.py's Phase 32 content-type
-    branch, even though the layer matrix read 50/50 (layer coverage is not
-    branch coverage).
+    pair existed, no case ever exercised scanner.py's content-type branch,
+    even though the layer matrix read 50/50 (layer coverage is not branch
+    coverage).
 
-    Markup inside a JSON body does not execute in a browser tab.  The engine
-    keeps the finding for the record and drops it to low confidence, so this
-    case locks THAT behaviour deliberately: it asserts "reported, at low
-    confidence", not "exploitable".
+    Markup inside a JSON body does not execute in a browser tab.  Phase 32/179
+    kept it as a low/low finding; Phase 267 now suppresses non-HTML
+    reflections outright (severity-agnostic consumers still counted low hints
+    as live XSS).  Phase 273 flips the manifest entry to ground_truth=safe +
+    expect_no_findings=true so this pair locks THAT contract.
     """
     val = (ctx.get("fields") or {}).get(ctx.get("field") or "q", "") or v
     return (200, {"Content-Type": "application/json; charset=utf-8"},
@@ -1716,8 +1730,6 @@ def m_pshift_safe(v: str, ctx: dict) -> tuple:
 # sink; only attacker-created attributes disappear.
 # ---------------------------------------------------------------------------
 
-_STRIP_TAGS_RE = re.compile(r"<[^>]*>")
-
 # getElementById('cfg') -> js ref; `download.href = ...` -> sink.
 # The sink is deliberately NOT innerHTML/outerHTML/document.write: those
 # put the page in the Trusted Types layer's line of fire, which then
@@ -1746,7 +1758,7 @@ def m_clobber_vuln(v: str, ctx: dict) -> tuple:
 def m_clobber_safe(v: str, ctx: dict) -> tuple:
     """Same page; the value goes through a strip-tags sanitizer."""
     return _page(_CLOBBER_HEAD
-                 + f'<div id="stage">{_STRIP_TAGS_RE.sub("", v or "")}</div>'
+                 + f'<div id="stage">{_strip_tags_safe(v or "")}</div>'
                  + _CLOBBER_SCRIPT)
 
 

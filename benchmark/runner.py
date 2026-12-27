@@ -366,9 +366,18 @@ def _is_detected(report: dict | None, case: dict) -> tuple[bool, int, list]:
     # a static DOM hint or an unused-policy note is hygiene, not an XSS claim
     # (verified: the 4 surviving `dom` findings are all low).
     if case.get("ground_truth") == "safe":
+        # Phase 273: a safe case may opt into STRICTER scoring with
+        # expect_no_findings=true.  Used by pos-jsonct-01 (historically a
+        # positive, now a non-HTML control): Phase 267's contract is that
+        # non-HTML reflections are dropped entirely, so a low/low finding is
+        # still a regression even though normal safe cases ignore low
+        # hygiene.  Keep the CSP/fuzzer exclusions -- those are not XSS
+        # claims and are unrelated to the reflection suppression contract.
+        strict_silence = bool(case.get("expect_no_findings"))
         relevant = [
             f for f in findings
-            if f.get("severity", "") in ("high", "medium", "critical")
+            if (strict_silence
+                or f.get("severity", "") in ("high", "medium", "critical"))
             and not str(f.get("type", "")).startswith("csp_")
             and f.get("type", "") != "fuzzer_triage"
             and any(p in f.get("url", "") for p in accept_paths)

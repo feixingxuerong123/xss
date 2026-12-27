@@ -23,18 +23,22 @@ name: CI
 #   4. nightly-gate (nightly + workflow_dispatch)
 #      - FULL file-by-file gate (tests/run_all_batched.py, whatever
 #        test_*.py files exist at run time, per-file timeout + one retry)
-#      - all opt-in gates enabled: auth sink, stored E2E, live DOM probes,
-#        full sync/async parity matrix (XSSENTINEL_PARITY_FULL=1)
-#   5. windows-smoke (push / pull_request / workflow_dispatch)
+#      - auth sink / stored E2E / live DOM opt-in gates enabled; the full
+#        sync/async parity matrix is excluded here and owned by parity-full
+#        (Phase 273: it exceeded 1800s twice on a 2-vCPU runner)
+#   5. parity-full (nightly + workflow_dispatch)
+#      - full sync/async parity matrix in 3 shards (XSSENTINEL_PARITY_SHARDS=3)
+#      - one shard per matrix job; each shard stays well under 30 minutes
+#   6. windows-smoke (push / pull_request / workflow_dispatch)
 #      - curated Windows-only regression surface: loopback server backlog,
 #        fixture port hygiene, CLI contract, packaging hygiene, pure DOM
 #        probe-URL tests.
-#   6. windows-dom-smoke (push / pull_request / workflow_dispatch)
+#   7. windows-dom-smoke (push / pull_request / workflow_dispatch)
 #      - Windows + real Chromium: async DOM confirmation and HTML-unsafe sink
 #        execution, so browser paths are not Linux-only.
-#   7. python-matrix (push / pull_request / workflow_dispatch)
+#   8. python-matrix (push / pull_request / workflow_dispatch)
 #      - Python 3.9 and 3.12 smoke (project supports >=3.9; main suite is 3.11).
-#   8. nuclei-replay (push / pull_request / workflow_dispatch)
+#   9. nuclei-replay (push / pull_request / workflow_dispatch)
 #      - pinned nuclei binary (v3.11.1, SHA-256 verified) + the three live
 #        replay-fidelity tests (header / cookie / path templates), so the
 #        exporter cannot silently regress into templates that do not fire.
@@ -241,15 +245,46 @@ jobs:
           path: benchmark/results/*.json
           if-no-files-found: ignore
 
+  parity-full:
+    # Phase 273: the full sync/async parity matrix used to run inside
+    # nightly-gate and timed out twice at 1800s on a 2-vCPU runner (60 min
+    # burned, nightly red).  Now a dedicated 3-shard matrix: each shard
+    # gets its own runner and stays comfortably inside the job timeout.
+    # Runs schedule/dispatch like benchmark-full (not every push).
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: parity-full (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install (no browser needed; parity runs dom_engine=off)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,async,ast,api]"
+      - name: Full parity matrix shard ${{ matrix.shard }}/3
+        env:
+          XSSENTINEL_PARITY_FULL: "1"
+          XSSENTINEL_PARITY_SHARDS: "3"
+          XSSENTINEL_PARITY_SHARD: ${{ matrix.shard }}
+        run: pytest tests/test_parity_full_matrix.py -q --timeout=1800 -rs
+
   nightly-gate:
     # The full file-by-file suite: same entry point as the local gate
     # (tests/run_all_batched.py), so CI sees per-file timeouts, one retry,
     # and evidence logs that survive the run -- not one wedged pytest
-    # process killed by the job ceiling.  All opt-in acceptance gates are
-    # enabled so "nightly full" cannot go green with them skipped.
+    # process killed by the job ceiling.  Auth/stored/DOM opt-in gates are
+    # enabled; the full parity matrix is excluded and runs in parity-full
+    # (Phase 273) so one slow file cannot burn the whole nightly budget.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -274,13 +309,12 @@ jobs:
               b.close()
           print("acceptance dependencies OK: imports + chromium launch")
           PY
-      - name: Full file-by-file test gate (opt-in acceptance gates ON)
+      - name: Full file-by-file test gate (opt-in gates ON; parity owned by parity-full)
         env:
           XSSENTINEL_AUTH_SINK_GATE: "1"
           XSSENTINEL_STORED_E2E: "1"
           XSS_DOM_LIVE: "1"
-          XSSENTINEL_PARITY_FULL: "1"
-        run: python tests/run_all_batched.py --quiet
+        run: python tests/run_all_batched.py --quiet --exclude test_parity_full_matrix.py
       - name: Upload failure evidence
         if: failure()
         uses: actions/upload-artifact@v4

@@ -1183,10 +1183,11 @@
       "path": "/r/jsonct01",
       "param": "q",
       "mode": "jsonct_raw",
-      "ground_truth": "vulnerable",
+      "ground_truth": "safe",
+      "expect_no_findings": true,
       "context": "script_string_dq",
       "difficulty": "medium",
-      "note": "Phase 176g: the only case whose response is REAL application/json. Every other JSON-ish handler returns through _page(), which forces text/html -- so a reflection in those is in an HTML context and genuinely exploitable, and scanner.py's Phase 32 content-type branch had never been exercised by any case (layer coverage is not branch coverage). Markup in a JSON body does not run in a browser tab, so this case locks the ENGINE'S OWN choice: keep the finding for the record, drop it to low confidence. It asserts 'reported at low confidence', not 'exploitable'.",
+      "note": "Phase 176g: the only case whose response is REAL application/json. Markup in a JSON body does not execute in a browser tab. Phase 176g/179 kept the finding at low/low; Phase 267 deliberately dropped non-HTML reflections entirely because severity-agnostic consumers still counted them as live XSS. Phase 273 flips this legacy 'pos' case to ground_truth=safe + expect_no_findings=true so the benchmark locks the CURRENT contract: no finding at all, not even low/low. The id/path keep their historical names so existing documentation links stay valid.",
       "finding_types": [
         "reflected"
       ]

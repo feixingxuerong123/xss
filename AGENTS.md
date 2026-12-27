@@ -4567,3 +4567,28 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - CI YAML 经 `yaml.safe_load` 校验，job 列表为 `tests/acceptance/benchmark-full/nightly-gate/windows-smoke/windows-dom-smoke/python-matrix/nuclei-replay`；`nuclei-replay` 内 `preflight`、`sha256sum -c` 与测试命令存在。
 - Phase 271 push run `51991747333` 已确认 `completed / success`：`tests` 3422 passed / 5 skipped / 0 rerun（13:01，覆盖率 81.13%，门槛 75%）、`acceptance`、`windows-smoke`、`windows-dom-smoke`、`Python 3.9 smoke`、`Python 3.12 smoke` 全部绿；`benchmark-full` / `nightly-gate` 按事件配置 skipped。
 - 手动 dispatch run `51985196939` 的 `tests` / `acceptance` / `benchmark-full` / `windows-smoke` 已 success；`nightly-gate` 于 17:49:55 UTC 启动后长时间运行（顺序 file-by-file + opt-in 全开），结果持续观察中。
+
+---
+
+## Phase 273 — 全量门禁红灯收口：benchmark 契约、async 非 HTML 对齐、parity-full CI 分片（2026-12-27）
+
+**目标**：修复定时 run `52085729264`（head `f2b3055`）暴露的 benchmark-full FP3/FN1 与 nightly-gate parity 全量超时；让 `--async` 在非 HTML 反射上与 sync 一致；把全量 parity 矩阵拆成独立 CI job 并分片。
+
+**改动**：
+- `benchmark/server.py`：新增 `_strip_tags_safe()`（先删完整标签再删残留 `<`），修复 `m_case_lower_strip` / `m_null_byte_strip` / `m_clobber_safe` 把未闭合 `<img ... ` 留给外层 `</div>` 补成可执行标签的夹具缺陷；三个 safe 夹具原先在 Chromium 中真实执行 `onerror`，scanner 报 FP 是正确的。
+- `benchmark/manifest.json` / `benchmark/runner.py`：`pos-jsonct-01`（真实 `application/json` 响应）改为 `ground_truth=safe` + `expect_no_findings=true`，safe 评分支持该严格静默契约，锁定 Phase 267 的行为；同步更新 `m_jsonct_raw` docstring。
+- `xssentinel/core/async_scanner_common.py` / `async_scanner_layers.py`：新增 `_non_html_reflection_suppressed()` 与 sync Phase 267 对齐的 HTML/XML MIME 白名单（含 `text/xml`、`application/xml`；JS MIME 仅 `js_response` 例外），在 pre-encoded / variant / concat retry / position-shift / position-shift concat 五个 yield 点抑制非 HTML 反射；`_non_html_grade` 改同一白名单（XML 不再 low/low）。
+- `xssentinel/core/scanner.py`：隐藏参数挖掘补全 endpoint 后重新执行 `_dedupe_endpoint_signatures`。修复 crawl 同时给出 `/form?` 与 `/form?q=` 时，空参数 endpoint 被 mined 成同一签名却已被预去重保留两份，导致同一 endpoint 扫两遍、sync 报两条重复 reflected（pos-formmine-01）。
+- `tests/test_parity_full_matrix.py`：新增 shard 选择（`XSSENTINEL_PARITY_SHARDS` / `XSSENTINEL_PARITY_SHARD`，默认 1 片兼容本地）与分区完整性测试；新增 `_case_engine_kwargs()` 把 manifest 的 `--crawl` / `--audit-xs-leaks` 传给两个引擎（此前忽略 `extra_args`，拿 sync 默认 Phase-259 同页表单发现对比 async 无 crawl 默认，造出 pos-formmine-01 假分歧；OOB `--oob self` 仍仅 CLI 覆盖，in-process 双侧静默）。
+- `.github/workflows/ci.yml`：新增第 9 个 job `parity-full`（schedule/dispatch、3 shard matrix、45 分钟、`fail-fast: false`、安装 `.[dev,async,ast,api]` 不装浏览器），`nightly-gate` 超时 180→150 并去掉 `XSSENTINEL_PARITY_FULL`，改为 `run_all_batched.py --quiet --exclude test_parity_full_matrix.py`；`tests/run_all_batched.py` 新增 `_parse_cli()` 支持 `--exclude FILE`；`tests/test_batched_gate_reporting.py` 同步。
+- `tests/test_engine_parity_gate.py`：`/r/jsonct01` 重新加入 reflection parity slice；mutation 测试改为 `test_missing_non_html_suppression_is_red`（把 async 两个 suppression 引用恒置 False 必须产生 divergence）。
+- 新增 `tests/test_phase273_benchmark_contract.py`（5 例 benchmark/suppression + 1 例 enrichment 后重去重）与 `tests/test_phase273_ci_parity_split.py`（文本锁定 9 job / parity 3 shard / nightly exclude）。
+- `CONTRIBUTING.md` 同步 9 job 表与 parity 分片/`--exclude` 说明；`CHANGELOG.md` 在 `[Unreleased]` 增加 Phase 273 条目；新增全量跑分证据 `benchmark/results/benchmark_20261227_phase273_full_sync.json`、`..._full_async.json`。
+
+**验证**：
+- `ruff check .` 全绿。
+- 定向单测：`test_phase273_benchmark_contract.py` + `test_phase273_ci_parity_split.py` + `test_parity_full_matrix.py` + `test_batched_gate_reporting.py` → 16 passed, 1 skipped；参数挖掘/同页表单/SPA 路由相关 6 文件 → 132 passed。
+- Quick strict gate：sync `FP0 FN0 ERROR0 over 64 scored cases (0 SKIP)`；async `FP0 FN0 ERROR0 over 63 scored cases (1 SKIP)`。
+- Full strict gate（sync）：`FP0 FN0 ERROR0 over 193 scored cases (0 SKIP)`（TP113/TN80，证据 `benchmark_20261227_phase273_full_sync.json`）。
+- Full strict gate（async，串行默认 concurrency=1）：`FP0 FN0 ERROR0 over 183 scored cases (10 SKIP)`（TP108/TN75，10 SKIP 为 manifest engine-scoped 案例；证据 `benchmark_20261227_phase273_full_async.json`）。注：`--concurrency 4` 跑全量时 `pos-tb-01` 会因 benchmark 自测 OOB 固定端口 8900 并发冲突出现假 FN，isolated 复跑 TP；CI benchmark-full 用默认串行无此问题。
+- Full parity 3 shard 本地全绿（`XSSENTINEL_PARITY_SHARDS=3 XSSENTINEL_PARITY_SHARD=0/1/2`，每 shard 6 passed）：shard0 293.99s、shard1 277.64s、shard2 309.83s；crawl 4 例与 xsleak 2 例在最终 harness 下单独复核 sync==async；无浏览器 legacy crawl 路径也复核 4 例一致。

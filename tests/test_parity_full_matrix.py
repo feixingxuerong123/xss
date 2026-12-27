@@ -31,6 +31,11 @@ Cost note: the full slice takes ~15-20 min (measured 586s sync / 419s async),
 so it is NOT run on every pytest invocation.  It is the gate that backs the
 claim "the two engines agree everywhere the matrix looks", and it is the
 one to run after touching detection logic on either side.
+
+Phase 273: on a 2-vCPU GitHub runner the whole file exceeded 1800s twice in
+nightly-gate (60 min burned, then red).  CI now runs it in a dedicated
+3-shard matrix (XSSENTINEL_PARITY_SHARDS=3 + XSSENTINEL_PARITY_SHARD=0/1/2)
+and nightly-gate excludes this file; the partition is unit-tested below.
 """
 from __future__ import annotations
 
@@ -58,6 +63,27 @@ def _load_cases() -> list[dict]:
     with open(os.path.join(ROOT, "benchmark", "manifest.json"),
               encoding="utf-8") as f:
         return json.load(f)["cases"]
+
+
+def _select_shard(cases: list[dict], shard: int, shards: int) -> list[dict]:
+    """Deterministic round-robin partition for the dedicated CI matrix."""
+    if shards < 1 or not (0 <= shard < shards):
+        raise ValueError(f"invalid parity shard {shard}/{shards}")
+    return [c for i, c in enumerate(cases) if i % shards == shard]
+
+
+def _cases_for_shard(cases: list[dict]) -> list[dict]:
+    """Read XSSENTINEL_PARITY_SHARDS / XSSENTINEL_PARITY_SHARD from env.
+
+    Defaults are 1 shard / shard 0 (the full matrix), so local runs keep the
+    old single-process behavior.  CI sets 3 shards and one shard per job.
+    """
+    try:
+        shards = int(os.environ.get("XSSENTINEL_PARITY_SHARDS", "1"))
+        shard = int(os.environ.get("XSSENTINEL_PARITY_SHARD", "0"))
+    except ValueError as e:
+        raise ValueError("XSSENTINEL_PARITY_SHARDS/SHARD must be integers") from e
+    return _select_shard(cases, shard, shards)
 
 
 def _norm(findings) -> list:
@@ -88,6 +114,29 @@ def _target(base: str, case: dict):
                                 or "xssentinel_bench_probe"}
 
 
+def _case_engine_kwargs(case: dict) -> dict:
+    """Map manifest CLI flags that change the Python invocation contract.
+
+    Phase 273: crawl-only cases (pos-formmine-01 / pos-jsmine-01 and their
+    negative twins) declare ``extra_args: ["--crawl"]`` in the manifest.  The
+    benchmark runner forwards that flag verbatim to the CLI, but this gate
+    used to ignore it.  Without crawl, sync's Phase-259 same-page form
+    discovery still finds the form endpoint while async does not -- a harness
+    contract mismatch, not a detection divergence.  Pass the same crawl
+    switch to both engines.  ``--audit-xs-leaks`` maps to ``xsleak_audit``
+    on both constructors.  (OOB self-listener cases stay CLI-only here: they
+    need a listener + fixed callback host the in-process harness does not
+    construct, so both sides stay silent for them.)
+    """
+    extra = set((case.get("extra_args") or []))
+    kwargs = {}
+    if "--crawl" in extra:
+        kwargs["crawl"] = True
+    if "--audit-xs-leaks" in extra:
+        kwargs["xsleak_audit"] = True
+    return kwargs
+
+
 def _run_sync(base: str, cases: list[dict]) -> dict:
     """scan_target(), not scan_endpoint(): mining lives in scan_target, and
     entering sync at the other entry point is what produced the fake
@@ -99,7 +148,7 @@ def _run_sync(base: str, cases: list[dict]) -> dict:
     for c in cases:
         url, param, method, data = _target(base, c)
         sc = Scanner(requester=Requester(timeout=8), dom_engine="off",
-                     verbose=False, **BUDGETS)
+                     verbose=False, **_case_engine_kwargs(c), **BUDGETS)
         try:
             sc.scan_target(url, method, {param: "probe"}, data,
                            oob_collect=False)
@@ -116,7 +165,7 @@ def _run_async(base: str, cases: list[dict]) -> dict:
         url, param, method, data = _target(base, c)
         asc = AsyncScanner(max_concurrent=4, per_host_delay=0, jitter=0,
                            timeout=8, dom_engine="off", advanced_layers=True,
-                           **BUDGETS)
+                           **_case_engine_kwargs(c), **BUDGETS)
         got = []
         try:
             async for f in asc.scan(url, method=method,
@@ -182,12 +231,15 @@ def test_full_matrix_engines_agree(bench_base):
     """
     if os.environ.get("XSSENTINEL_PARITY_FULL") != "1":
         pytest.skip("set XSSENTINEL_PARITY_FULL=1 (about 15-20 minutes)")
-    cases = _load_cases()
+    all_cases = _load_cases()
+    cases = _cases_for_shard(all_cases)
     diffs = _divergences(_run_sync(bench_base, cases),
                          _run_async(bench_base, cases), cases)
     assert not diffs, (
         f"dual-engine divergence on {len(diffs)} of "
-        f"{len(cases)} manifest cases:\n"
+        f"{len(cases)} manifest cases"
+        f" (shard {os.environ.get('XSSENTINEL_PARITY_SHARD', '0')}/"
+        f"{os.environ.get('XSSENTINEL_PARITY_SHARDS', '1')}):\n"
         + "\n".join(f"  {cid}: sync={s} async={a}" for cid, s, a in diffs))
 
 
@@ -227,6 +279,36 @@ class TestGateShape:
         assert _norm([F({"type": "reflected", "severity": "high",
                          "confidence": "high"})]) == [
             ["reflected", "high", "high"]]
+
+    def test_shards_partition_cases_disjointly_and_completely(self):
+        """A missing/duplicated case in the CI shard matrix must go red."""
+        cases = _load_cases()
+        ids = [c["id"] for c in cases]
+        for shards in (2, 3, 4):
+            seen = []
+            for shard in range(shards):
+                picked = _select_shard(cases, shard, shards)
+                assert picked, f"empty parity shard {shard}/{shards}"
+                seen.extend(c["id"] for c in picked)
+            assert sorted(seen) == sorted(ids), (
+                f"shards={shards} do not cover the manifest exactly once")
+            assert len(seen) == len(set(seen)), (
+                f"shards={shards} produced duplicate case ids")
+
+    def test_crawl_extra_args_reach_both_engines(self):
+        """Phase 273: a --crawl manifest case must not compare sync's default
+        same-page form discovery against async's no-crawl default."""
+        cases = _load_cases()
+        crawl_cases = [c["id"] for c in cases
+                       if "--crawl" in (c.get("extra_args") or [])]
+        assert crawl_cases, "manifest lost its crawl cases"
+        for c in cases:
+            kwargs = _case_engine_kwargs(c)
+            assert kwargs.get("crawl", False) == (
+                "--crawl" in (c.get("extra_args") or [])), c["id"]
+            assert kwargs.get("xsleak_audit", False) == (
+                "--audit-xs-leaks" in (c.get("extra_args") or [])), c["id"]
+        assert _case_engine_kwargs({"id": "plain"}) == {}
 
     def test_every_csp_bypass_finding_carries_a_confidence(self):
         """Regression guard for divergence #1.

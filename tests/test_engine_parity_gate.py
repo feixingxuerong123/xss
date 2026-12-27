@@ -23,9 +23,10 @@ Acceptance (per 2.1: a gate that cannot reproduce the known incidents is
 not a gate): each historical incident is replayed here as a MUTATION --
 the async fix is monkeypatched away and the gate must go red:
 
-  * 178c -- async lacked the non-HTML content-type downgrade: patching
-    ``_non_html_grade`` to a no-op flips /r/jsonct01 (raw echo served as
-    application/json) to high/high on async while sync stays low/low;
+  * 178c/273 -- async now drops non-HTML markup reflections like sync:
+    patching ``_non_html_reflection_suppressed`` to a no-op makes async
+    report /r/jsonct01 (raw echo served as application/json) while sync
+    stays silent;
   * 177 -- async lacked the Phase-166 concat-stamp retry: shimming
     ``mark(style="concat")`` to a no-op leaves /s/flt05 (keyword filter
     rewriting ``alert(`` -> ``blocked(``) unconfirmed on async while sync
@@ -72,11 +73,10 @@ _PARITY_SLICE = [
     ("/meta", "q"),            # meta refresh
     ("/safe", "q"),            # escaped -> BOTH silent
     ("/s/jsonct01", "q"),      # escaped JSON content-type -> BOTH silent
-    # Phase 267: /r/jsonct01 (raw reflection served as application/json) is
-    # deliberately excluded from the dual-engine parity slice.  Sync now
-    # drops non-HTML reflections outright (they cannot execute in a browser
-    # tab), while the async engine still reports them low/low; the sync
-    # contract is locked by test_phase267 and test_redteam_independent.
+    # Phase 273: /r/jsonct01 is BACK in the slice.  Async now suppresses
+    # non-HTML markup reflections exactly like sync (Phase 267 contract),
+    # so both engines stay silent.
+    ("/r/jsonct01", "q"),
     ("/s/flt05", "q"),         # keyword filter -> concat stamp (incident 1)
 ]
 
@@ -231,37 +231,25 @@ class TestGateCatchesKnownIncidents:
     away.  A gate that cannot reproduce the historical incidents is a
     green light with no detection power."""
 
-    def test_missing_content_type_downgrade_is_red(self, bench_base,
-                                                   monkeypatch):
-        from xssentinel.core import async_scanner as asm
-        from xssentinel.core import async_scanner_common as asc
+    def test_missing_non_html_suppression_is_red(self, bench_base,
+                                                 monkeypatch):
         from xssentinel.core import async_scanner_layers as asl
 
-        # Phase 211: the grading call sites moved from async_scanner into the
-        # layers mixin, and patching only async_scanner left the live call
-        # sites untouched -- this gate went BLIND while still reporting
-        # green on its other cases.  Three namespaces hold the name:
-        #   - async_scanner_common: where it is DEFINED, and what
-        #     _polyglot_grade calls internally;
-        #   - async_scanner / async_scanner_layers: the importing modules
-        #     whose call sites bind it directly.
-        # Patch all three so the gate cannot be blinded by the next move.
-        def _always_high(resp_headers):
-            return ("high", "high")
-
-        # raising=False on the core module: after Phase 211 it no longer
-        # imports the name at all (the call sites moved to the layers mixin),
-        # and setattr would raise AttributeError instead of patching.  Keeping
-        # the attempt means the gate still works if the call sites ever move
-        # back.
-        monkeypatch.setattr(asm, "_non_html_grade", _always_high,
-                            raising=False)
-        monkeypatch.setattr(asl, "_non_html_grade", _always_high)
-        monkeypatch.setattr(asc, "_non_html_grade", _always_high)
+        # Phase 273: the parity contract is silence, not low/low.  Make the
+        # async suppression predicate a no-op: async then reports the JSON
+        # reflection at low/low while sync stays silent -> diff must appear.
+        # Patch every namespace that imported the predicate (same lesson as
+        # Phase 211 for _non_html_grade).
+        from xssentinel.core import async_scanner_common as asc
+        monkeypatch.setattr(asl, "_non_html_reflection_suppressed",
+                            lambda *a, **k: False)
+        monkeypatch.setattr(asc, "_non_html_reflection_suppressed",
+                            lambda *a, **k: False)
         case = [("/r/jsonct01", "q")]
         diffs = _diff(_run_sync(bench_base, case),
                       _run_async(bench_base, case))
-        assert diffs, "gate MISSED the 178c content-type-downgrade incident"
+        assert diffs, (
+            "gate MISSED the Phase-267/273 non-HTML suppression divergence")
 
     def test_missing_concat_retry_is_red(self, bench_base, monkeypatch):
         from xssentinel.core import async_scanner as asm

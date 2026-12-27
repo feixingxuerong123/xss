@@ -32,7 +32,7 @@ from .budget import BudgetExhausted, CircuitOpen
 from .stealth import (marker as _stem_marker)
 from .async_scanner_common import (
     _AsyncScannerShim, _JSONP_CALLBACK_NAMES, _body_kwargs, _log,
-    _non_html_grade, _polyglot_grade,
+    _non_html_grade, _non_html_reflection_suppressed, _polyglot_grade,
 )
 
 
@@ -110,6 +110,9 @@ class AsyncDetectionLayersMixin:
             # still caught: the sandbox inside verify_semantic calls a
             # mangled script inert.
             if v["confirmed"]:
+                if _non_html_reflection_suppressed(
+                        resp_headers, v.get("context") or context):
+                    return
                 idx = text.find(marker)
                 yield Finding(
                     url=url, method=method, param=param,
@@ -1594,6 +1597,15 @@ class AsyncDetectionLayersMixin:
                 # Phase 165 (sync parity, scanner._try_payload): the token
                 # survived -- did the PAYLOAD?  Keep looking otherwise.
                 if v["confirmed"] and verifier.payload_survived(text, variant):
+                    # Phase 273: sync parity -- non-HTML reflections are
+                    # dropped outright (except confirmed JSONP js_response
+                    # on a JavaScript MIME).  Still mark the parameter
+                    # confirmed so later stages do not keep hammering a
+                    # settled endpoint, but emit no finding.
+                    _ctx = v.get("context") or context
+                    if _non_html_reflection_suppressed(resp_headers, _ctx):
+                        param_confirmed = True
+                        break
                     # Phase 208: a polyglot variant is a BROADER claim than
                     # a context-specific hit (it tries several breakouts at
                     # once), so it is graded like the sync polyglot layer
@@ -1680,6 +1692,10 @@ class AsyncDetectionLayersMixin:
                                 and verifier.payload_survived(text, variant)):
                             idx = text.find(marker)
                             param_confirmed = True
+                            _ctx = v.get("context") or context
+                            if _non_html_reflection_suppressed(
+                                    resp_headers, _ctx):
+                                break
                             # Phase 208: same polyglot grading as the main
                             # variant loop (the concat retry can ride on a
                             # polyglot base variant).
@@ -1738,6 +1754,10 @@ class AsyncDetectionLayersMixin:
                                             response_headers=resp_headers)
                 if (v["confirmed"]
                         and verifier.payload_survived(text, marked)):
+                    _ctx = v.get("context") or context
+                    if _non_html_reflection_suppressed(resp_headers, _ctx):
+                        param_confirmed = True
+                        break
                     idx = text.find(marker)
                     yield Finding(
                         url=url, method=method, param=param,
@@ -1802,6 +1822,10 @@ class AsyncDetectionLayersMixin:
                             and verifier.payload_survived(text, variant)):
                         idx = text.find(marker)
                         param_confirmed = True
+                        _ctx = v.get("context") or context
+                        if _non_html_reflection_suppressed(
+                                resp_headers, _ctx):
+                            break
                         yield Finding(
                             url=url, method=method, param=param,
                             context=v.get("context") or context,

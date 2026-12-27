@@ -5,7 +5,7 @@ The 2026-12-24 full gate printed "208/208 files green" while one file
 (test_engine_parity_gate.py) had actually failed attempt 0 and only passed
 the automatic retry.  The runner now writes the retried files into both
 its summary and _timings.txt.  These tests pin that evidence path and the
-timeout override needed when nightly enables XSSENTINEL_PARITY_FULL=1.
+Phase-273 CLI exclude used by the dedicated parity-full CI job.
 """
 from __future__ import annotations
 
@@ -51,9 +51,13 @@ def test_timing_report_without_retries_says_zero(tmp_path, monkeypatch):
     assert "retry  " not in text
 
 
-def test_parity_full_opt_in_has_timeout_for_nightly():
+def test_parse_cli_supports_exclude_for_dedicated_parity_job():
+    """Phase 273: parity-full moved to its own CI matrix; nightly must be
+    able to exclude that file from the batched runner."""
     mod = _load_runner()
-    budget = mod.PER_FILE_TIMEOUT_OVERRIDES.get("test_parity_full_matrix.py", 0)
-    assert budget >= 1200, (
-        "XSSENTINEL_PARITY_FULL=1 measured ~1065s in Phase 251; an override "
-        "below 1200s would report a false timeout when nightly enables it")
+    wanted, excludes = mod._parse_cli([
+        "--quiet", "--exclude", "test_parity_full_matrix.py",
+        "--exclude=test_other.py", "test_cli_contract.py",
+    ])
+    assert wanted == ["test_cli_contract.py"]
+    assert excludes == {"test_parity_full_matrix.py", "test_other.py"}

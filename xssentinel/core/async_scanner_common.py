@@ -126,21 +126,57 @@ def _egress_cookie_jar_cls() -> type:
 
         _EGRESS_JAR = _EgressCookieJar
     return _EGRESS_JAR
+# Phase 273: keep this tuple byte-identical to scanner.py's Phase 267
+# allowlist.  XML responses are markup contexts (sync already treats them as
+# such) and must not be downgraded/suppressed by the async helper.
+_HTML_LIKE_CTYPES = (
+    "text/html", "application/xhtml", "image/svg",
+    "text/xml", "application/xml",
+)
+
+
+def _content_type(resp_headers) -> str:
+    try:
+        hdrs = resp_headers or {}
+        return (hdrs.get("Content-Type")
+                or hdrs.get("content-type") or "").lower()
+    except Exception:
+        return ""
+
+
+def _non_html_reflection_suppressed(resp_headers, context=None) -> bool:
+    """Phase 273 parity with scanner.py's Phase 267 suppression.
+
+    Sync now drops markup reflections in non-HTML responses outright (JSON /
+    plain text cannot execute in a browser tab; keeping low/low findings made
+    severity-agnostic consumers count control cases as live XSS).  The async
+    engine still emitted them at low/low -- a real dual-engine divergence on
+    ``/r/jsonct01`` and any JSON/text endpoint.  JSONP/script responses are
+    the one exception: a ``js_response`` confirmation on a JavaScript MIME is
+    executable via ``<script src>`` and stays reportable.
+    """
+    ctype = _content_type(resp_headers)
+    if not ctype or any(t in ctype for t in _HTML_LIKE_CTYPES):
+        return False
+    if (context == "js_response"
+            and ("javascript" in ctype or "ecmascript" in ctype)):
+        return False
+    return True
+
+
 def _non_html_grade(resp_headers) -> tuple[str, str]:
     """Phase 32 parity (scanner._record), Phase 179: markup reflected into a
     non-HTML response cannot execute in a browser tab -- keep the finding,
     downgrade severity AND confidence.  Severity-only consumers (benchmark
     FP gate, SARIF level, report highlighting) must not triage it like a
     live sink.
+
+    Phase 273: async call sites now suppress non-HTML reflections before
+    yielding, matching sync.  The grading helper stays for JS-MIME JSONP and
+    any layer that deliberately reports a downgraded hint.
     """
-    try:
-        hdrs = resp_headers or {}
-        ctype = (hdrs.get("Content-Type")
-                 or hdrs.get("content-type") or "").lower()
-    except Exception:
-        ctype = ""
-    if ctype and not any(t in ctype for t in (
-            "text/html", "application/xhtml", "image/svg")):
+    ctype = _content_type(resp_headers)
+    if ctype and not any(t in ctype for t in _HTML_LIKE_CTYPES):
         return "low", "low"
     return "high", "high"
 

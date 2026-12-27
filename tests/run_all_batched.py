@@ -9,6 +9,9 @@ months, so it is not written down anymore; expect 10+ minutes).  Usage:
 
     python tests/run_all_batched.py            # all files
     python tests/run_all_batched.py --quiet    # only print failures
+    python tests/run_all_batched.py --exclude test_parity_full_matrix.py
+                                               # skip files owned by another
+                                               # dedicated CI job (Phase 273)
 
 Exit code: number of files that still fail after the retry (0 = green).
 """
@@ -38,10 +41,12 @@ PER_FILE_TIMEOUT_OVERRIDES = {
     # not wedged.  The old 540s ceiling burned 2 retries and recorded the
     # file "unverified" every gate; a green gate needs its real budget.
     "test_async_budget.py": 3600,
-    # Phase 254: opt-in full sync/async parity matrix (XSSENTINEL_PARITY_FULL=1)
-    # measured ~1065s in Phase 251; the default 540s budget would report a
-    # timeout on a legitimately slow run when nightly enables the opt-in.
-    "test_parity_full_matrix.py": 1800,
+    # Phase 273: test_parity_full_matrix.py is NOT run here anymore.  It timed
+    # out at 1800s x 2 on a 2-vCPU GitHub runner; CI now runs it in a dedicated
+    # 3-shard parity-full job and nightly passes --exclude for this file.
+    # (Local full-suite runs can still include it opt-in via
+    # XSSENTINEL_PARITY_FULL=1; the 1800s budget was only ever enough on a
+    # fast dev host, never on CI.)
 }
 RETRIES = 1
 
@@ -135,16 +140,48 @@ def _write_timing_report(timings: list, failures: list, dt: float,
     return path
 
 
+def _parse_cli(argv: list[str]) -> tuple[list[str], set[str]]:
+    """Return (wanted test files, excluded basenames) from CLI argv.
+
+    Phase 273: parity-full moved to a dedicated 3-shard CI job because it
+    exceeded the batched runner's per-file timeout on a 2-vCPU runner.  The
+    nightly file gate needs a way to exclude that file by name; accept both
+    ``--exclude FILE`` and ``--exclude=FILE``.  Existing behavior (bare
+    ``test_*.py`` args restrict the run) is unchanged.
+    """
+    wanted: list[str] = []
+    excludes: set[str] = set()
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--exclude":
+            if i + 1 >= len(argv):
+                raise SystemExit("--exclude requires a test filename")
+            excludes.add(os.path.basename(argv[i + 1]))
+            i += 2
+            continue
+        if arg.startswith("--exclude="):
+            excludes.add(os.path.basename(arg.split("=", 1)[1]))
+            i += 1
+            continue
+        if arg.startswith("test_") and arg.endswith(".py"):
+            wanted.append(os.path.basename(arg))
+        i += 1
+    return wanted, excludes
+
+
 def main() -> int:
     quiet = "--quiet" in sys.argv
     # Any argv item that names a test file limits the run to those files --
     # lets a long degraded run be resumed file by file instead of redone.
-    wanted = [a for a in sys.argv[1:] if a.startswith("test_")]
+    wanted, excludes = _parse_cli(sys.argv[1:])
     os.environ.setdefault("NO_PROXY", "127.0.0.1,localhost")
     files = sorted(f for f in os.listdir(HERE)
                    if f.startswith("test_") and f.endswith(".py"))
     if wanted:
         files = [f for f in files if f in wanted]
+    if excludes:
+        files = [f for f in files if f not in excludes]
     failures: list[str] = []
     skipped_files: list[tuple] = []   # (file, skipped_test_count)
     retried: list[tuple] = []        # (file, attempts) -- green after a retry

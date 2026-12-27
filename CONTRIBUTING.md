@@ -33,6 +33,11 @@ worker，避免固定端口/模块级 fixture 冲突）；`pytest-xdist` 已写�
 
 - runner 对每个文件独立 540s 预算(可覆盖),失败/超时才写日志到
   `benchmark/results/regression_logs/<时间戳>/`。
+- 全量 sync/async parity 矩阵不在 nightly 的分批 runner 里（Phase 273）：它在
+  2-vCPU CI 上 1800s × 2 超时，现由独立 `parity-full` job 以 3 个 shard 并行执行。
+  本地可 `XSSENTINEL_PARITY_FULL=1 python -m pytest tests/test_parity_full_matrix.py -q`
+  或设 `XSSENTINEL_PARITY_SHARDS=3 XSSENTINEL_PARITY_SHARD=0/1/2` 分片运行；
+  `run_all_batched.py` 支持 `--exclude FILE`。
 - `tests/test_benchmark.py` 在部分 Windows 机器会挂满 2×540s 预算(安全软件
   间歇性掐 loopback TCP,见 `dev/WEDGE_test_benchmark_20260927.md`);runner
   按失败记账。CI 的干净 runner 上它正常通过——以 CI 为准,本机红灯先判断
@@ -86,7 +91,7 @@ python range4/runner.py --engine both    # React/Vue 真实框架 SPA 靶场(FN/
 
 ## CI
 
-`.github/workflows/ci.yml` 八个 job:
+`.github/workflows/ci.yml` 九个 job:
 
 | job | 触发 | 内容 |
 |---|---|---|
@@ -97,7 +102,9 @@ python range4/runner.py --engine both    # React/Vue 真实框架 SPA 靶场(FN/
 | python-matrix | push / PR | Python 3.9 / 3.12 smoke（CLI 契约、打包/NoQA 卫生、核心单测） |
 | nuclei-replay | push / PR | 固定 nuclei v3.11.1（SHA-256 校验）+ 3 个 live 回放测试（header / cookie / path 模板必须真实命中本地靶场） |
 | benchmark-full | 手动 / 定时 | 完整 193 例双引擎矩阵（sync/async 均 `--strict-gate`） |
-| nightly-gate | 每日定时 | 全量分批门禁（与本地 `run_all_batched` 同口径） |
+| parity-full | 手动 / 定时 | 全量 sync/async parity 矩阵，3 个 shard 各自独立 runner（`XSSENTINEL_PARITY_SHARDS=3`，每个 45 分钟超时） |
+| nightly-gate | 每日定时 | 全量分批门禁（与本地 `run_all_batched` 同口径，`--exclude test_parity_full_matrix.py`；parity 由独立 job 负责） |
 
 `tests`、`acceptance`、`windows-smoke`、`windows-dom-smoke`、`python-matrix`、
-`nuclei-replay` 并行；PR 需全部绿。nightly 红灯先看是否为已知环境问题。
+`nuclei-replay` 并行；`benchmark-full`、`parity-full`、`nightly-gate` 在
+schedule / dispatch 时并行；PR 需前六项全部绿。nightly 红灯先看是否为已知环境问题。
