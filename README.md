@@ -12,7 +12,6 @@
   <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.9+" />
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.2.0-2ea44f?style=for-the-badge" alt="version 1.2.0" /></a>
   <a href="benchmark/results/xssmaze_server_20261226_phase268.json"><img src="https://img.shields.io/badge/XSSMaze-1016%2F1016%20TP%20%C2%B7%200%20FP%20%C2%B7%200%20FN-16a34a?style=for-the-badge" alt="XSSMaze server reach: 1016/1016 TP, 0 FP, 0 FN" /></a>
-  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen?style=for-the-badge" alt="PRs welcome" /></a>
 </p>
 
 <h1 align="center">XSSentinel</h1>
