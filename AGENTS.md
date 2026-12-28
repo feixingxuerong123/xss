@@ -4592,3 +4592,29 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - Full strict gate（sync）：`FP0 FN0 ERROR0 over 193 scored cases (0 SKIP)`（TP113/TN80，证据 `benchmark_20261227_phase273_full_sync.json`）。
 - Full strict gate（async，串行默认 concurrency=1）：`FP0 FN0 ERROR0 over 183 scored cases (10 SKIP)`（TP108/TN75，10 SKIP 为 manifest engine-scoped 案例；证据 `benchmark_20261227_phase273_full_async.json`）。注：`--concurrency 4` 跑全量时 `pos-tb-01` 会因 benchmark 自测 OOB 固定端口 8900 并发冲突出现假 FN，isolated 复跑 TP；CI benchmark-full 用默认串行无此问题。
 - Full parity 3 shard 本地全绿（`XSSENTINEL_PARITY_SHARDS=3 XSSENTINEL_PARITY_SHARD=0/1/2`，每 shard 6 passed）：shard0 293.99s、shard1 277.64s、shard2 309.83s；crawl 4 例与 xsleak 2 例在最终 harness 下单独复核 sync==async；无浏览器 legacy crawl 路径也复核 4 例一致。
+
+---
+
+## Phase 274 — async 默认扫描补齐同页表单/JSON 发现与存储回查（2026-12-28）
+
+**目标**：关闭双引擎 parity 债——async 默认单 URL 扫描此前只探入口 GET 表面，同页表单 POST、内联 XHR JSON POST 与表单提交后回访的存储型反射只存在于 sync（Phase 259/265/268）。本轮把三条链路完整镜像到 async，并抽共享纯核心防止安全规则漂移。
+
+**改动**：
+- `xssentinel/core/scanner_crawl.py`：新增模块级 `UNSAFE_FORM_ACTION_RE`、`same_page_form_candidates()`（表单静态过滤/排序/去重纯核心，`is_404` 回调承担跨路径 action 404 预探）与 `discover_same_page_json_apis()`（内联脚本 + 可见文本 `POST JSON` 发现纯核心）；sync `_discover_same_page_forms()` / `_discover_same_page_json_apis()` 改为 GET/缓存/coverage 外壳 + 调用共享核心，行为不变（既有 Phase 259/265/268 定向测试全通过）。
+- `xssentinel/core/async_scanner_crawl.py`：新增 Phase 274 异步链路：
+  - `_discover_same_page_forms_async()`：复用入口页已获取 HTML（不再重复 GET 页面），第一遍静态过滤收集跨路径 action，再用 `_same_page_action_is_404()` 异步预探（带 semaphore / `_throttle` / `requests_made` 计数 / `_record_status`），第二遍过滤并截到 4 个表单；
+  - `_scan_form_endpoint_async()`：对发现到的 GET/POST 表单端点抓 baseline 后跑 `_scan_reflected` + `_crawl_page_layers`（反射 + DOM/高级/CSP/请求层/JSONP）；跨文档重定向时跳过页面层并按空 baseline 处理；
+  - `discover_same_page_json_apis()` 发现结果由 `_scan_json_endpoint_async()` 扫描：临时切换 `self.json_body` 为发现的 JSON 文档、用 JSON 载体验证后恢复；
+  - `_try_same_page_form_stored_async()`：与 sync Phase 268 同样的 2 POST 表单 × 2 字段 × 3 html_element payload 上限；每次尝试建私有临时 aiohttp `ClientSession`，POST 后捕获响应链上全部 `Set-Cookie` 并显式带到配对 GET（因 aiohttp 3.x 的 stdlib CookieJar 在 `127.0.0.1` 等 IP 字面量主机拒收无 Domain 的 Set-Cookie，使用 `DummyCookieJar` + 显式 Cookie 头，避免本地/靶场目标静默漏报）；GET 回入口页后用 `verify_semantic` 确认，finding 落在查看页、`proof.inject_url` 为写入 action、`proof.view_url` 为入口页；
+  - `_scan_same_page_async()` 统一编排：非 `--crawl`、GET 入口、非跨文档重定向才跑；表单发现按 sync 签名与入口去重；`BudgetExhausted` / `CircuitOpen` 原样向上传播，其余单步异常仅日志降级。
+- `xssentinel/core/async_scanner.py`：`_scan_raw` 保存 `initial_params`（隐藏参数挖掘前的入口 query，供存储型回访保留原 query；去重键仍用挖掘后的扫描参数匹配 sync），在页面层 sink 输出后、可选 crawl 之前调用 `_scan_same_page_async()`，结果经 `_add_finding` 入账并 yield。
+- 新增 `tests/test_phase274_async_same_page_discovery.py`（10 例，72.47s）：同页表单反射、safe 转义孪生静默、跨路径 405 action 保留、内联 XHR JSON 反射与 safe 孪生、存储型 roundtrip 与 safe 孪生、logout/password/hidden-only/404 decoy 表单跳过且零 POST、sync/async 同页表单与 JSON 发现结果对齐。
+- `CHANGELOG.md` 的 `[Unreleased]` 增加 Phase 274 条目。
+
+**验证**：
+- `ruff check .` 全绿。
+- 定向回归：`test_phase259_path_and_same_page_forms.py` + `test_phase265_json_post_form_discovery.py` + `test_phase268_xssmaze_remaining_fns.py` + `test_phase274_async_same_page_discovery.py` → 43 passed, 108.51s；`test_phase259 + test_phase265` 22 passed, 23.50s。
+- Quick strict gate（async）：`FP0 FN0 ERROR0 over 63 scored cases (1 SKIP)`。
+- Full strict gate（async，串行默认 concurrency=1）：`FP0 FN0 ERROR0 over 183 scored cases (10 SKIP)`（TP108/TN75；证据 `benchmark/results/benchmark_20261228_phase274_full_async.json`）。
+- Full parity 3 shard 本地全绿（`XSSENTINEL_PARITY_FULL=1`，`XSSENTINEL_PARITY_SHARDS=3`，每 shard 6 passed）：shard0 297.61s、shard1 272.99s、shard2 304.79s。
+- Full strict gate（sync，串行默认 concurrency=1）：`FP0 FN0 ERROR0 over 193 scored cases (0 SKIP)`（TP113/TN80；证据 `benchmark/results/benchmark_20261228_phase274_full_sync.json`）。

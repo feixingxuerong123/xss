@@ -34,17 +34,209 @@ _log = get_logger("scanner.mixins")
 from .parser_utils import bs_parser as _bs_parser  # noqa: E402,F401  (Phase 40 split omission fix)
 
 
+#: Confirmation-style forms we should never auto-submit while doing a
+#: bounded same-page form pass.  Deliberately conservative: a scanner has
+#: no business pressing "delete account" or "pay" just because a page
+#: happened to render the button.
+UNSAFE_FORM_ACTION_RE = re.compile(
+    r"(?:log[-_]?out|sign[-_]?out|delete|remove|destroy|reset|"
+    r"unsubscribe|cancel|purchase|checkout|pay(?:ment)?|transfer|"
+    r"withdraw|revoke|deactivate|disable)", re.I)
+
+
+def same_page_form_candidates(forms: list, raw_forms: list, url: str,
+                              final_url: str, scope: str | None = None,
+                              is_404=None, max_forms: int = 4) -> list:
+    """Filter + dedupe parsed entry-page forms into scannable endpoints.
+
+    Pure parity core shared by the sync and async scanners (Phase 274).
+    ``is_404(action_url)`` is the only network hook: the caller pre/probes
+    each off-path action and returns True when it answers 404 or errors,
+    mirroring the Phase 267 rule that decoy actions are not scanned.  When
+    no callback is supplied every off-path candidate is dropped.
+    """
+    from urllib.parse import urlparse, urlunparse
+
+    base = urlparse(url)
+    target_path = base.path.rstrip("/") or "/"
+    candidates = []
+    for f_url, f_method, f_params, f_data in forms:
+        f_method = (f_method or "GET").upper()
+        if f_method not in ("GET", "POST"):
+            continue
+        fu = urlparse(f_url)
+        if fu.netloc != base.netloc:
+            continue
+        if scope and not f_url.startswith(scope):
+            continue
+        action_path = fu.path or "/"
+        if UNSAFE_FORM_ACTION_RE.search(action_path):
+            continue
+        fields = list((f_params or {}).keys()) + list((f_data or {}).keys())
+        if not fields:
+            continue
+        # Skip any form with credential/file inputs: those are login or
+        # upload flows and auto-submitting them either fails or mutates
+        # account state; the dedicated upload probe owns file fields.
+        low_fields = {str(k).lower() for k in fields}
+        if any(k in low_fields for k in (
+                "password", "passwd", "pass", "pwd", "file", "upload")):
+            continue
+        # A form whose only inputs are hidden tokens has nothing
+        # user-controlled to reflect -- skip it.
+        visible = True
+        for rf in raw_forms:
+            rf_action = urlparse(rf.get("action") or final_url).path
+            if (rf_action or "/").rstrip("/") == action_path.rstrip("/"):
+                visible = any(
+                    (rf_field.get("type") or "text").lower() not in (
+                        "hidden", "submit", "image", "button")
+                    for rf_field in (rf.get("fields") or []))
+                break
+        if not visible:
+            continue
+        same_path = (action_path.rstrip("/") or "/") == target_path
+        # A form pointing at "/" from a deeper page is the site
+        # home/navigation, not a write handler for this endpoint.
+        if action_path in ("", "/") and target_path != "/":
+            continue
+        # Decoy/off-page form actions 404 on GET and are not maze
+        # endpoints; scanning them produced unmatched-path 404 noise in
+        # the 2026-12-25 benchmark.  A real cross-path POST handler
+        # answers 405/200/302, not 404, so only 404 is discarded.
+        if not same_path:
+            if is_404 is None or is_404(f_url):
+                continue
+        candidates.append((0 if same_path else 1, f_url, f_method,
+                           f_params or {}, f_data or {}))
+    candidates.sort(key=lambda c: c[0])
+    seen = set()
+    out = []
+    for _prio, f_url, f_method, f_params, f_data in candidates:
+        fu = urlparse(f_url)
+        key = (f_method, fu.path.rstrip("/") or "/", fu.query,
+               tuple(sorted((f_params or {}).keys())),
+               tuple(sorted((f_data or {}).keys())))
+        if key in seen:
+            continue
+        seen.add(key)
+        # Keep any action query string (e.g. action="/search?lang=en")
+        # intact, but drop fragments: fragments are never sent.
+        cleaned = urlunparse((fu.scheme, fu.netloc, fu.path or "/",
+                              fu.params, fu.query, ""))
+        out.append((cleaned, f_method, f_params, f_data))
+        if len(out) >= max_forms:
+            break
+    return out
+
+
+def discover_same_page_json_apis(html: str, page_url: str,
+                                 scope: str | None = None,
+                                 max_apis: int = 4) -> list:
+    """Extract JSON POST endpoints from inline scripts / visible text.
+
+    Pure parity core shared by sync and async scanners (Phase 274).  The
+    caller owns fetching ``html`` and reporting coverage; this function
+    only parses and applies the safety / same-origin / scope rules.
+    """
+    from urllib.parse import urljoin, urlparse, urlunparse
+
+    if not html:
+        return []
+    fallback_keys: list[str] = []
+    try:
+        for form in form_miner.extract_forms(html, page_url):
+            for field in (form.get("fields") or []):
+                name = str(field.get("name") or "")
+                ftype = (field.get("type") or "text").lower()
+                if (not name or name in fallback_keys
+                        or ftype in ("hidden", "submit", "image", "button")):
+                    continue
+                fallback_keys.append(name)
+    except Exception:
+        fallback_keys = []
+    base = urlparse(page_url)
+    found: dict[str, list[str]] = {}
+    order: list[str] = []
+    for block in js_miner.extract_inline_scripts(html):
+        for raw_url, keys in js_miner.extract_json_post_endpoints(
+                block, fallback_keys=fallback_keys[:4]):
+            try:
+                full = urljoin(page_url, raw_url)
+                fu = urlparse(full)
+            except Exception:
+                continue
+            if fu.scheme not in ("http", "https") or fu.netloc != base.netloc:
+                continue
+            if scope and not full.startswith(scope):
+                continue
+            if UNSAFE_FORM_ACTION_RE.search(fu.path or "/"):
+                continue
+            low_keys = {str(k).lower() for k in keys}
+            if low_keys & {"password", "passwd", "pass", "pwd",
+                           "file", "upload"}:
+                continue
+            cleaned = urlunparse((fu.scheme, fu.netloc, fu.path or "/",
+                                  fu.params, fu.query, ""))
+            if cleaned not in found:
+                found[cleaned] = []
+                order.append(cleaned)
+            for key in keys:
+                if key not in found[cleaned] and len(found[cleaned]) < 3:
+                    found[cleaned].append(key)
+    out = []
+    for clean in order[:max_apis]:
+        keys = found.get(clean) or []
+        if keys:
+            out.append((clean, "POST", {}, {key: "a" for key in keys}))
+    # Some JSON APIs are documented in visible page text rather than
+    # submitted by inline JS (realworld_input-level2 shows
+    # `POST JSON with {"name": "value"}`).  When no script-discovered
+    # API was found, read a JSON object example from the visible text
+    # when the page mentions POST + JSON, and probe that same-URL JSON
+    # endpoint.  Bounded to one endpoint x three safe keys.
+    if not out:
+        import html as _html_mod
+        try:
+            visible = _html_mod.unescape(re.sub(
+                r"(?is)<(script|style)\b[^>]*>.*?</\1>", " ", html))
+            visible = re.sub(r"<[^>]+>", " ", visible)
+        except Exception:
+            visible = ""
+        if (visible and re.search(r"\bPOST\b", visible)
+                and re.search(r"\bJSON\b", visible, re.I)):
+            for m in re.finditer(r"\{[^{}]{0,400}\}", visible):
+                keys = []
+                for km in re.finditer(
+                        r'"([A-Za-z_][\w-]{0,40})"\s*:', m.group(0)):
+                    key = km.group(1)
+                    if key not in keys:
+                        keys.append(key)
+                low_keys = {k.lower() for k in keys}
+                if not keys or (low_keys & {
+                        "password", "passwd", "pass", "pwd",
+                        "file", "upload"}):
+                    continue
+                try:
+                    fu = urlparse(page_url)
+                    clean = urlunparse((fu.scheme, fu.netloc,
+                                        fu.path or "/", "", "", ""))
+                except Exception:
+                    continue
+                if (fu.scheme not in ("http", "https")
+                        or (scope and not clean.startswith(scope))
+                        or UNSAFE_FORM_ACTION_RE.search(fu.path or "/")):
+                    continue
+                out.append((clean, "POST", {},
+                            {key: "a" for key in keys[:3]}))
+                break
+    return out
+
+
 class CrawlMixin:
     """Crawler / attack-surface discovery methods."""
 
-    #: Confirmation-style forms we should never auto-submit while doing a
-    #: bounded same-page form pass.  This is deliberately conservative: a
-    #: scanner has no business pressing "delete account" or "pay" just
-    #: because a page happened to render the button.
-    _UNSAFE_FORM_ACTION_RE = re.compile(
-        r"(?:log[-_]?out|sign[-_]?out|delete|remove|destroy|reset|"
-        r"unsubscribe|cancel|purchase|checkout|pay(?:ment)?|transfer|"
-        r"withdraw|revoke|deactivate|disable)", re.I)
+    _UNSAFE_FORM_ACTION_RE = UNSAFE_FORM_ACTION_RE
 
     def _discover_same_page_forms(self, url: str, params: dict | None = None,
                                   max_forms: int = 4) -> list:
@@ -61,8 +253,6 @@ class CrawlMixin:
         endpoint list.  Bounded to ``max_forms`` per page and skips
         destructive/logout/password/file forms on purpose.
         """
-        from urllib.parse import urlparse, urlunparse
-
         self._same_page_html = ""
         self._same_page_final_url = ""
         if not url:
@@ -102,86 +292,19 @@ class CrawlMixin:
             raw_forms = form_miner.extract_forms(html, final_url)
         except Exception:
             return []
-        base = urlparse(url)
-        target_path = base.path.rstrip("/") or "/"
-        candidates = []
-        for f_url, f_method, f_params, f_data in forms:
-            f_method = (f_method or "GET").upper()
-            if f_method not in ("GET", "POST"):
-                continue
-            fu = urlparse(f_url)
-            if fu.netloc != base.netloc:
-                continue
-            if self.scope and not f_url.startswith(self.scope):
-                continue
-            action_path = fu.path or "/"
-            if self._UNSAFE_FORM_ACTION_RE.search(action_path):
-                continue
-            fields = list((f_params or {}).keys()) + list((f_data or {}).keys())
-            if not fields:
-                continue
-            # Skip any form with credential/file inputs: those are login or
-            # upload flows and auto-submitting them either fails or mutates
-            # account state; the dedicated upload probe owns file fields.
-            low_fields = {str(k).lower() for k in fields}
-            if any(k in low_fields for k in (
-                    "password", "passwd", "pass", "pwd", "file", "upload")):
-                continue
-            # A form whose only inputs are hidden tokens has nothing
-            # user-controlled to reflect -- skip it.
-            visible = True
-            for rf in raw_forms:
-                rf_action = urlparse(rf.get("action") or final_url).path
-                if (rf_action or "/").rstrip("/") == action_path.rstrip("/"):
-                    visible = any(
-                        (rf_field.get("type") or "text").lower() not in (
-                            "hidden", "submit", "image", "button")
-                        for rf_field in (rf.get("fields") or []))
-                    break
-            if not visible:
-                continue
-            same_path = (action_path.rstrip("/") or "/") == target_path
-            # Phase 267 follow-up: a form pointing at "/" from a deeper page
-            # is the site home/navigation, not a write handler for this
-            # endpoint.  Scanning it produced the single remaining unmatched
-            # "/" finding on the 2026-12-25 benchmark.
-            if action_path in ("", "/") and target_path != "/":
-                continue
-            # Phase 267: decoy/off-page form actions (multi_vector's
-            # /search /filter /sort, bounty's minimal /login,
-            # prototype's options.php, ...) 404 on GET and are not maze
-            # endpoints; scanning them produced 8 unmatched-path findings
-            # (404 DOM/theme noise) in the 2026-12-25 benchmark.  A real
-            # cross-path POST handler answers 405/200/302, not 404, so only
-            # 404 is discarded.
-            if not same_path:
-                try:
-                    probe = self.req.get(f_url)
-                    self._bump()
-                    if getattr(probe, "status_code", 0) == 404:
-                        continue
-                except Exception:
-                    continue
-            candidates.append((0 if same_path else 1, f_url, f_method,
-                               f_params or {}, f_data or {}))
-        candidates.sort(key=lambda c: c[0])
-        seen = set()
-        out = []
-        for _prio, f_url, f_method, f_params, f_data in candidates:
-            fu = urlparse(f_url)
-            key = (f_method, fu.path.rstrip("/") or "/", fu.query,
-                   tuple(sorted((f_params or {}).keys())),
-                   tuple(sorted((f_data or {}).keys())))
-            if key in seen:
-                continue
-            seen.add(key)
-            # Keep any action query string (e.g. action="/search?lang=en")
-            # intact, but drop fragments: fragments are never sent.
-            cleaned = urlunparse((fu.scheme, fu.netloc, fu.path or "/",
-                                  fu.params, fu.query, ""))
-            out.append((cleaned, f_method, f_params, f_data))
-            if len(out) >= max_forms:
-                break
+
+        def _is_404(f_url):
+            try:
+                probe = self.req.get(f_url)
+                self._bump()
+                return getattr(probe, "status_code", 0) == 404
+            except Exception:
+                return True
+
+        out = same_page_form_candidates(
+            forms, raw_forms, url, final_url,
+            scope=getattr(self, "scope", None),
+            is_404=_is_404, max_forms=max_forms)
         if out:
             self.coverage.touch_layer(
                 url, "L9_same_page_forms", "GET",
@@ -288,8 +411,6 @@ class CrawlMixin:
         Returns ``(url, "POST", {}, json_doc)`` tuples for ``scan_target`` to
         scan through the existing JSON-body carrier.
         """
-        from urllib.parse import urljoin, urlparse, urlunparse
-
         html = getattr(self, "_same_page_html", "") or ""
         page_url = getattr(self, "_same_page_final_url", "") or url
         if not html:
@@ -310,95 +431,9 @@ class CrawlMixin:
                     return []
             except Exception:
                 return []
-        if not html:
-            return []
-        fallback_keys: list[str] = []
-        try:
-            for form in form_miner.extract_forms(html, page_url):
-                for field in (form.get("fields") or []):
-                    name = str(field.get("name") or "")
-                    ftype = (field.get("type") or "text").lower()
-                    if (not name or name in fallback_keys
-                            or ftype in ("hidden", "submit", "image", "button")):
-                        continue
-                    fallback_keys.append(name)
-        except Exception:
-            fallback_keys = []
-        base = urlparse(page_url)
-        found: dict[str, list[str]] = {}
-        order: list[str] = []
-        for block in js_miner.extract_inline_scripts(html):
-            for raw_url, keys in js_miner.extract_json_post_endpoints(
-                    block, fallback_keys=fallback_keys[:4]):
-                try:
-                    full = urljoin(page_url, raw_url)
-                    fu = urlparse(full)
-                except Exception:
-                    continue
-                if fu.scheme not in ("http", "https") or fu.netloc != base.netloc:
-                    continue
-                if self.scope and not full.startswith(self.scope):
-                    continue
-                if self._UNSAFE_FORM_ACTION_RE.search(fu.path or "/"):
-                    continue
-                low_keys = {str(k).lower() for k in keys}
-                if low_keys & {"password", "passwd", "pass", "pwd",
-                               "file", "upload"}:
-                    continue
-                cleaned = urlunparse((fu.scheme, fu.netloc, fu.path or "/",
-                                      fu.params, fu.query, ""))
-                if cleaned not in found:
-                    found[cleaned] = []
-                    order.append(cleaned)
-                for key in keys:
-                    if key not in found[cleaned] and len(found[cleaned]) < 3:
-                        found[cleaned].append(key)
-        out = []
-        for clean in order[:max_apis]:
-            keys = found.get(clean) or []
-            if keys:
-                out.append((clean, "POST", {}, {key: "a" for key in keys}))
-        # Phase 267: some JSON APIs are documented in visible page text
-        # rather than submitted by inline JS (realworld_input-level2 shows
-        # `POST JSON with {"name": "value"}`).  When no script-discovered
-        # API was found, read a JSON object example from the visible text
-        # when the page mentions POST + JSON, and probe that same-URL JSON
-        # endpoint.  Bounded to one endpoint x three safe keys.
-        if not out:
-            import html as _html_mod
-            try:
-                visible = _html_mod.unescape(re.sub(
-                    r"(?is)<(script|style)\b[^>]*>.*?</\1>", " ", html))
-                visible = re.sub(r"<[^>]+>", " ", visible)
-            except Exception:
-                visible = ""
-            if (visible and re.search(r"\bPOST\b", visible)
-                    and re.search(r"\bJSON\b", visible, re.I)):
-                for m in re.finditer(r"\{[^{}]{0,400}\}", visible):
-                    keys = []
-                    for km in re.finditer(
-                            r'"([A-Za-z_][\w-]{0,40})"\s*:', m.group(0)):
-                        key = km.group(1)
-                        if key not in keys:
-                            keys.append(key)
-                    low_keys = {k.lower() for k in keys}
-                    if not keys or (low_keys & {
-                            "password", "passwd", "pass", "pwd",
-                            "file", "upload"}):
-                        continue
-                    try:
-                        fu = urlparse(page_url)
-                        clean = urlunparse((fu.scheme, fu.netloc,
-                                            fu.path or "/", "", "", ""))
-                    except Exception:
-                        continue
-                    if (fu.scheme not in ("http", "https")
-                            or (self.scope and not clean.startswith(self.scope))
-                            or self._UNSAFE_FORM_ACTION_RE.search(fu.path or "/")):
-                        continue
-                    out.append((clean, "POST", {},
-                                {key: "a" for key in keys[:3]}))
-                    break
+        out = discover_same_page_json_apis(
+            html, page_url, scope=getattr(self, "scope", None),
+            max_apis=max_apis)
         if out:
             self.coverage.touch_layer(
                 url, "L9_same_page_json", "GET",

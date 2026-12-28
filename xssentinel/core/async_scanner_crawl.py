@@ -7,14 +7,21 @@ source and compares it against the pre-split snapshot.
 """
 from __future__ import annotations
 import asyncio
+import secrets
 from typing import AsyncIterator
 from urllib.parse import urlparse, urljoin
 from .scanner import Finding
-from .requester import CountingRequester
+from .requester import CountingRequester, JsonBody
 from . import layer_guard
+from . import verifier
 from .budget import BudgetExhausted, CircuitOpen
+from .findings import _grade_evidence, _safe_snippet
+from .scanner_crawl import (
+    discover_same_page_json_apis,
+    same_page_form_candidates,
+)
 from .async_scanner_common import (
-    _AsyncScannerShim, _extract_links, _log,
+    _AsyncScannerShim, _extract_links, _log, _body_kwargs,
 )
 
 
@@ -324,6 +331,388 @@ class AsyncCrawlMixin:
         async for finding in self._scan_jsonp_async(
                 url, method, params, data or {}):
             yield finding
+
+    # ------------------------------------------------------------------
+    # Phase 274: same-page discovery parity with sync (Phase 259 / 265 /
+    # 268).  Default single-URL async scans used to test only the GET
+    # surface; a form page's POST handler, inline XHR JSON endpoint and
+    # submit->revisit stored reflection were reachable only through
+    # --crawl or a hand-written endpoint.  These helpers reuse the pure
+    # filter/parse cores in scanner_crawl so safety rules cannot drift.
+    # ------------------------------------------------------------------
+
+    async def _same_page_action_is_404(self, session, f_url: str) -> bool:
+        """Probe an off-path form action; True means discard it."""
+        try:
+            async with self._semaphore:
+                await self._throttle(f_url)
+                async with session.get(
+                        f_url, headers=self._req_headers(self.headers),
+                        proxy=self._next_proxy()) as probe:
+                    status = getattr(probe, "status", 0)
+                    await probe.read()
+                    self.requests_made += 1
+                    self._record_status(status)
+            return status == 404
+        except (BudgetExhausted, CircuitOpen):
+            raise
+        except Exception:
+            return True
+
+    async def _discover_same_page_forms_async(self, session, url: str,
+                                              html: str, final_url: str,
+                                              max_forms: int = 4) -> list:
+        """Async parity for CrawlMixin._discover_same_page_forms."""
+        if not url or not html or "<form" not in html.lower():
+            return []
+        final_url = final_url or url
+        try:
+            from . import form_miner
+            forms = form_miner.forms_to_endpoints(html, final_url)
+            raw_forms = form_miner.extract_forms(html, final_url)
+        except Exception:
+            return []
+        scope = getattr(self, "scope", None)
+        pending: list[str] = []
+
+        def _collect(f_url):
+            if f_url not in pending:
+                pending.append(f_url)
+            return False
+
+        # First pass: apply every static filter and collect the off-path
+        # actions that need a 404 probe (pure core stays sync).
+        same_page_form_candidates(
+            forms, raw_forms, url, final_url, scope=scope,
+            is_404=_collect, max_forms=max(len(forms), 1))
+        missing = set()
+        for f_url in pending:
+            if await self._same_page_action_is_404(session, f_url):
+                missing.add(f_url)
+        return same_page_form_candidates(
+            forms, raw_forms, url, final_url, scope=scope,
+            is_404=lambda u: u in missing, max_forms=max_forms)
+
+    async def _fetch_discovered_baseline(self, session, url: str,
+                                         method: str, params: dict | None,
+                                         data: dict | None,
+                                         json_doc: dict | None = None):
+        """One budgeted request used before scanning a discovered endpoint."""
+        if json_doc is not None:
+            _dkw = _body_kwargs(JsonBody(dict(json_doc)))
+        elif (self.json_body is not None
+              and method.upper() != "GET"):
+            _dkw = _body_kwargs(JsonBody(dict(self.json_body)))
+        else:
+            _dkw = _body_kwargs(data)
+        async with self._semaphore:
+            await self._throttle(url)
+            async with session.request(
+                    method, url, params=params or None,
+                    headers=self._req_headers(self.headers),
+                    proxy=self._next_proxy(), **_dkw) as resp:
+                text = await resp.text()
+                status = getattr(resp, "status", 200)
+                headers = dict(resp.headers)
+                _final = getattr(resp, "url", None)
+                final_url = str(_final) if _final else url
+                self.requests_made += 1
+                self._record_status(status)
+                return text, headers, final_url, status
+
+    @staticmethod
+    def _requested_with_params(url: str, params: dict | None) -> str:
+        if not params:
+            return url
+        from urllib.parse import urlencode
+        qs = urlencode(params, doseq=True)
+        return (url + ("&" if "?" in url else "?") + qs) if qs else url
+
+    async def _scan_form_endpoint_async(self, session, url: str,
+                                        method: str, params: dict,
+                                        data: dict):
+        """Reflected + page layers for a same-page form endpoint."""
+        from . import document_kind as doc_kind_mod
+        try:
+            text, headers, final_url, _status = (
+                await self._fetch_discovered_baseline(
+                    session, url, method, params, data))
+        except (BudgetExhausted, CircuitOpen):
+            raise
+        except Exception as e:
+            _log.debug("async same-page form baseline failed for %s: %s",
+                       url, e)
+            return
+        try:
+            redirected = doc_kind_mod.is_cross_document_redirect(
+                self._requested_with_params(url, params), final_url)
+            baseline = "" if redirected else text
+            async for finding in self._scan_reflected(
+                    session, url, method, params, data, baseline):
+                yield finding
+            if self.advanced_layers and not redirected:
+                async for finding in self._crawl_page_layers(
+                        url, text, headers, params, method, data):
+                    yield finding
+        except (BudgetExhausted, CircuitOpen):
+            raise
+        except Exception as e:
+            _log.debug("async same-page form layer error for %s: %s", url, e)
+
+    async def _scan_json_endpoint_async(self, session, url: str,
+                                        params: dict, json_doc: dict):
+        """JSON-body carrier parity for a discovered same-page XHR API."""
+        from . import document_kind as doc_kind_mod
+        previous = self.json_body
+        self.json_body = dict(json_doc)
+        try:
+            try:
+                text, headers, final_url, _status = (
+                    await self._fetch_discovered_baseline(
+                        session, url, "POST", params, {}, json_doc=json_doc))
+            except (BudgetExhausted, CircuitOpen):
+                raise
+            except Exception as e:
+                _log.debug("async same-page json baseline failed for %s: %s",
+                           url, e)
+                return
+            try:
+                redirected = doc_kind_mod.is_cross_document_redirect(
+                    self._requested_with_params(url, params), final_url)
+                baseline = "" if redirected else text
+                async for finding in self._scan_reflected(
+                        session, url, "POST", params, {}, baseline):
+                    yield finding
+                if self.advanced_layers and not redirected:
+                    async for finding in self._crawl_page_layers(
+                            url, text, headers, params, "POST", {}):
+                        yield finding
+            except (BudgetExhausted, CircuitOpen):
+                raise
+            except Exception as e:
+                _log.debug("async same-page json layer error for %s: %s",
+                           url, e)
+        finally:
+            self.json_body = previous
+
+    async def _try_same_page_form_stored_async(self, page_url: str,
+                                               params: dict | None,
+                                               forms: list):
+        """Phase 268 parity: form POST -> same-session revisit stored check.
+
+        Mirrors the sync driver's bounds exactly: up to 2 POST forms x 2
+        fields x 3 html_element payloads, private session per attempt so
+        the POST's Set-Cookie survives only into its paired GET, and a
+        finding on the viewer page whose proof points at the write action.
+        """
+        import aiohttp
+        post_forms = [f for f in forms
+                      if (f[1] or "").upper() == "POST" and (f[3] or {})]
+        if not post_forms:
+            return
+        for f_url, _f_method, f_params, f_data in post_forms[:2]:
+            fields = [str(k) for k in (f_data or {}) if k]
+            for field in fields[:2]:
+                token = "xsst_" + secrets.token_hex(4)
+                stored_payloads = (
+                    f"<svg/onload=alert('{token}')>",
+                    f"<img src=x onerror=alert('{token}')>",
+                    f"\"><svg/onload=alert('{token}')>",
+                )
+                for payload in stored_payloads:
+                    post_data = dict(f_data or {})
+                    post_data[field] = payload
+                    try:
+                        timeout = aiohttp.ClientTimeout(total=self.timeout)
+                        connector = aiohttp.TCPConnector(
+                            ssl=self.verify_ssl, limit=10)
+                        _skw = self._session_kwargs(page_url)
+                        # Manage the paired session cookie explicitly instead
+                        # of relying on aiohttp's jar: its stdlib CookieJar
+                        # refuses domain-less Set-Cookie on IP-literal hosts
+                        # (127.0.0.1 -- exactly how local/maze targets look),
+                        # while sync's requests jar accepts it.  DummyCookieJar
+                        # disables the jar so an explicit Cookie header is the
+                        # single source of truth for this private roundtrip.
+                        _skw["cookie_jar"] = aiohttp.DummyCookieJar()
+                        async with aiohttp.ClientSession(
+                                timeout=timeout, connector=connector,
+                                **_skw) as rel:
+                            base_cookies = {}
+                            _oc = getattr(self, "cookies", None) or {}
+                            if isinstance(_oc, dict):
+                                base_cookies = {str(k): str(v)
+                                                for k, v in _oc.items()}
+
+                            def _cookie_headers(extra):
+                                hdrs = self._req_headers(self.headers)
+                                merged = dict(base_cookies)
+                                merged.update(extra or {})
+                                if merged:
+                                    existing = hdrs.get("Cookie") or hdrs.get(
+                                        "cookie") or ""
+                                    val = "; ".join(
+                                        f"{k}={v}" for k, v in merged.items())
+                                    hdrs["Cookie"] = (
+                                        val + ("; " + existing
+                                               if existing else ""))
+                                return hdrs
+
+                            async with self._semaphore:
+                                await self._throttle(f_url)
+                                async with rel.request(
+                                        "POST", f_url,
+                                        params=f_params or None,
+                                        headers=_cookie_headers({}),
+                                        proxy=self._next_proxy(),
+                                        **_body_kwargs(post_data)) as post_resp:
+                                    await post_resp.read()
+                                    self.requests_made += 1
+                                    self._record_status(getattr(
+                                        post_resp, "status", 200))
+                                    session_cookies = {}
+                                    chain = list(getattr(
+                                        post_resp, "history", ()) or ())
+                                    chain.append(post_resp)
+                                    for _r in chain:
+                                        _hh = getattr(_r, "headers", {})
+                                        _getall = getattr(_hh, "getall", None)
+                                        _vals = (_getall("Set-Cookie", [])
+                                                 if callable(_getall) else
+                                                 [_hh.get("Set-Cookie")]
+                                                 if _hh.get("Set-Cookie")
+                                                 else [])
+                                        from http.cookies import SimpleCookie
+                                        for _raw in _vals:
+                                            _sc = SimpleCookie()
+                                            try:
+                                                _sc.load(_raw)
+                                            except Exception:
+                                                continue
+                                            for _n, _m in _sc.items():
+                                                session_cookies[_n] = _m.value
+                            async with self._semaphore:
+                                await self._throttle(page_url)
+                                async with rel.request(
+                                        "GET", page_url,
+                                        params=params or None,
+                                        headers=_cookie_headers(session_cookies),
+                                        proxy=self._next_proxy()) as vresp:
+                                    view_text = await vresp.text()
+                                    v_headers = dict(vresp.headers)
+                                    self.requests_made += 1
+                                    self._record_status(getattr(
+                                        vresp, "status", 200))
+                    except (BudgetExhausted, CircuitOpen):
+                        raise
+                    except Exception:
+                        continue
+                    if token not in view_text:
+                        continue
+                    v = await asyncio.to_thread(
+                        verifier.verify_semantic, view_text, token,
+                        response_headers=v_headers,
+                        response_url=page_url)
+                    if not v.get("confirmed"):
+                        continue
+                    _d0 = (
+                        f"form {f_url} field '{field}' persisted and rendered "
+                        f"on {page_url} ({v['detail']}; same-session "
+                        f"submit+revisit roundtrip)")
+                    _cls, _conf, _det = _grade_evidence(None, "high", _d0)
+                    yield Finding(**{
+                        "url": page_url, "method": "GET", "param": field,
+                        "type": "stored", "context": "stored_view",
+                        "payload": payload,
+                        "transform": ["same_page_form_roundtrip"],
+                        "severity": "high", "confidence": _conf,
+                        "detail": _det, "evidence_class": _cls,
+                        "proof": {
+                            "inject_url": f_url,
+                            "view_url": page_url,
+                            "token": token,
+                            "snippet": _safe_snippet(view_text, token),
+                        },
+                    })
+                    return
+
+    async def _scan_same_page_async(self, session, url: str, method: str,
+                                    scan_params: dict | None,
+                                    entry_params: dict | None,
+                                    entry_data: dict | None,
+                                    html: str, final_url: str):
+        """Phase 259/265/268 combined async entry point for one GET page."""
+        if not url or not html or method.upper() != "GET":
+            return
+        from . import document_kind as doc_kind_mod
+        _requested = self._requested_with_params(url, entry_params)
+        if final_url and doc_kind_mod.is_cross_document_redirect(
+                _requested, final_url):
+            return
+        same_page_forms = []
+        try:
+            forms = await self._discover_same_page_forms_async(
+                session, url, html, final_url)
+            existing = {(
+                method.upper(), url.rstrip("/"),
+                tuple(sorted((scan_params or {}).keys())),
+                tuple(sorted((entry_data or {}).keys())),
+            )}
+            for form_ep in forms:
+                f_url, f_method, f_params, f_data = form_ep
+                key = (
+                    str(f_method).upper(), f_url.rstrip("/"),
+                    tuple(sorted((f_params or {}).keys())),
+                    tuple(sorted((f_data or {}).keys())),
+                )
+                if key in existing:
+                    continue
+                existing.add(key)
+                same_page_forms.append(form_ep)
+        except (BudgetExhausted, CircuitOpen):
+            raise
+        except Exception as e:
+            _log.warning("async same-page form discovery error: %s", e,
+                         exc_info=self.verbose)
+        for f_url, f_method, f_params, f_data in same_page_forms:
+            try:
+                async for finding in self._scan_form_endpoint_async(
+                        session, f_url, f_method, f_params, f_data):
+                    yield finding
+            except (BudgetExhausted, CircuitOpen):
+                raise
+            except Exception as e:
+                _log.debug("async same-page form scan error for %s: %s",
+                           f_url, e)
+        if getattr(self, "json_body", None) is None:
+            try:
+                json_endpoints = discover_same_page_json_apis(
+                    html, final_url or url,
+                    scope=getattr(self, "scope", None))
+            except Exception as e:
+                _log.warning("async same-page json discovery error: %s", e,
+                             exc_info=self.verbose)
+                json_endpoints = []
+            for j_url, _j_method, j_params, j_data in json_endpoints:
+                try:
+                    async for finding in self._scan_json_endpoint_async(
+                            session, j_url, j_params, j_data):
+                        yield finding
+                except (BudgetExhausted, CircuitOpen):
+                    raise
+                except Exception as e:
+                    _log.debug("async same-page json scan error for %s: %s",
+                               j_url, e)
+        if same_page_forms:
+            try:
+                async for finding in self._try_same_page_form_stored_async(
+                        url, entry_params, same_page_forms):
+                    yield finding
+            except (BudgetExhausted, CircuitOpen):
+                raise
+            except Exception as e:
+                _log.warning("async same-page stored form check error: %s",
+                             e, exc_info=self.verbose)
 
     async def _crawl_and_scan(self, session, start_url: str,
                               start_text: str) -> AsyncIterator[Finding]:

@@ -487,6 +487,7 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
 
         params = params or {}
         data = data or {}
+        initial_params = dict(params)
 
         # Phase 142: hidden-parameter mining used to run HERE, before the
         # baseline.  It is the most request-hungry step in the scan, so at a
@@ -724,6 +725,18 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
                     yield finding
                 if stop is not None:
                     raise stop
+
+                # Phase 274: same-page form / JSON API discovery + bounded
+                # form-submit stored roundtrip, mirroring sync Phase 259 /
+                # 265 / 268.  Skipped when crawl owns discovery, on
+                # cross-document redirects, and for non-GET entry points.
+                if (not self.crawl and method.upper() == "GET"
+                        and not redirected_doc and page_text):
+                    async for finding in self._scan_same_page_async(
+                            session, url, method, params, initial_params,
+                            data, page_text, final_url):
+                        await self._add_finding(finding)
+                        yield finding
 
                 # 4) Optional crawl: discover more endpoints and scan them.
                 if self.crawl:

@@ -65,6 +65,33 @@
   endpoint 被扫两次、sync 报出两条重复 reflected 的问题；
   CONTRIBUTING 同步 9 job 表。
 
+- **Phase 274 async 默认扫描补齐同页表单/JSON 发现与存储回查（sync
+  Phase 259/265/268 对齐）**:① `scanner_crawl.py` 抽出共享纯核心
+  `same_page_form_candidates()` / `discover_same_page_json_apis()` 与
+  `UNSAFE_FORM_ACTION_RE`，sync 两个发现方法改为调用共享核心，安全过滤、
+  同源/scope、危险 action、password/file 字段、hidden-only 表单、深层页 `/`
+  action 跳过、跨路径 action 404 预探等规则今后不会在双引擎间漂移；② async
+  `_scan_raw` 在 GET 入口页的默认单 URL 扫描中新增 Phase 274 同页链路：
+  `_discover_same_page_forms_async()` 复用已获取的入口页 HTML（不再重复 GET
+  页面）并用带预算/限速/计数的异步 404 预探过滤跨路径 action；
+  `_scan_form_endpoint_async()` 对发现到的 GET/POST 表单端点执行 L1 反射探针
+  与 `_crawl_page_layers` 页面层；`_scan_json_endpoint_async()` 临时切换
+  `json_body` 载体验证内联 XHR/fetch 或可见文本 `POST JSON` 发现的 API；
+  `_try_same_page_form_stored_async()` 以私有临时 aiohttp session 做最多
+  2 表单 × 2 字段 × 3 payload 的提交→回访 `verify_semantic` 存储型确认，
+  finding 落在查看页、`proof.inject_url` 指向写入 action。因 aiohttp 的
+  stdlib CookieJar 在 IP 字面量主机（如 127.0.0.1 本地靶场）会拒绝无 Domain
+  的 Set-Cookie，私有 session 使用 `DummyCookieJar` 并显式携带 POST 返回的
+  Set-Cookie 到配对的 GET，与 sync `req.clone()` 行为一致；③ 该链路仅在
+  非 `--crawl`、GET 入口、非跨文档重定向时运行；发现端点按 sync 规则与已有
+  入口签名去重（最多 4 表单 / 4 JSON API），BudgetExhausted/CircuitOpen
+  继续向上传播以保持既有早停语义；④ 新增
+  `tests/test_phase274_async_same_page_discovery.py`（10 例）覆盖 async 同页
+  表单反射、跨路径 405 action 保留、JSON XHR 反射、存储型 roundtrip、safe
+  转义对照、logout/password/hidden-only/404 decoy 跳过，以及 sync/async 同页
+  表单与 JSON 结果对齐；新增全量异步证据
+  `benchmark/results/benchmark_20261228_phase274_full_async.json`。
+
 ### Changed
 
 ## [1.2.0] - 2026-12-26
