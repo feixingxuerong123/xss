@@ -92,6 +92,30 @@
   表单与 JSON 结果对齐；新增全量异步证据
   `benchmark/results/benchmark_20261228_phase274_full_async.json`。
 
+- **Phase 275 async 补齐 Phase 262-268 L1 参数级回退与 JS 字符串误报修复**:
+  ① 新增 `xsssentinel/core/async_scanner_fallbacks.py`（`AsyncParamFallbackMixin`），
+  把 sync 的 L1 回退族完整镜像到 async：quote-free JS、8 类编码/解码反射栈
+  （fullwidth_angles/fullwidth_markup/triple_url_encode/html_entity_selective/
+  b64_url_encode/b64_encode/double_url_encode/b64x2_encode）、unterminated tag、
+  bare event attr、filter bypass、CSP `*`/`'self'` external script、JS MIME JSONP
+  （`alert\`T\`//` / `alert('T')//`）、HPP first-wins、10 位数字前缀窗口与无字母
+  JSFuck；全部候选仍过 `verify_semantic` + `payload_survived` + 非 HTML 抑制；
+  ② `async_scanner.py` marker 未反射分支新增 base64(marker)/double-base64/
+  前缀/字母剥离探针链，marker 已反射分支新增 `tail_confirmed` 门控，CSP 头
+  大小写兼容；`cli_runner.py` 保存入口重复 query pairs（批量 `targets` 扩为
+  5 元组并修复结果 shim 解包 `ValueError`）供 HPP 使用；③
+  `async_scanner_common.py` 新增 `_read_text()`（`errors="replace"` + 测试替身
+  无参回退），修复真实 XSSMaze `decode-level1` / `realworld-encoding-level4`
+  非 UTF-8 响应让 strict `.text()` 抛错并被 `except Exception: return` 吞掉、
+  整参数探针静默放弃的缺陷；真实靶场 async 复测 18/18 命中；④
+  `verifier.py` 新增 `_js_code_state_at()`，JS/JSONP MIME 仅确认 code 状态下的
+  danger call，字符串字面量内的 `alert('token')` 不再误报 `js_response`；
+  ⑤ 新增 `tests/test_phase275_async_l1_fallbacks.py`（44 例，含正/安全对照与
+  非 UTF-8 裸响应 fixture）；新增全量双引擎证据
+  `benchmark/results/benchmark_20261228_phase275_full_async.json` /
+  `benchmark_20261228_phase275_full_sync.json`，双引擎 full strict gate 均
+  FP0/FN0/ERROR0，parity 3 shard 全绿。
+
 ### Changed
 
 ## [1.2.0] - 2026-12-26

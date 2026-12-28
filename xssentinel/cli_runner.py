@@ -11,7 +11,7 @@ import os
 import sys
 import time
 from datetime import datetime
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlparse
 
 from .core.requester import Requester  # noqa: F401  (shared with cli_commands)
 from .core.budget import BudgetExhausted, CircuitOpen
@@ -779,7 +779,13 @@ def _run_async_scan(args, url: str, oob, progress, checkpoint,
         params = kv
     parsed = urlparse(url)
     base_url = _base_url_keeping_fragment(parsed)
+    entry_pairs = None
     if parsed.query:
+        # Phase 275: preserve duplicate query parameters before stripping
+        # the query into the params dict -- the async HPP first-wins
+        # fallback needs the original ordering/count (sync scanner keeps
+        # this as _entry_url_pairs).
+        entry_pairs = parse_qsl(parsed.query, keep_blank_values=True)
         for pair in parsed.query.split("&"):
             if "=" in pair:
                 k, v = pair.split("=", 1)
@@ -862,6 +868,8 @@ def _run_async_scan(args, url: str, oob, progress, checkpoint,
         use_headless=getattr(args, "headless", False),
         skip_params=_operator_skip_params(args),
     )
+    if entry_pairs is not None:
+        asc._entry_url_pairs = entry_pairs
 
     # Blind/OOB: pending injections are batch-collected at the end of
     # scan() (collect_oob_async, sync collect_oob parity) -- the CLI
@@ -1066,12 +1074,14 @@ def _run_async_batch(args, urls: list[str], requester, oob, progress,
                 params = kv
         parsed = urlparse(url)
         base_url = _base_url_keeping_fragment(parsed)
+        entry_pairs = None
         if parsed.query:
+            entry_pairs = parse_qsl(parsed.query, keep_blank_values=True)
             for pair in parsed.query.split("&"):
                 if "=" in pair:
                     k, v = pair.split("=", 1)
                     params.setdefault(k, v)
-        targets.append((url, base_url, params, data))
+        targets.append((url, base_url, params, data, entry_pairs))
 
     # Track per-URL findings by recording the findings-list length before
     # each URL scan.  Findings [before, after) belong to that URL.
@@ -1092,9 +1102,10 @@ def _run_async_batch(args, urls: list[str], requester, oob, progress,
         asc.oob_timeout = getattr(args, "oob_timeout", 12)
         asc.oob_keep_listening = bool(
             getattr(args, "oob_keep_listening", False))
-        for orig_url, base_url, params, data in targets:
+        for orig_url, base_url, params, data, entry_pairs in targets:
             before = len(asc.findings)
             req_before = asc.requests_made
+            asc._entry_url_pairs = entry_pairs
             try:
                 async for _finding in asc.scan(base_url, method=args.method,
                                                params=params, data=data):
@@ -1133,7 +1144,7 @@ def _run_async_batch(args, urls: list[str], requester, oob, progress,
     # Build a per-URL Scanner shim from the shared findings list.
     from .core.scanner import Scanner
     results: dict[str, object] = {}
-    for orig_url, base_url, _, _ in targets:
+    for orig_url, base_url, _, _, _ in targets:
         rng = findings_ranges.get(orig_url)
         if rng is None:
             continue  # URL was skipped (checkpoint) or errored before tracking

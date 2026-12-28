@@ -230,6 +230,22 @@ _JSONP_CALLBACK_NAMES = ("callback", "cb", "jsonp", "jsonpCallback",
 # Helper shims for delegating async -> sync detection modules
 # =============================================================================
 
+async def _read_text(resp):
+    """Read a response body without aborting on non-UTF-8 bytes.
+
+    Some endpoints (e.g. XSSMaze ``decode-level1`` / ``realworld-encoding-level4``)
+    base64-decode arbitrary input and return raw binary for an invalid probe;
+    aiohttp's strict ``text()`` raises ``UnicodeDecodeError`` and the caller's
+    broad ``except`` used to turn the whole parameter probe into a silent no-op.
+    Real responses decode with ``errors="replace"``; test doubles whose
+    ``text()`` takes no keyword arguments fall back to the no-arg call.
+    """
+    try:
+        return await resp.text(errors="replace")
+    except TypeError:
+        return await resp.text()
+
+
 def _body_kwargs(data):
     """Translate a body value into aiohttp request kwargs.
 

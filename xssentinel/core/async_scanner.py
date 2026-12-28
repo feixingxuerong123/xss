@@ -25,6 +25,7 @@ won't fail, but ``scan()`` will report "aiohttp not available".
 """
 from __future__ import annotations
 import asyncio
+import base64
 import copy
 import time
 import secrets
@@ -32,7 +33,8 @@ from typing import AsyncIterator
 from urllib.parse import (parse_qsl, urlencode, urljoin, urlparse,
                           urlsplit, urlunsplit)
 
-from .scanner import Finding, json_leaf_paths, _set_json_leaf
+from .scanner import (Finding, json_leaf_paths, _set_json_leaf,
+                      _ENCODED_REFLECTION_CONTEXTS)
 from .requester import JsonBody
 from . import document_kind as doc_kind_mod
 from . import context as ctx
@@ -81,6 +83,7 @@ from .async_scanner_common import (  # noqa: E402  (must follow the block above)
     _FakeResp,
     _JSONP_CALLBACK_NAMES,  # noqa: F401  (engine import surface; used by layers)
     _log,
+    _read_text,
     # Phase 211 round 3: grading and the fire-state now belong to the
     # variant loop in async_scanner_layers.
     _ProbeFireState,
@@ -88,6 +91,7 @@ from .async_scanner_common import (  # noqa: E402  (must follow the block above)
 )
 from .async_scanner_verify import AsyncHeadlessVerifyMixin
 from .async_scanner_layers import AsyncDetectionLayersMixin
+from .async_scanner_fallbacks import AsyncParamFallbackMixin
 from .async_scanner_crawl import AsyncCrawlMixin
 
 
@@ -121,7 +125,7 @@ def _requested_url_with_params(url: str, params: dict | None) -> str:
 
 
 class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
-                   AsyncCrawlMixin):
+                   AsyncParamFallbackMixin, AsyncCrawlMixin):
     """Async XSS scanner with full detection pipeline.
 
     Construct with the same options as Scanner; call ``await scan(url, ...)``
@@ -561,7 +565,7 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
                             headers=self._req_headers(self.headers),
                             proxy=self._next_proxy(), **_dkw,
                         ) as resp:
-                            text = await resp.text()
+                            text = await _read_text(resp)
                             status = getattr(resp, "status", 200)
                             resp_headers = dict(resp.headers)
                             _final = getattr(resp, "url", None)
@@ -832,7 +836,7 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
                     headers=self._req_headers(self.headers), proxy=self._next_proxy(),
                     **_body_kwargs(probe_data),
                 ) as resp:
-                    text = await resp.text()
+                    text = await _read_text(resp)
                     # Phase 100: keep this response's headers AND body --
                     # the CSP nonce-leak exploit (sync _try_csp_nonce
                     # parity) runs on the marker-reflection response.  The
@@ -857,12 +861,69 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
                            else params.get(param)) or ""
             enc0 = (pre_mod.detect_structure(orig_value0)
                     if orig_value0 else "none")
+            found = False
             if enc0 != "none":
                 async for f in self._try_pre_encoded_async(
                         session, url, method, param, params, data, is_body,
                         orig_value0, enc0, "html_element", marker):
+                    found = True
                     yield f
-                return
+            if not found:
+                # Phase 263/264 (sync parity): an endpoint can unconditionally
+                # decode a Base64 container while the ORIGINAL value ("a") is
+                # too short to look like one (realworld-encoding-level4).
+                # Probe with base64(marker) / double-base64; if the decoded
+                # marker reflects, run the encoded-reflection fallback on the
+                # observed context.
+                _bm = base64.b64encode(
+                    marker.encode("utf-8")).decode("ascii")
+                _bm2 = base64.b64encode(
+                    _bm.encode("utf-8")).decode("ascii")
+                for _candidate in (_bm, _bm2):
+                    _btext, _ = await self._fallback_probe(
+                        session, url, method, param, params, data, is_body,
+                        _candidate)
+                    if _btext and marker in _btext:
+                        _bsel = await asyncio.to_thread(
+                            ctx.analyze_all, _btext, marker)
+                        _bctx = _bsel.get("context") or "html_element"
+                        if _bctx in _ENCODED_REFLECTION_CONTEXTS:
+                            _bf = await self._fallback_encoded_reflection(
+                                session, url, method, param, params, data,
+                                is_body, _bctx)
+                            if _bf is not None:
+                                found = True
+                                yield _bf
+                        break
+            if not found:
+                # Phase 267 (sync parity): an encoder that entity-encodes the
+                # FIRST N characters hides a short marker completely
+                # (encodingedge-level4).  Push the marker out of the window
+                # with a 10-digit prefix and fire the prefixed payload if the
+                # marker reflects raw past the window.
+                _pftext, _ = await self._fallback_probe(
+                    session, url, method, param, params, data, is_body,
+                    "0000000000" + marker)
+                if _pftext and marker in _pftext:
+                    _pfsel = await asyncio.to_thread(
+                        ctx.analyze_all, _pftext, marker)
+                    _pfctx = _pfsel.get("context") or "html_element"
+                    if _pfctx in _ENCODED_REFLECTION_CONTEXTS:
+                        _pff = await self._fallback_prefix_window(
+                            session, url, method, param, params, data,
+                            is_body, _pfctx)
+                        if _pff is not None:
+                            found = True
+                            yield _pff
+            if not found:
+                # Phase 268 (sync parity): ASCII-letter stripping before a
+                # bare <script> echo never reflects the alphanumeric marker;
+                # probe with digits then send letter-free JSFuck.
+                _jsf = await self._fallback_letter_stripped_js(
+                    session, url, method, param, params, data, is_body)
+                if _jsf is not None:
+                    yield _jsf
+            return
 
         # Classify context (CPU-bound) -- run in thread.
         # `ctx.classify` never existed: this call raised AttributeError on every
@@ -937,28 +998,47 @@ class AsyncScanner(AsyncHeadlessVerifyMixin, AsyncDetectionLayersMixin,
         # _probe_hpp).  csp_hdr is computed here because two of them read it.
         csp_hdr = ""
         try:
-            csp_hdr = probe_headers.get("Content-Security-Policy") or ""
+            csp_hdr = (probe_headers.get("Content-Security-Policy")
+                       or probe_headers.get("content-security-policy") or "")
         except Exception:
             csp_hdr = ""
         # Phase 132: also gated on ``not param_confirmed`` -- sync's nonce
         # step (scanner.py:656) carries the same guard, and the block is
         # only reached on an unconfirmed param anyway.
+        tail_confirmed = False
         if not param_confirmed and csp_hdr:
             async for _f in self._probe_csp_nonce(
                     session, url, method, param, params, data, is_body,
                     marker, context, csp_hdr, probe_text, text,
                     resp_headers):
+                tail_confirmed = True
                 yield _f
             async for _f in self._probe_csp_gadget(
                     session, url, method, param, params, data, is_body,
                     context, csp_hdr):
+                tail_confirmed = True
                 yield _f
 
-        if self.waf_name and not param_confirmed:
+        if self.waf_name and not param_confirmed and not tail_confirmed:
             async for _f in self._probe_hpp(
                     session, url, method, param, params, data, is_body,
                     context, cands):
+                tail_confirmed = True
                 yield _f
+
+        # Phase 275: sync parity for the Phase 262-268 L1 fallback family
+        # (quote-free JS, encoded-reflection decoders, unterminated tag,
+        # event attrs, CSP external script, filter-shape bypasses, HPP
+        # first-wins).  Only runs while nothing has confirmed the param.
+        if not param_confirmed and not tail_confirmed:
+            async for _f in self._run_l1_fallbacks_async(
+                    session, url, method, param, params, data, is_body,
+                    context, marker, marker_escaped, probe_text,
+                    probe_headers, False, cands):
+                tail_confirmed = True
+                yield _f
+        if tail_confirmed:
+            param_confirmed = True
 
 
         # Phase 132: L7 parameter layers (mutation / DOM clobber / template

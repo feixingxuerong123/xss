@@ -674,6 +674,53 @@ _SANDBOX_EXEMPT_CONTEXTS = frozenset({
 })
 
 
+def _js_code_state_at(text: str, pos: int) -> str:
+    """Return the JS lexical state immediately before ``pos``.
+
+    ``"code"`` means a danger call there is executable.  A quoted string,
+    template literal, line comment or block comment means the matched
+    ``alert('token')`` text is inert data, not a call (Phase 275: a JSONP
+    endpoint echoing a payload inside ``var x = "...";`` must not confirm).
+    The scan is single-pass and bounded to ``pos`` -- good enough for the
+    short JS/JSONP bodies this gate handles, and deliberately conservative
+    (unterminated strings/comments return their non-code state).
+    """
+    n = len(text)
+    state = "code"
+    i = 0
+    limit = min(pos, n)
+    while i < limit:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if state == "code":
+            if ch in "'\"`":
+                state = ch
+            elif ch == "/" and nxt == "/":
+                state = "line_comment"
+                i += 2
+                continue
+            elif ch == "/" and nxt == "*":
+                state = "block_comment"
+                i += 2
+                continue
+        elif state in ("'", '"', "`"):
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == state:
+                state = "code"
+        elif state == "line_comment":
+            if ch in "\r\n":
+                state = "code"
+        elif state == "block_comment":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 2
+                continue
+        i += 1
+    return state
+
+
 def verify_semantic(response_text: str, token: str,
                     response_headers: dict | None = None,
                     response_url: str | None = None) -> dict:
@@ -843,14 +890,20 @@ def _verify_semantic_impl(response_text: str, token: str,
     except Exception:
         _ct = ""
     if "javascript" in _ct or "ecmascript" in _ct:
-        if re.search(
-                # Phase 267 follow-up: JSONP wrappers put the callback in an
-                # expression (``/**/ typeof CALLBACK === 'function' && ...``),
-                # so do not anchor at line start.  The lookbehind still
-                # rejects HTML markup (``<script>alert(...)``) and matches
-                # embedded in quoted string literals.
-                r"(?<![\"'`\\>])\b(?:alert|prompt|confirm)\s*[\(\`]\s*['\"\`]?"
-                + re.escape(token), response_text):
+        _js_call = re.compile(
+            # Phase 267 follow-up: JSONP wrappers put the callback in an
+            # expression (``/**/ typeof CALLBACK === 'function' && ...``),
+            # so do not anchor at line start.  The lookbehind still rejects
+            # HTML markup (``<script>alert(...)``).
+            r"(?<![\"'`\\>])\b(?:alert|prompt|confirm)\s*[\(\`]\s*['\"\`]?"
+            + re.escape(token))
+        for _m in _js_call.finditer(response_text):
+            # Phase 275: reject danger calls that live inside a JS string /
+            # template literal / comment -- a JSONP page that echoes a
+            # payload in ``var x = "...";`` or ``/* ... */`` is inert even
+            # though the text matches ``alert('token')``.
+            if _js_code_state_at(response_text, _m.start()) != "code":
+                continue
             return {"confirmed": True, "context": "js_response",
                     "detail": "token passed to a danger call in a JavaScript "
                               "(JSONP) response body"}
