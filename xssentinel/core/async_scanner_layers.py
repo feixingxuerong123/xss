@@ -1544,6 +1544,7 @@ class AsyncDetectionLayersMixin:
         # ``not confirmed`` and reaches _run_advanced_layers unconditionally),
         # so this mirrors that: flag + break, later stages gated on the flag.
         param_confirmed = False
+        sent_variants = set()
         for payload in cands:
             if param_confirmed:
                 break
@@ -1566,6 +1567,9 @@ class AsyncDetectionLayersMixin:
                 pass
 
             for tchain, variant in variants:
+                if variant in sent_variants:
+                    continue
+                sent_variants.add(variant)
                 send_params, send_data = self._probe_kv(
                     params, data, param, variant, is_body)
                 try:

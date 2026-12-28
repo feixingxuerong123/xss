@@ -111,7 +111,10 @@
   `verifier.py` 新增 `_js_code_state_at()`，JS/JSONP MIME 仅确认 code 状态下的
   danger call，字符串字面量内的 `alert('token')` 不再误报 `js_response`；
   ⑤ 新增 `tests/test_phase275_async_l1_fallbacks.py`（44 例，含正/安全对照与
-  非 UTF-8 裸响应 fixture）；新增全量双引擎证据
+  非 UTF-8 裸响应 fixture）；`async_scanner_layers.py` 的 `_fire_probe_variants`
+  对完全相同的 variant 跨候选去重（消除重复 polyglot 请求，escaped 预算 15≤16），
+  `test_async_phase196_hpp_body_parity.py` 桩按 aiohttp 语义对 dict body 做
+  `urlencode`；新增全量双引擎证据
   `benchmark/results/benchmark_20261228_phase275_full_async.json` /
   `benchmark_20261228_phase275_full_sync.json`，双引擎 full strict gate 均
   FP0/FN0/ERROR0，parity 3 shard 全绿。

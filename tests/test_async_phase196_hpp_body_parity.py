@@ -27,7 +27,7 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
-from urllib.parse import parse_qsl, unquote
+from urllib.parse import parse_qsl, unquote, urlencode
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -67,7 +67,14 @@ class _BodyHppSession:
                 proxy=None, **kw):
         self.query.append(params)
         self.headers.append(dict(headers or {}))
-        body = data if isinstance(data, str) else ""
+        if isinstance(data, dict):
+            # aiohttp form-encodes a plain dict body; mirror that on the stub
+            # so normal probes and the raw duplicated HPP body look the same.
+            body = urlencode(data)
+        elif isinstance(data, str):
+            body = data
+        else:
+            body = ""
         if body:
             self.bodies.append(body)
         pairs = parse_qsl(body, keep_blank_values=True)

@@ -4629,6 +4629,7 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - `xsssentinel/core/async_scanner_common.py`：新增 `_read_text(resp)`（优先 `resp.text(errors="replace")`，兼容测试替身无参 `text()` 回退），`async_scanner.py` 的 `_probe_param` 与 `async_scanner_fallbacks.py` 的 `_fallback_send` 改用该函数。修复真实 XSSMaze `decode-level1` / `realworld-encoding-level4` 对非 Base64 探针返回非 UTF-8 字节时 aiohttp strict `.text()` 抛 `UnicodeDecodeError`、被 `except Exception: return` 静默吞掉导致整个参数探针放弃的缺陷。
 - `xsssentinel/cli_runner.py`：单目标/批量 async 扫描在剥离 query 前用 `parse_qsl(..., keep_blank_values=True)` 保存入口重复参数对，存入 `asc._entry_url_pairs` 供 HPP first-wins 回退；批量 `targets` 扩为 5 元组并同步末段解包（修复 `test_scan_orchestration.py` 暴露的批量结果 shim 构建 `ValueError`）。
 - `xsssentinel/core/verifier.py`：新增 `_js_code_state_at(text, pos)` 单遍扫描单/双引号、模板字符串、`//` 与 `/* */` 注释；JS/JSONP MIME 分支用 `finditer` 仅确认处于 code 状态的 danger call，字符串字面量内的 `alert('token')` 不再误报为 `js_response`（保留 `/callback/level1/` 的块注释后 `alert\`tok\`//` 正常确认）。
+- `xsssentinel/core/async_scanner_layers.py`：`_fire_probe_variants` 跨候选去重完全相同的 `variant`（此前每个候选都追加/重发同一 polyglot，在 escaped 端点重复 2 次），既减少无效请求又让 Phase 275 回退加入后 escaped 预算保持 15 ≤ 16；`tests/test_async_phase196_hpp_body_parity.py` 的 `_BodyHppSession` 桩按 aiohttp 语义把 dict body 做 `urlencode`（此前只接受 str，async 对未反射 marker 正确提前返回后 HPP 探针到不了）。
 - 新增 `tests/test_phase275_async_l1_fallbacks.py`（44 例，51.87s）：18 组正/安全对照（含 10 位前缀窗口、Unicode/实体/Base64/双 Base64/triple-URL、过滤绕过、CSP 外链、非 UTF-8 裸响应解码等）、JSONP 过滤正例/安全对照、HPP first-wins 正/安全对照、JSFuck 无字母断言、nonce `'self'` external_script 断言、以及模拟真实 `decode-level1` 非 UTF-8 裸响应的 `/decode-binary/level1/` 正/安全对照。
 - `CHANGELOG.md` 的 `[Unreleased]` 增加 Phase 275 条目。
 
@@ -4638,6 +4639,7 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - `tests/test_phase275_async_l1_fallbacks.py`：44 passed in 51.87s。
 - 定向回归：`test_phase274 + test_phase265 + test_phase259 + test_engine_parity_gate` 42 passed（另 1 例 `test_scan_orchestration` 暴露批量 5 元组解包遗漏，修复后 `test_scan_orchestration.py` 7 passed）。
 - 旧链路回归：`test_phase262/263/264/266/267/268 + test_async_pipeline + test_async_param_stage_parity` → 96 passed in 96.49s。
+- CI 红灯收口回归：`test_phase275 + test_async_budget + test_async_escaped_convergence + test_async_phase196_hpp_body_parity + test_phase193 + test_phase274 + test_profile_convergence + test_async_param_stage_parity + test_async_pipeline` → 129 passed in 153.57s（修复 escaped 预算 17→15 与 body HPP 桩）。
 - Full strict gate（async，串行默认 concurrency=1）：`FP0 FN0 ERROR0 over 183 scored cases (10 SKIP)`（TP108/TN75；证据 `benchmark/results/benchmark_20261228_phase275_full_async.json`）。
 - Full strict gate（sync，串行默认 concurrency=1）：`FP0 FN0 ERROR0 over 193 scored cases (0 SKIP)`（TP113/TN80；证据 `benchmark/results/benchmark_20261228_phase275_full_sync.json`）。
 - Full parity 3 shard 本地全绿（`XSSENTINEL_PARITY_FULL=1`，`XSSENTINEL_PARITY_SHARDS=3`，每 shard 6 passed）：shard0 280.95s、shard1 264.61s、shard2 295.11s。
