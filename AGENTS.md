@@ -4643,3 +4643,20 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - Full strict gate（async，串行默认 concurrency=1）：`FP0 FN0 ERROR0 over 183 scored cases (10 SKIP)`（TP108/TN75；证据 `benchmark/results/benchmark_20261228_phase275_full_async.json`）。
 - Full strict gate（sync，串行默认 concurrency=1）：`FP0 FN0 ERROR0 over 193 scored cases (0 SKIP)`（TP113/TN80；证据 `benchmark/results/benchmark_20261228_phase275_full_sync.json`）。
 - Full parity 3 shard 本地全绿（`XSSENTINEL_PARITY_FULL=1`，`XSSENTINEL_PARITY_SHARDS=3`，每 shard 6 passed）：shard0 280.95s、shard1 264.61s、shard2 295.11s。
+
+## Phase 276 — GitHub 展示面优化（README / 英文入口 / 视觉素材）（2026-12-28）
+
+**目标**：在 Phase 269 首屏门面基础上继续提升 GitHub 仓库页的可读性与可信度：让访客在首屏快速看到实测指标、核心差异与选型边界，补齐英文入口，并修正视觉素材中过期的版本号。
+
+**改动**：
+- `README.md`：加入顶部「简体中文 · English」切换；徽章行新增 XSSMaze 实测徽章（链接到 Phase 268 JSON）；新增「一眼看重点」四格指标表（1016/1016 TP、控制例 0 FP、6 层流水线、8 种报告格式）；「核心能力」由 7 条长列表改为 8 行能力矩阵；Mermaid 架构图增加 `classDef` 分层配色；安装区增加可选扩展表（async / ast / api / headless）；「实测成绩」新增 Phase 275 双引擎全量 strict gate 行（sync 193 scored、async 183 scored + 10 SKIP，均 FP0/FN0/ERROR0，链到两份证据 JSON），并新增「适用边界」选型表（含 Python 速度与 nuclei 模板生态的诚实边界）；项目结构与文档导航保持，文档导航补 `README_EN.md`。保留 `64` 例 push 切片表述，`tests/test_quick_gate_slice.py` 门禁不变。
+- `README_EN.md`：新增英文主页，结构对齐中文版（At a glance / Demo / Capabilities / Architecture / Installation / Quick start / Benchmarks / Inputs & reports / Documentation），并注明详细文档当前以中文维护。
+- `docs/assets/banner.svg`：右侧版本文字 `v1.1.0 · MIT` → `v1.2.0 · MIT`。
+- `docs/assets/social-preview.png`：按现有视觉风格重新生成 1280×640 社交预览（v1.2.0 · MIT，底部补 `XSSMaze v0.3.0 · server reach: 1016/1016 TP · 0 FP · 0 FN`）。
+- `CHANGELOG.md` 的 `[Unreleased]` 增加 Phase 276 条目。无功能代码变更。
+
+**验证**：
+- README / README_EN 相对链接与图片路径自检：各 46 / 45 条，0 断链。
+- `python -m pytest tests/test_quick_gate_slice.py -q` → 6 passed。
+- Shields XSSMaze 徽章 URL 实测 HTTP 200（返回合法 SVG）。
+- `git diff --check` 无空白错误；`ruff check .` 全绿。

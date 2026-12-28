@@ -77,6 +77,6 @@
     <text x="781" y="221" text-anchor="middle">SARIF / JSON / HTML</text>
   </g>
 
-  <text x="1214" y="60" text-anchor="end" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="18" fill="#94a3b8">v1.1.0 · MIT</text>
+  <text x="1214" y="60" text-anchor="end" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="18" fill="#94a3b8">v1.2.0 · MIT</text>
   <rect x="1" y="1" width="1278" height="298" rx="22" fill="none" stroke="#94a3b8" stroke-opacity="0.16" stroke-width="2"/>
 </svg>

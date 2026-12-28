@@ -119,6 +119,17 @@
   `benchmark_20261228_phase275_full_sync.json`，双引擎 full strict gate 均
   FP0/FN0/ERROR0，parity 3 shard 全绿。
 
+- **Phase 276 GitHub 展示面优化（README / 英文入口 / 视觉素材）**:① 根
+  `README.md` 重排首屏：新增中英文切换入口、XSSMaze 实测徽章、四格「一眼看重点」
+  指标表、能力说明改为 8 行能力矩阵、Mermaid 架构图加分层配色、安装区补可选扩展
+  表、实测成绩表新增 Phase 275 双引擎全量 strict gate 行（sync 193 scored /
+  async 183 scored + 10 SKIP，均 FP0/FN0/ERROR0）与「适用边界」选型表；保留
+  `64` 例 push 切片表述与所有原始证据链接；② 新增 `README_EN.md` 英文主页，
+  与中文首屏结构对齐并注明详细文档以中文维护；③ `docs/assets/banner.svg` 与
+  重新生成的 `docs/assets/social-preview.png`（1280×640）把过期版本号 `v1.1.0`
+  更新为 `v1.2.0`，社交预览补充 XSSMaze 1016/1016 TP · 0 FP · 0 FN 实测行。
+  无功能代码变更。
+
 ### Changed
 
 ## [1.2.0] - 2026-12-26
