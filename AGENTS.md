@@ -4660,3 +4660,20 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - `python -m pytest tests/test_quick_gate_slice.py -q` → 6 passed。
 - Shields XSSMaze 徽章 URL 实测 HTTP 200（返回合法 SVG）。
 - `git diff --check` 无空白错误；`ruff check .` 全绿。
+
+## Phase 277 — 全功能可用性验证与 3 个真实缺陷修复（2026-12-29）
+
+**目标**：响应用户「验证是否所有功能都是正常可以使用运行的」，对内置自测、CLI 扫描/格式/输入/输出、async、headless、PoC、verify-fix/diff、batch/HAR/OpenAPI/sitemap、sandbox、MCP、REST API（stdlib 与 Flask）做真实黑盒验证，并修复暴露的缺陷。
+
+**改动**：
+- `xsssentinel/core/code_context.py`：`code_projection` 新增 `keep_svelte_raw_html` 参数与 `_project_text()`；默认仍清空文本节点，启用时只保留 `{@html ...}` 指令并保持偏移/idempotent。
+- `xsssentinel/core/layers/client_layers.py`：`_scan_framework` 在首次投影后检测 `svelte` 标记，命中才以 `keep_svelte_raw_html=True` 重新投影，修复 Svelte `{@html $store}` 漏报且不把文档页 `<code>` 示例误报为代码。
+- `xsssentinel/api/server.py`：`_handle_metrics` 由错误的 `Response(200, headers, bytes)` 改为 `Response.text(200, text, content_type=...)`，修复 `GET /api/v1/metrics` 恒 500；Flask `_wrap` 对 `_handle_health/_handle_info/_handle_metrics` 豁免 `X-API-Key`，与 stdlib 一致，其余路由仍鉴权。
+- `tests/test_phase252_prose_is_not_code.py`：新增 `CODE_SVELTE` 正例与 Svelte 文档页/无标记负例。
+- `tests/test_p27_api.py`：新增 `TestMetricsEndpoint` 与 `test_flask_frontend_matches_stdlib_on_metrics_and_api_key`。
+- `CHANGELOG.md` 的 `[Unreleased]` 增加 Phase 277 条目。
+
+**验证**：
+- `tests/run_self_test.py`：92 PASS / 0 FAIL（修复前 90 PASS / 2 FAIL）。
+- 真实黑盒 smoke 23/23 通过：8 种格式（nuclei 为 3 个 YAML 模板目录）、async、headless（5 findings）、poc-dir、verify-fix、diff、batch-stdin、batch、HAR、OpenAPI、sitemap、sandbox、sandbox-hosts、MCP（initialize/tools/list/scan/profile）、REST stdlib、REST Flask。
+- 定向回归 `test_phase252_prose_is_not_code.py + test_p30_framework.py + test_p27_api.py + test_phase196_api_gate.py`：157 passed；`ruff check` 修改文件全绿。

@@ -431,6 +431,45 @@ class TestInfoEndpoint:
         assert len(data["detection_layers"]) > 10
 
 
+class TestMetricsEndpoint:
+    def test_returns_prometheus_text_exposition(self, api_server):
+        """Regression: Response(status, body, headers) positional order was
+        swapped here, so every GET /api/v1/metrics returned HTTP 500."""
+        client = _HttpClient(api_server.base_url)
+        status, body, headers = client.request("GET", "/api/v1/metrics")
+        assert status == 200, body
+        assert "xssentinel_scans_total" in body
+        assert "# TYPE xssentinel_scans_total counter" in body
+        ctype = next((v for k, v in headers.items()
+                      if k.lower() == "content-type"), "")
+        assert ctype.startswith("text/plain")
+        assert "version=0.0.4" in ctype
+
+
+def test_flask_frontend_matches_stdlib_on_metrics_and_api_key():
+    """Phase 277: the Flask wrapper gated /metrics (and /health, /info)
+    behind X-API-Key while the stdlib server left them open, so
+    ``--use-flask`` broke Prometheus scrapers that worked on the default
+    front-end."""
+    pytest.importorskip("flask")
+    pytest.importorskip("werkzeug")
+    from werkzeug.test import Client
+    from xssentinel.api.server import FlaskServer
+    srv = FlaskServer(api_key="secret")
+    client = Client(srv.app)
+    host = {"Host": "127.0.0.1:8000"}
+    metrics = client.get("/api/v1/metrics", headers=host)
+    assert metrics.status_code == 200, metrics.data[:200]
+    assert b"xssentinel_scans_total" in metrics.data
+    health = client.get("/api/v1/health", headers=host)
+    assert health.status_code == 200
+    scans = client.get("/api/v1/scans", headers=host)
+    assert scans.status_code == 401
+    authed = client.get("/api/v1/scans",
+                        headers={**host, "X-API-Key": "secret"})
+    assert authed.status_code == 200
+
+
 class TestScansEndpoint:
     def test_create_scan_rejects_missing_url(self, api_server):
         client = _HttpClient(api_server.base_url)

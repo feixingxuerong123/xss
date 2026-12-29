@@ -130,6 +130,19 @@
   更新为 `v1.2.0`，社交预览补充 XSSMaze 1016/1016 TP · 0 FP · 0 FN 实测行。
   无功能代码变更。
 
+- **Phase 277 全功能可用性验证与 3 个真实缺陷修复**:① `code_context.code_projection`
+  此前把 Svelte 文本节点里的 `{@html ...}` 当普通正文清空，导致
+  `/fw-svelte-store` 与 L8 Svelte 用例漏报；新增 `keep_svelte_raw_html` 选项，
+  仅在 `framework_xss.detect_framework` 已确认 Svelte 标记时保留文本节点里的
+  `{@html ...}` 指令，文档页 `<code>` 示例仍保持静默；② REST API
+  `GET /api/v1/metrics` 的 `Response(...)` 调用把 body/headers 位置参数写反，
+  所有请求必然 500，改为 `Response.text(...)` 并补 `TestMetricsEndpoint`；
+  ③ `--use-flask` 包装层对 `/health`、`/info`、`/metrics` 也强制 `X-API-Key`，
+  与默认 stdlib 服务及 metrics 注释约定不一致，改为与 stdlib 相同的三端点免
+  鉴权，其余路由仍需 key，并补 Flask/stdlib 对照测试。新增
+  `tests/test_phase252_prose_is_not_code.py` 的 Svelte 正/负例与
+  `tests/test_p27_api.py` 的 metrics/Flask 回归测试。
+
 ### Changed
 
 ## [1.2.0] - 2026-12-26

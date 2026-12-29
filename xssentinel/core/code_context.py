@@ -26,6 +26,29 @@ import re
 # ``script``/``style`` are the inverse and are kept verbatim.
 _TEXT_ONLY = {"textarea", "title", "xmp", "noscript", "template", "plaintext"}
 
+# Svelte's raw-HTML sink is template syntax in a TEXT node:
+# ``<div>{@html $store}</div>``.  It is not an attribute and not inside a
+# <script>, so the ordinary-text rule below would blank it and make the
+# framework layer blind to every raw Svelte template.  The framework layer
+# opts in to keeping the directive only after it has positively detected
+# Svelte markup on the page, so a docs page that merely shows the syntax in
+# a <code> block stays silent.
+_SVELTE_RAW_HTML = re.compile(r"\{@html\b[^}]*\}", re.IGNORECASE)
+
+
+def _project_text(chunk: str, keep_svelte_raw_html: bool = False) -> str:
+    """Blank ordinary text, optionally keeping Svelte ``{@html ...}`` syntax."""
+    if not keep_svelte_raw_html or "{@html" not in chunk.lower():
+        return re.sub(r"\S", " ", chunk)
+    out: list[str] = []
+    pos = 0
+    for m in _SVELTE_RAW_HTML.finditer(chunk):
+        out.append(re.sub(r"\S", " ", chunk[pos:m.start()]))
+        out.append(m.group(0))
+        pos = m.end()
+    out.append(re.sub(r"\S", " ", chunk[pos:]))
+    return "".join(out)
+
 
 def _tag_end(html: str, start: int) -> int:
     """Index just past the tag beginning at ``start``, quote-aware.
@@ -59,7 +82,7 @@ def _name_of(tag: str) -> str:
     return m.group(1).lower() if m else ""
 
 
-def code_projection(html: str) -> str:
+def code_projection(html: str, keep_svelte_raw_html: bool = False) -> str:
     """Return ``html`` with non-code text blanked to equal-length spaces."""
     if not html:
         return html
@@ -108,6 +131,7 @@ def code_projection(html: str) -> str:
         else:
             # Markup whitespace matters to some patterns; blank only non-space
             # characters so indentation and line structure are untouched.
-            out.append(re.sub(r"\S", " ", chunk))
+            # Svelte ``{@html ...}`` is executable template syntax in text.
+            out.append(_project_text(chunk, keep_svelte_raw_html))
         i = nxt
     return "".join(out)

@@ -73,6 +73,9 @@ CATALOG_PROSE = ("<html><body><ul>"
 CODE_REACT = "<html><body><script>var x = {dangerouslySetInnerHTML: {__html: u}};</script></body></html>"
 CODE_VUE = '<html><body><div id="app"><span v-html="msg"></span></div></body></html>'
 CODE_WS = "<html><body><script>var s = new WebSocket('wss://x'); s.onmessage = function(e){document.body.innerHTML = e.data};</script></body></html>"
+CODE_SVELTE = '<html><body><div class="svelte-1abc23">{@html $store}</div></body></html>'
+PROSE_SVELTE = ("<html><body><p>svelte/internal docs: a template may contain "
+                "<code>{@html value}</code></p></body></html>")
 
 
 class _StubCoverage:
@@ -132,6 +135,16 @@ def test_real_code_contexts_are_still_detected():
     assert _run_framework(CODE_REACT), "React's dangerouslySetInnerHTML lives in JS -- must still fire"
     assert _run_framework(CODE_VUE), "v-html as an ATTRIBUTE is code context -- must still fire"
     assert _run_websocket(CODE_WS), "an onmessage handler feeding innerHTML must still fire"
+    assert _run_framework(CODE_SVELTE), (
+        "Svelte {@html $store} in a text node is template syntax -- must still fire")
+
+
+def test_svelte_text_sink_does_not_resurrect_prose_false_positives():
+    assert _run_framework(PROSE_SVELTE) == [], (
+        "a docs page mentioning svelte/internal and showing {@html} in <code> "
+        "text is prose, not a Svelte template")
+    svelte_only = '<html><body><p>{@html value}</p></body></html>'
+    assert _run_framework(svelte_only) == [], "no Svelte markup means no Svelte finding"
 
 
 def test_projection_used_at_the_layer_boundary_not_inside_the_matcher():

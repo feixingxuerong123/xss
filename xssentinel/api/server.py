@@ -501,11 +501,9 @@ def _handle_metrics(ctx, m, body, query) -> Response:
     """
     from .metrics import get_registry
     text = get_registry().render()
-    return Response(
-        200,
-        {"Content-Type": "text/plain; version=0.0.4; charset=utf-8"},
-        text.encode("utf-8"),
-    )
+    return Response.text(
+        200, text,
+        content_type="text/plain; version=0.0.4; charset=utf-8")
 
 
 def _handle_create_scan(ctx, m, body, query) -> Response:
@@ -1239,7 +1237,12 @@ class FlaskServer:
         from flask import request, jsonify, Response as FResp
         def _view(**kwargs):
             ctx = RequestCtx(self, dict(request.headers))  # type: ignore[arg-type]
-            if not ctx.api_key_valid:
+            # Match StdlibServer: health/info and the Prometheus metrics
+            # endpoint are intentionally reachable without an API key (the
+            # metrics handler documents this; liveness probes cannot send
+            # custom headers either).  Every other route still requires it.
+            if (handler not in (_handle_health, _handle_info, _handle_metrics)
+                    and not ctx.api_key_valid):
                 return jsonify({"error": "unauthorized"}), 401
             body = request.get_json(silent=True) if request.method in (
                 "POST", "PUT", "PATCH") else None

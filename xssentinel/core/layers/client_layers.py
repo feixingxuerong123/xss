@@ -217,7 +217,13 @@ def _scan_framework(scanner, url: str, html: str,
         # `v-html` inside <span> text, which this layer matched as if the page
         # were written in those frameworks.  Script documents are whole-file
         # code, so they keep being scanned as-is.
+        raw_html = html
         html = code_projection(html)
+        # Svelte writes its raw-HTML sink in a text node ({@html $store});
+        # re-project with those directives kept once Svelte markup is
+        # positively detected in tags/scripts, so prose stays blanked.
+        if "svelte" in fw_mod.detect_framework(html) and "{@html" in raw_html.lower():
+            html = code_projection(raw_html, keep_svelte_raw_html=True)
     try:
         result = fw_mod.analyze_page(html)
         if not result["vulnerable_count"]:
