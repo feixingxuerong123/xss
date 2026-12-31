@@ -18,15 +18,15 @@ name: CI
 #      - Range #4 React/Vue, Range #5 Lit, Range #6 DOMPurify (both engines)
 #      Runs in parallel with `tests`; the old single job serialised 50+ minutes
 #      of pytest ahead of all four browser ranges and hit its 60-minute ceiling.
-#   3. benchmark-full (nightly + workflow_dispatch)
+#   3. benchmark-full (nightly + workflow_dispatch + v* release tags)
 #      - full 193-case matrix on both engines, --strict-gate (FP0/FN0/ERROR0)
-#   4. nightly-gate (nightly + workflow_dispatch)
+#   4. nightly-gate (nightly + workflow_dispatch + v* release tags)
 #      - FULL file-by-file gate (tests/run_all_batched.py, whatever
 #        test_*.py files exist at run time, per-file timeout + one retry)
 #      - auth sink / stored E2E / live DOM opt-in gates enabled; the full
 #        sync/async parity matrix is excluded here and owned by parity-full
 #        (Phase 273: it exceeded 1800s twice on a 2-vCPU runner)
-#   5. parity-full (nightly + workflow_dispatch)
+#   5. parity-full (nightly + workflow_dispatch + v* release tags)
 #      - full sync/async parity matrix in 3 shards (XSSENTINEL_PARITY_SHARDS=3)
 #      - one shard per matrix job; each shard stays well under 30 minutes
 #   6. windows-smoke (push / pull_request / workflow_dispatch)
@@ -42,6 +42,10 @@ name: CI
 #      - pinned nuclei binary (v3.11.1, SHA-256 verified) + the three live
 #        replay-fidelity tests (header / cookie / path templates), so the
 #        exporter cannot silently regress into templates that do not fire.
+#  10. release-gate (v* release tag only)
+#      - waits for all jobs above to pass, including the full benchmark,
+#        full parity matrix and nightly file-by-file gate; create the GitHub
+#        Release only after this single check is green.
 #
 # Async/asyncio.run tests self-skip via tests/conftest.py when the runner's
 # loopback socketpair is throttled.
@@ -49,6 +53,7 @@ name: CI
 on:
   push:
     branches: [main, master]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
   schedule:
@@ -214,8 +219,8 @@ jobs:
           if-no-files-found: ignore
 
   benchmark-full:
-    # Full 193-case drill on demand (slower, ~15-45 min of pure scanning).
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    # Full 193-case drill on demand + every v* release tag (~15-45 min).
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -250,8 +255,8 @@ jobs:
     # nightly-gate and timed out twice at 1800s on a 2-vCPU runner (60 min
     # burned, nightly red).  Now a dedicated 3-shard matrix: each shard
     # gets its own runner and stays comfortably inside the job timeout.
-    # Runs schedule/dispatch like benchmark-full (not every push).
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # Runs schedule/dispatch and v* release tags (not every push).
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     name: parity-full (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -282,7 +287,7 @@ jobs:
     # process killed by the job ceiling.  Auth/stored/DOM opt-in gates are
     # enabled; the full parity matrix is excluded and runs in parity-full
     # (Phase 273) so one slow file cannot burn the whole nightly budget.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -445,3 +450,23 @@ jobs:
           PY
       - name: Live replay fidelity tests
         run: pytest tests/test_nuclei_replay_live.py -q --timeout=180 -rs
+
+  release-gate:
+    # Single release check for v* tags: every fast gate plus the full
+    # benchmark, full 3-shard parity matrix and nightly file-by-file gate
+    # must finish green before a GitHub Release is cut.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - tests
+      - acceptance
+      - windows-smoke
+      - windows-dom-smoke
+      - python-matrix
+      - nuclei-replay
+      - benchmark-full
+      - parity-full
+      - nightly-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: All release gates succeeded
+        run: echo "Full release gate passed for ${GITHUB_REF_NAME}"

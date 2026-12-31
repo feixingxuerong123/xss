@@ -4690,3 +4690,16 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 **验证**：
 - `tests/test_phase278_fuzz_budget.py` 6 passed；连同 `test_fuzzer.py`、`test_async_budget.py`、`test_async_budget_propagation.py`、`test_cli_contract.py`、`test_packaging_hygiene.py` 共 51 passed；`ruff check .` 全绿。
 - 本地靶场黑盒复现：`-u http://127.0.0.1:8899/echo?q=hello --fuzz --scan-policy quick --max-requests 200 -f json` 修复前 0 findings、0 主扫描请求；修复后输出预算提示（capping triage at 14 params，reserving ~100），主扫描产出 3 findings（reflected / path_xss / error_page_xss），总请求 171（98 triage + 73 scan）未超预算。
+
+## Phase 279 — 发版前全量复跑机制（`v*` 标签门禁）（2027-01-01）
+
+**目标**：补齐「发版前全量 benchmark 和 parity 复跑」缺口：此前完整 benchmark、全量 parity 与 nightly 分批门禁只在 schedule / workflow_dispatch 运行，普通 push 和标签都不会触发，发版前容易漏跑。
+
+**改动**：
+- `.github/workflows/ci.yml`：`push` 增加 `tags: ["v*"]`；`benchmark-full`、`parity-full`、`nightly-gate` 的 `if` 均加入 `startsWith(github.ref, 'refs/tags/v')`；新增 `release-gate` job（仅 `v*` 标签触发），`needs` 全部 9 个 job（tests / acceptance / windows-smoke / windows-dom-smoke / python-matrix / nuclei-replay / benchmark-full / parity-full / nightly-gate），作为创建 GitHub Release 前的唯一汇总检查。
+- `CONTRIBUTING.md`：CI 表补充 `v*` 标签触发与 `release-gate` 行，并新增「发版前全量复跑」流程说明（推 `vX.Y.Z` 标签或 Actions 手动 `workflow_dispatch` 预跑）。
+- `tests/test_ci_release_gate.py`：4 例回归测试锁定标签触发、三个全量 job 的 tag 条件、`release-gate` 依赖集合与文档说明。
+
+**验证**：
+- `pytest tests/test_ci_release_gate.py -q` → 4 passed；`ruff check` 通过。
+- PyYAML 解析 `.github/workflows/ci.yml`：10 个 job，`release-gate.needs` 9 项，`benchmark-full.if` 包含 tag 条件。

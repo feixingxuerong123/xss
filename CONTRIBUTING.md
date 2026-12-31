@@ -101,10 +101,16 @@ python range4/runner.py --engine both    # React/Vue 真实框架 SPA 靶场(FN/
 | windows-dom-smoke | push / PR | Windows + Chromium：async DOM 确认、HTML-unsafe sink、CLI 契约 |
 | python-matrix | push / PR | Python 3.9 / 3.12 smoke（CLI 契约、打包/NoQA 卫生、核心单测） |
 | nuclei-replay | push / PR | 固定 nuclei v3.11.1（SHA-256 校验）+ 3 个 live 回放测试（header / cookie / path 模板必须真实命中本地靶场） |
-| benchmark-full | 手动 / 定时 | 完整 193 例双引擎矩阵（sync/async 均 `--strict-gate`） |
-| parity-full | 手动 / 定时 | 全量 sync/async parity 矩阵，3 个 shard 各自独立 runner（`XSSENTINEL_PARITY_SHARDS=3`，每个 45 分钟超时） |
-| nightly-gate | 每日定时 | 全量分批门禁（与本地 `run_all_batched` 同口径，`--exclude test_parity_full_matrix.py`；parity 由独立 job 负责） |
+| benchmark-full | 手动 / 定时 / `v*` 标签 | 完整 193 例双引擎矩阵（sync/async 均 `--strict-gate`） |
+| parity-full | 手动 / 定时 / `v*` 标签 | 全量 sync/async parity 矩阵，3 个 shard 各自独立 runner（`XSSENTINEL_PARITY_SHARDS=3`，每个 45 分钟超时） |
+| nightly-gate | 每日定时 / 手动 / `v*` 标签 | 全量分批门禁（与本地 `run_all_batched` 同口径，`--exclude test_parity_full_matrix.py`；parity 由独立 job 负责） |
+| release-gate | 仅 `v*` 标签 | 汇总以上 9 个 job；全绿才创建 GitHub Release |
 
 `tests`、`acceptance`、`windows-smoke`、`windows-dom-smoke`、`python-matrix`、
 `nuclei-replay` 并行；`benchmark-full`、`parity-full`、`nightly-gate` 在
-schedule / dispatch 时并行；PR 需前六项全部绿。nightly 红灯先看是否为已知环境问题。
+schedule / dispatch / `v*` 标签时并行；PR 需前六项全部绿。nightly 红灯先看是否为已知环境问题。
+
+**发版前全量复跑**：在待发版 commit 上推送 `vX.Y.Z` 标签会自动触发全部 job，
+包括完整 benchmark、全量 parity 与 nightly 分批门禁；等 `release-gate`（汇总
+全部 9 项）变绿后再创建 GitHub Release。若只是想在打标签前预跑，可在
+Actions → CI 手动 `Run workflow`（`workflow_dispatch`），三个全量 job 同样会执行。

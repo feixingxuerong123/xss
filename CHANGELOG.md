@@ -152,6 +152,15 @@
   输出警告，预检中途触发 `BudgetExhausted` 也会打印停止原因。新增
   `tests/test_phase278_fuzz_budget.py` 6 例回归测试。
 
+- **Phase 279 发版前全量复跑机制（`v*` 标签门禁）**:① `.github/workflows/ci.yml`
+  的 `push` 新增 `tags: ["v*"]`，使发版标签自动跑完整 CI；`benchmark-full`、
+  `parity-full`、`nightly-gate` 的 `if` 条件加入
+  `startsWith(github.ref, 'refs/tags/v')`；新增 `release-gate` job 仅对 `v*`
+  标签触发并 `needs` 汇总全部 9 个 job，全绿后才允许创建 GitHub Release；
+  ② `CONTRIBUTING.md` 补充 CI 触发表与「发版前全量复跑」流程（含
+  `workflow_dispatch` 预跑）；③ 新增 `tests/test_ci_release_gate.py` 4 例，
+  锁定标签触发、三个全量 job 条件、`release-gate` 依赖集合与文档说明。
+
 ### Changed
 
 ## [1.2.0] - 2026-12-26
