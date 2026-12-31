@@ -4677,3 +4677,16 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - `tests/run_self_test.py`：92 PASS / 0 FAIL（修复前 90 PASS / 2 FAIL）。
 - 真实黑盒 smoke 23/23 通过：8 种格式（nuclei 为 3 个 YAML 模板目录）、async、headless（5 findings）、poc-dir、verify-fix、diff、batch-stdin、batch、HAR、OpenAPI、sitemap、sandbox、sandbox-hosts、MCP（initialize/tools/list/scan/profile）、REST stdlib、REST Flask。
 - 定向回归 `test_phase252_prose_is_not_code.py + test_p30_framework.py + test_p27_api.py + test_phase196_api_gate.py`：157 passed；`ruff check` 修改文件全绿。
+
+## Phase 278 — `--fuzz` 请求预算防饿死主扫描（2027-01-01）
+
+**目标**：修复全功能 CLI 黑盒验证发现的交互缺陷：`--fuzz` 预检（100 候选 × 7 请求）与较小的 `--max-requests` 共用总预算时会先耗尽额度，随后主扫描 0 请求并静默报告 0 findings（退出码 0）。
+
+**改动**：
+- `xssentinel/core/budget.py`：新增 `Budget.remaining(url=None)`，返回总预算与单端点预算中的较小剩余额度；无限制时返回 `None`。
+- `xssentinel/cli_runner.py`：新增 `_fuzz_triage_budget()`，按 `1 + len(FUZZ_PROBES) = 7` 次/候选计算可承受的 fuzz 候选数，只使用剩余预算的一半，留另一半给主扫描；预检候选数被压缩时打印预算提示，额度不足时显式跳过 fuzz 并提示增大 `--max-requests`；单独捕获 `BudgetExhausted` 并打印提前停止原因，不再静默吞掉。
+- `tests/test_phase278_fuzz_budget.py`：6 例回归测试（总预算/端点预算 `remaining`、预检上限与预留、低预算跳过、单端点约束、预检后主扫描仍可消费预算）。
+
+**验证**：
+- `tests/test_phase278_fuzz_budget.py` 6 passed；连同 `test_fuzzer.py`、`test_async_budget.py`、`test_async_budget_propagation.py`、`test_cli_contract.py`、`test_packaging_hygiene.py` 共 51 passed；`ruff check .` 全绿。
+- 本地靶场黑盒复现：`-u http://127.0.0.1:8899/echo?q=hello --fuzz --scan-policy quick --max-requests 200 -f json` 修复前 0 findings、0 主扫描请求；修复后输出预算提示（capping triage at 14 params，reserving ~100），主扫描产出 3 findings（reflected / path_xss / error_page_xss），总请求 171（98 triage + 73 scan）未超预算。

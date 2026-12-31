@@ -24,6 +24,24 @@ from .core.logger import get_logger
 _log = get_logger("cli")
 
 
+def _fuzz_triage_budget(requester, url: str, requested: int = 100,
+                        per_param: int = 7) -> tuple[int, int | None, int]:
+    """Cap ``--fuzz`` candidates so triage leaves budget for the main scan.
+
+    Returns ``(max_params, remaining, reserve)``.  With no request budget
+    configured, keeps the caller's ``requested`` cap (remaining is None).
+    """
+    budget = getattr(requester, "budget", None)
+    if budget is None or not hasattr(budget, "remaining"):
+        return requested, None, 0
+    remaining = budget.remaining(url)
+    if remaining is None:
+        return requested, None, 0
+    reserve = remaining // 2
+    affordable = max(0, (remaining - reserve) // max(1, per_param))
+    return min(requested, affordable), remaining, reserve
+
+
 def load_target_urls(batch_file=None, batch_stdin=False, url=None,
                      stdin=None) -> tuple[list[str], str | None]:
     """Phase 88: resolve target URL list from --batch FILE, --batch-stdin
@@ -536,11 +554,33 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
             wl_path = getattr(args, "param_wordlist", None)
             extra = load_wordlist(wl_path) if wl_path else None
             candidates = merged_candidates(extra)
-            fuzz_results = fuzzer_mod.fuzz_endpoint(
-                requester, base_url, method=args.method,
-                params=params, data=data,
-                candidate_names=candidates,
-                max_params=100, verbose=args.verbose)
+            # Phase 278: fuzz triage sends 7 requests per candidate (one
+            # baseline + six probes).  On a bounded run those requests share
+            # the operator's request budget, so letting triage burn all of
+            # it left the main scan with 0 requests and a silent 0-finding
+            # report.  Fit triage in at most half the remaining allowance
+            # and keep the rest for the actual scan.
+            max_fuzz_params = 100
+            remaining = None
+            reserve = 0
+            max_fuzz_params, remaining, reserve = _fuzz_triage_budget(
+                requester, base_url, requested=100,
+                per_param=1 + len(fuzzer_mod.FUZZ_PROBES))
+            if remaining is not None and max_fuzz_params < 100:
+                print(f"[*] Fuzzer budget: {remaining} request(s) "
+                      f"left, capping triage at {max_fuzz_params} "
+                      f"param(s) and reserving ~{reserve} for the "
+                      f"main scan")
+            if max_fuzz_params <= 0:
+                print("[!] Fuzzer skipped: request budget too small. "
+                      "Increase --max-requests (or per-endpoint cap).")
+                fuzz_results = []
+            else:
+                fuzz_results = fuzzer_mod.fuzz_endpoint(
+                    requester, base_url, method=args.method,
+                    params=params, data=data,
+                    candidate_names=candidates,
+                    max_params=max_fuzz_params, verbose=args.verbose)
             injectable = [r for r in fuzz_results if r.get("injectable")]
             print(f"[+] Fuzzer: {len(injectable)}/{len(fuzz_results)} "
                   f"params scored injectable (>= 30 points)")
@@ -594,6 +634,9 @@ def _run_scan(args, url: str, requester, oob, progress, checkpoint,
                 print(f"[*] Fuzzer triage: {len(kept)} param(s) selected "
                       f"for deep payload testing (top-{fuzz_top_n} + "
                       f"user-supplied)")
+        except BudgetExhausted as e:
+            print(f"[!] Fuzzer stopped early: {e}. "
+                  "Increase --max-requests for full triage coverage.")
         except Exception as e:
             _log.warning("Fuzzer pre-flight error: %s", e, exc_info=args.verbose)
 

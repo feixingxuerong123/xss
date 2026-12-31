@@ -143,6 +143,15 @@
   `tests/test_phase252_prose_is_not_code.py` 的 Svelte 正/负例与
   `tests/test_p27_api.py` 的 metrics/Flask 回归测试。
 
+- **Phase 278 `--fuzz` 请求预算防饿死主扫描**:`--fuzz` 预检每个候选参数
+  发 1 次基线 + 6 次探针（共 7 次请求），此前在 `--max-requests 200` 下
+  100 个候选先耗尽共享 `Budget`，异常被 fuzzer 内部吞掉后主扫描 0 请求、
+  静默输出 0 findings 且退出码 0。`Budget.remaining()` 现可返回总预算与
+  单端点预算的较小剩余值；`cli_runner._fuzz_triage_budget()` 将预检候选
+  数限制在剩余预算的一半以内，为正式扫描预留额度，额度不足时显式跳过并
+  输出警告，预检中途触发 `BudgetExhausted` 也会打印停止原因。新增
+  `tests/test_phase278_fuzz_budget.py` 6 例回归测试。
+
 ### Changed
 
 ## [1.2.0] - 2026-12-26

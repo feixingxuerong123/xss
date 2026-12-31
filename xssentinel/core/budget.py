@@ -181,6 +181,24 @@ class Budget:
                 return True
             return False
 
+    def remaining(self, url: str | None = None) -> int | None:
+        """Return the smaller of the remaining total / endpoint allowance.
+
+        ``None`` means neither cap is configured.  Used by pre-flight
+        stages (e.g. ``--fuzz`` triage) to fit their probes inside the
+        operator's ``--max-requests`` / ``--max-requests-per-endpoint``
+        budget instead of starving the main scan.
+        """
+        with self._lock:
+            caps: list[int] = []
+            if self.max_total is not None:
+                caps.append(max(0, self.max_total - self.total))
+            if self.max_per_endpoint is not None and url:
+                key = self._endpoint_key(url)
+                used = self._per_endpoint.get(key, 0)
+                caps.append(max(0, self.max_per_endpoint - used))
+            return min(caps) if caps else None
+
     @staticmethod
     def _endpoint_key(url: str) -> str:
         try:
