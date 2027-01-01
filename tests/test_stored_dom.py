@@ -36,8 +36,10 @@ class _FakeEngine:
     def available(self):
         return True
 
-    def analyze(self, url, marker=None, dialog_token=None):
+    def analyze(self, url, marker=None, dialog_token=None,
+                baseline_only=False):
         self.calls.append((url, marker, dialog_token))
+        self.last_baseline_only = baseline_only
         return list(self._hits)
 
 
@@ -100,6 +102,7 @@ def test_hit_emits_stored_dom_and_submits_form_plus_json():
     assert proof["token"].startswith("xssv_")
     # The token submitted is the token the engine was told to expect.
     assert eng.calls and eng.calls[0][0] == "http://t/view"
+    assert eng.last_baseline_only is True
     assert proof["token"] in eng.calls[0][1]
     # Both encodings were submitted with the same token-carrying variant.
     submissions = [c for c in host.req.calls if c["method"] == "POST"]

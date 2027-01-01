@@ -4732,3 +4732,22 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - `pytest tests/test_phase281_waf_acceptance.py -q --timeout=180` → 4 passed（sync/async × 正向绕过/负向对照，19.05s）。
 - 实测列表型 WAF 绕过命中 payload：`<svg><animate onbegin=window['ale'+'rt']('xssv_...')>`；通用型 WAF 未出现误报。
 - 性能剖析基线（`benchmark/speed_profile.py` 读取 Phase 275 全量 JSON）：sync 784s / 17534 请求，async 624s / 12478 请求；多个高级家族（clobber/jsmine/sanitizer/js/mx/tt 等）呈 ~10s/例固定等待特征，列为下一轮性能定位重点。
+
+## Phase 282 — DOM 探测按源裁剪 + 存储型基线单次加载（2027-01-02）
+
+**目标**：定位并消除每例 ~10–12s 的浏览器固定开销。拆解发现不是浏览器启动慢，而是 `DynamicDomAnalyzer._probes()` 对每个可执行页面无条件跑 9 条投递通道（每条 700ms settle + 200ms 交互），即使页面内联代码完全不读取任何 DOM 源；存储型 `scan_stored_dom` 还会对已经服务端渲染 payload 的 view 页再跑全套源投递探测。
+
+**改动**：
+- `xsssentinel/core/dom_engine.py`：新增 `dom_probe_sources(html)`——存在外部 `<script src>` 或 HTML 缺失时返回 `None`（保持全量探测，不降级外部脚本/SPA 覆盖）；否则从内联 `<script>`、`on*` 属性值、`javascript:` 文本提取实际引用的源通道（location.hash/search/href/pathname、document.referrer/cookie、window.name、postMessage；泛 `location` 保守展开 4 个 location 通道）；无引用时返回空集。`_probes(url, marker, page_html=None)` 按源裁剪，`analyze(..., page_html=None, baseline_only=False)` 在无探测时直接返回不启动浏览器；`baseline_only=True` 构造单条精确 `view_url` goto 探测。
+- `xsssentinel/core/scanner_layers.py`、`async_scanner_layers.py`：将已抓取的 `text` / `page_text` 传入 `engine.analyze(..., page_html=...)`。
+- `xsssentinel/core/scanner_stored.py`：`scan_stored_dom` 调用改为 `baseline_only=True`，依靠 sink hook 与 `dialog_token` 观察已持久化 payload。
+- `tests/test_phase282_dom_probe_prune.py`：7 例覆盖无源静态事件、仅 hash、search+postMessage、外部脚本不可裁剪、cookie/referrer/window.name、9→1 通道过滤、无源时不调 `get_shared_browser()`；`tests/test_stored_dom.py` 假引擎补 `baseline_only` 参数并断言传 True。
+
+**验证（本机 Windows + Firefox Playwright，`XSSENTINEL_DOM_BROWSER=firefox`）**：
+- 同组慢例前后耗时（同机、同 Firefox）：pos-attr-07 11.78→0.98s（TP）、pos-dom-01 12.72→6.21s（TP）、pos-redirect-01 11.37→5.84s（TP）、pos-sw-01 11.41→4.89s（TP）、pos-jsmine-01 11.76→1.55s（TP）、neg-clobber-01 11.89→1.42s（TN）、pos-stored-02 19.20→6.21s（TP）。
+- `pytest tests/test_phase282_dom_probe_prune.py tests/test_async_dom_live.py tests/test_phase280_dom_browser.py tests/test_phase281_waf_acceptance.py tests/test_stored_dom.py`：24 passed；更广 DOM/stored 回归 79 passed / 4 skipped（修假引擎前 3 个失败已由 fake 契约修复后复跑 14 passed）。
+- `ruff check .` 全绿。
+- benchmark `--quick --strict-gate`（Firefox）：sync 64 例 199.9s、TP=36/FP=0/FN=0/ERROR=0；async 64 例 170.9s、TP=36/FP=0/FN=0、1 SKIP（stored 在 async 按设计跳过）。历史 quick 记录参考：phase213 sync 343.7s / async 299.0s；本轮同 64 例 slice 精度保持 FP0/FN0。
+- 结果落盘：`benchmark/results/benchmark_phase282_quick_sync.json`、`benchmark_phase282_quick_async.json`。
+
+**未纳入本轮**：带外部 `<script src>` 的 case（sanitizer/SRI 等 4 例仍 ~11.5s/例）因无法静态确认外部脚本读取的源，保守保留全量探测；blind/time-based OOB 安全对照（neg-blind/neg-tb ~19.7s）的 12s 等待是盲打回调确认窗口，暂不缩短。

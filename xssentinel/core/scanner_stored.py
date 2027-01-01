@@ -434,7 +434,8 @@ class StoredBlindMixin:
                 # used to be invisible here (dalfox/nuclei waitdialog
                 # semantics).
                 hits = engine.analyze(view_url, marker=token,
-                                      dialog_token=token)
+                                      dialog_token=token,
+                                      baseline_only=True)
             except Exception as e:
                 _log.debug("stored-dom: browser analyze failed (%s)", e,
                            exc_info=self.verbose)

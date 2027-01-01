@@ -940,9 +940,77 @@ def page_can_run_sink(html: str) -> bool:
     return False
 
 
+_MAX_SEARCH_PARAM_PROBES = 4
+
+# High-confidence source references in the page's own executable text.
+# ``None`` means "cannot prune": an external script may read any source at
+# runtime, so every delivery channel must stay.  Without an external script,
+# only channels whose source token actually appears in inline script / event
+# handler / javascript: URL text can feed a DOM sink; probing all 9 channels
+# on a page with none of them spent ~10s per scan for nothing.
+_ON_ATTR_VAL_RE = re.compile(
+    r"""\son[a-z]+\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""",
+    re.I | re.S)
+_JS_URI_CODE_RE = re.compile(r"""javascript\s*:\s*([^"'\s>]+)""", re.I)
+
+
+def dom_probe_sources(html: str | None) -> set | None:
+    """Return DOM source channels referenced by a page's executable text.
+
+    ``None`` -> cannot safely prune (missing HTML or an external script).
+    An empty set -> no source channel can feed a sink on this page, so the
+    browser probe wave can be skipped entirely.  Only literal, high-signal
+    references are recognised; generic ``location`` / ``document.location``
+    widens to all four location channels rather than guessing a property.
+    """
+    if not html:
+        return None
+    if _EXT_SCRIPT_RE.search(html):
+        return None
+    parts = list(_INLINE_SCRIPT_RE.findall(html))
+    for m in _ON_ATTR_VAL_RE.finditer(html):
+        parts.append(m.group(1) or m.group(2) or m.group(3) or "")
+    parts.extend(_JS_URI_CODE_RE.findall(html))
+    code = "\n".join(parts).lower()
+    if not code.strip():
+        return set()
+    out: set = set()
+    if re.search(r"\blocation\s*\.\s*hash\b|\blocation\s*\[\s*['\"]hash",
+                 code):
+        out.add("location.hash")
+    if re.search(r"\blocation\s*\.\s*search\b|\blocation\s*\[\s*['\"]search",
+                 code):
+        out.add("location.search")
+    if re.search(r"\blocation\s*\.\s*pathname\b", code):
+        out.add("location.pathname")
+    if re.search(r"\blocation\s*\.\s*href\b|\blocation\s*\.\s*tostring\b",
+                 code):
+        out.add("location.href")
+    if (re.search(r"\bdocument\s*\.\s*url\b|\bdocument\s*\.\s*location\b",
+                  code)
+            or (re.search(r"\blocation\b", code)
+                and not any(x in out for x in (
+                    "location.hash", "location.search",
+                    "location.pathname", "location.href")))):
+        out.update(("location.hash", "location.search",
+                    "location.href", "location.pathname"))
+    if re.search(r"\bdocument\s*\.\s*referrer\b", code):
+        out.add("document.referrer")
+    if re.search(r"\bdocument\s*\.\s*cookie\b", code):
+        out.add("document.cookie")
+    if (re.search(r"\bwindow\s*\.\s*name\b", code)
+            or re.search(r"(?:innerhtml|outerhtml|textcontent|"
+                         r"document\s*\.\s*write|eval|settimeout|"
+                         r"setinterval)\s*[=(]\s*(?:window\.)?name\b", code)):
+        out.add("window.name")
+    if re.search(r"addeventlistener\s*\(\s*['\"]message['\"]|"
+                 r"\bwindow\s*\.\s*onmessage\b", code):
+        out.add("postMessage")
+    return out
+
+
 # Upper bound on "swap a real query parameter for the marker" probes, so a
 # URL with dozens of parameters cannot multiply the browser cost.
-_MAX_SEARCH_PARAM_PROBES = 4
 
 # Phase 141: how long to let a page settle after navigation before reading
 # the sink log.  ``page.goto()`` returns once the load event fires, but an
@@ -1604,7 +1672,8 @@ class DynamicDomAnalyzer:
         except Exception:
             return False
 
-    def _probes(self, url: str, marker: str) -> list:
+    def _probes(self, url: str, marker: str,
+                page_html: str | None = None) -> list:
         """Build delivery probes: how to push the marker into each source.
 
         Covers the full set of DOM taint sources defined by OWASP:
@@ -1613,6 +1682,11 @@ class DynamicDomAnalyzer:
           * document.cookie
           * window.name (cross-page persistence)
           * postMessage
+
+        When ``page_html`` is supplied and has no external script, channels
+        whose source token is absent from the inline executable text are
+        dropped (see :func:`dom_probe_sources`); an external script or
+        unknown HTML keeps the full set unchanged.
         """
         from urllib.parse import urlparse, urlunparse, quote
         probes = []
@@ -1680,6 +1754,11 @@ class DynamicDomAnalyzer:
                        "source": "window.name"})
         # postMessage
         probes.append({"kind": "postmsg", "url": url, "source": "postMessage"})
+        if page_html is not None:
+            allowed = dom_probe_sources(page_html)
+            if allowed is not None:
+                probes = [p for p in probes
+                          if p.get("source") in allowed]
         return probes
 
     def _bounded_goto(self, page, url: str, deadline: float) -> None:
@@ -1861,7 +1940,9 @@ class DynamicDomAnalyzer:
         return False, ""
 
     def analyze(self, url: str, marker: str | None = None,
-                dialog_token: str | None = None) -> list:
+                dialog_token: str | None = None,
+                page_html: str | None = None,
+                baseline_only: bool = False) -> list:
         """Render ``url`` in the instrumented browser and report sink hits.
 
         ``dialog_token`` (Phase 194, stored-XSS closure): when set, a
@@ -1883,6 +1964,19 @@ class DynamicDomAnalyzer:
         # string marker (a page alerting the value it received) or the
         # numeric carrier token (a carrier actually executing).
         numtok = _carrier_token(marker)
+        if baseline_only:
+            # Stored-XSS view pages already carry the payload server-side;
+            # source-delivery probes are unrelated to that finding.  One
+            # exact-URL load (not the probe builder's query-stripped base)
+            # is enough for the sink hooks / dialog_token to observe it.
+            probes = [{"kind": "goto", "url": url,
+                       "source": "stored_payload"}]
+        else:
+            probes = self._probes(url, marker, page_html=page_html)
+        if not probes:
+            _log.debug("dom: no executable source reference in page; "
+                       "skipping browser probes for %s", url)
+            return []
         findings: list = []
         seen: set = set()
         try:
@@ -1940,7 +2034,7 @@ class DynamicDomAnalyzer:
                 # PM carrier wave runs at most once per analyze() call.
                 carrier_waves = 0
                 pm_wave_done = False
-                for probe in self._probes(url, marker):
+                for probe in probes:
                     if time.monotonic() > deadline:
                         _log.debug(
                             "dom: probe budget %.0fs spent for %s -- stopping "

@@ -181,6 +181,19 @@
   `data:text/html` 与 `alert(`，要求双引擎 0 findings（FP 对照）。测试同时
   断言服务端确实观察到了 WAF 拦截与存活标签请求，防止测试空转。
 
+- **Phase 282 DOM 浏览器探测按源裁剪 + 存储型基线单次加载（性能）**:
+  ① `xssentinel/core/dom_engine.py` 新增 `dom_probe_sources(html)`：
+  无外部脚本时从内联脚本 / 事件属性 / `javascript:` 文本识别页面真正引用的
+  DOM 源（hash/search/href/pathname/referrer/cookie/window.name/postMessage），
+  `_probes()` 据此只发相关投递通道；静态 `onmouseover="literal"` 这类无源
+  页面直接零探测返回，不再空跑 9 通道 ~10s；存在外部脚本或页面 HTML 未知时
+  保持全量探测（不降级覆盖）；sync/async 扫描层把已抓取的 `page_html` 传入
+  `analyze()`。② 存储型 `scan_stored_dom` 改传 `baseline_only=True`：只按
+  精确 `view_url` 加载一次，靠已有 sink hook / `dialog_token` 观察持久化
+  payload，不再附带无关源投递探测。③ 新增
+  `tests/test_phase282_dom_probe_prune.py` 7 例并更新
+  `tests/test_stored_dom.py` 假引擎契约。
+
 ### Changed
 
 ## [1.2.0] - 2026-12-26
