@@ -4720,3 +4720,15 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 - Firefox 实机（Windows，`XSSENTINEL_DOM_BROWSER=firefox`，`XSS_DOM_LIVE=1`）：`test_dom_engine_probe_urls.py + test_phase251_htmlunsafe_sinks.py + test_async_dom_live.py + test_cli_contract.py` 共 45 passed。
 - WebKit 实机（Windows，`XSSENTINEL_DOM_BROWSER=webkit`，`XSS_DOM_LIVE=1`）：`test_dom_engine_probe_urls.py` 34 passed；`test_phase251_htmlunsafe_sinks.py + test_async_dom_live.py` 8 passed。
 - 真实 SPA 外部靶场复测（OWASP Juice Shop v20.2.0 本地实例，`dev/juiceshop_external.py scan oneshot discover api-surface dom-route`）：四路均正常完成、`requests_failed=0`，分别 2815 / 16669 / 65 / 46 请求；未认证面向量 0 findings（该应用 XSS 面在认证后持久化与 DOM 层，结果符合既有 Phase 239/248 归因，不是回归）。
+
+## Phase 281 — 严格 WAF 实弹验收（列表型绕过 + 通用型零误报对照）（2027-01-02）
+
+**目标**：在既有 benchmark `waf_naive` / `waf_strict` 之外补一档更接近真实错配 WAF 的黑盒验收：列表型规则拦常见事件名但存在非常见事件/混淆 alert 绕过，通用型规则拦所有标签与事件属性作为安全对照，并要求 sync/async 双引擎一致。
+
+**改动**：
+- 新增 `tests/test_phase281_waf_acceptance.py`：本地临时端口 `ThreadingHTTPServer` 提供 `/list-waf`（封 `<script`、onerror/onload/onclick/onmouseover/onfocus、`javascript:`、`alert(`）与 `/generic-waf`（封任意标签开头、任意 `on*=`、`javascript:`、`data:text/html`、`alert(`），均返回 Cloudflare 风格头与原始反射；用真实 CLI `--scan-policy normal` 跑 sync 与 `--async` 四组合，断言 `/list-waf` 必须命中 reflected/polyglot 且服务端观察到拦截与存活标签请求，`/generic-waf` 必须 0 findings 且服务端观察到拦截。
+
+**验证**：
+- `pytest tests/test_phase281_waf_acceptance.py -q --timeout=180` → 4 passed（sync/async × 正向绕过/负向对照，19.05s）。
+- 实测列表型 WAF 绕过命中 payload：`<svg><animate onbegin=window['ale'+'rt']('xssv_...')>`；通用型 WAF 未出现误报。
+- 性能剖析基线（`benchmark/speed_profile.py` 读取 Phase 275 全量 JSON）：sync 784s / 17534 请求，async 624s / 12478 请求；多个高级家族（clobber/jsmine/sanitizer/js/mx/tt 等）呈 ~10s/例固定等待特征，列为下一轮性能定位重点。

@@ -173,6 +173,14 @@
   `tests/test_phase280_dom_browser.py` 5 例（默认值/合法值/非法回退/空值/CI
   矩阵锁定）。
 
+- **Phase 281 严格 WAF 实弹验收（列表型绕过 + 通用型零误报对照）**:新增
+  `tests/test_phase281_waf_acceptance.py`，内置本地 `ThreadingHTTPServer`
+  两档 WAF：`/list-waf` 只封 `<script`、常见事件名、`javascript:` 与
+  `alert(`，存在真实绕过路径，要求 CLI normal policy 在 sync/async 双引擎都
+  必须命中；`/generic-waf` 封所有标签、所有 `on*` 属性、`javascript:`、
+  `data:text/html` 与 `alert(`，要求双引擎 0 findings（FP 对照）。测试同时
+  断言服务端确实观察到了 WAF 拦截与存活标签请求，防止测试空转。
+
 ### Changed
 
 ## [1.2.0] - 2026-12-26
