@@ -134,7 +134,7 @@ def test_unavailable_engine_is_a_clean_noop():
         def available(self):
             return False
 
-        def analyze(self, url, marker=None):  # pragma: no cover
+        def analyze(self, url, marker=None, **kwargs):  # pragma: no cover
             raise AssertionError("analyze must not be called")
 
     host = _Host(_Dead())

@@ -345,7 +345,7 @@ def test_dom_browser_is_pointed_at_a_url_that_carries_the_params(monkeypatch):
     seen = {}
 
     class _FakeEngine:
-        def analyze(self, url):
+        def analyze(self, url, **kwargs):
             seen["url"] = url
             return []
 

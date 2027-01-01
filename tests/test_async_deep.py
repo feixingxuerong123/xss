@@ -370,7 +370,7 @@ class TestAsyncDomParity:
             # design, so this stub states the executed tier explicitly.
             fake_engine = type("E", (), {
                 "__init__": lambda self, *a, **k: None,
-                "analyze": staticmethod(lambda url: [{
+                "analyze": staticmethod(lambda url, **kwargs: [{
                     "sink": "Element.innerHTML", "snippet": "MARK",
                     "confidence": "high", "detail": "marker executed",
                     "executed": True, "carrier": "html"}]),
