@@ -161,6 +161,18 @@
   `workflow_dispatch` 预跑）；③ 新增 `tests/test_ci_release_gate.py` 4 例，
   锁定标签触发、三个全量 job 条件、`release-gate` 依赖集合与文档说明。
 
+- **Phase 280 DOM 引擎跨浏览器支持（Chromium / Firefox / WebKit）**:①
+  `xssentinel/core/dom_engine.py` 新增 `dom_browser_name()`，读取环境变量
+  `XSSENTINEL_DOM_BROWSER`（默认 `chromium`，可选 `firefox` / `webkit`，
+  非法值告警并回退 Chromium）；`get_shared_browser()` 按所选引擎启动并在引擎
+  切换时重建线程内共享浏览器，Chromium 继续传 `--no-sandbox`；②
+  `.github/workflows/ci.yml` 的 `windows-dom-smoke` 改为
+  `[chromium, firefox, webkit]` 三引擎矩阵，安装对应 Playwright 浏览器并在
+  对应环境变量下跑 async DOM、HTML-unsafe sink 与 CLI contract；③
+  `README.md` / `README_EN.md` / `CONTRIBUTING.md` 补充引擎选择说明；④ 新增
+  `tests/test_phase280_dom_browser.py` 5 例（默认值/合法值/非法回退/空值/CI
+  矩阵锁定）。
+
 ### Changed
 
 ## [1.2.0] - 2026-12-26

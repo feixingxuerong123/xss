@@ -4703,3 +4703,20 @@ CSP `'self'` + 同源脚本 anchor 判定，真实利用仍需同源可用 JS/JS
 **验证**：
 - `pytest tests/test_ci_release_gate.py -q` → 4 passed；`ruff check` 通过。
 - PyYAML 解析 `.github/workflows/ci.yml`：10 个 job，`release-gate.needs` 9 项，`benchmark-full.if` 包含 tag 条件。
+- 对 `fa169a5` 手动 `workflow_dispatch` 全量 CI（run `53017408390`）：12 个 job 全部 success（`tests`、`acceptance`、`windows-smoke`、`windows-dom-smoke`、`Python 3.9/3.12 smoke`、`nuclei-replay`、`benchmark-full` 的 sync/async strict-gate、`parity-full` 3 个 shard、`nightly-gate`）；`release-gate` 按设计仅在 `v*` 标签触发，本次 dispatch 未运行。
+
+## Phase 280 — DOM 引擎跨浏览器支持（Chromium / Firefox / WebKit）（2027-01-02）
+
+**目标**：补齐「浏览器覆盖短板」：DOM 真浏览器确认此前硬编码 Chromium，本地已有 Firefox/WebKit Playwright 引擎但 CLI 无法选择，CI 也只覆盖 Chromium。
+
+**改动**：
+- `xssentinel/core/dom_engine.py`：新增 `dom_browser_name()` 读取 `XSSENTINEL_DOM_BROWSER`（默认 `chromium`，支持 `firefox` / `webkit`，非法值告警回退 Chromium）；`get_shared_browser()` 按引擎调用 `pw.<engine>.launch()`（仅 Chromium 传 `--no-sandbox`），线程缓存记录 `browser_name`，切换引擎时自动 `shutdown_thread_browser()` 后重建；`shutdown_thread_browser()` 清空 `browser_name`。
+- `.github/workflows/ci.yml`：`windows-dom-smoke` 改为 `[chromium, firefox, webkit]` 三引擎 matrix，安装对应浏览器，preflight 断言实际引擎名，测试使用 `XSSENTINEL_DOM_BROWSER=${{ matrix.browser }}` 与 `XSS_DOM_LIVE=1`。
+- `README.md` / `README_EN.md` / `CONTRIBUTING.md`：补充 `XSSENTINEL_DOM_BROWSER` 用法与三引擎 CI 覆盖说明。
+- `tests/test_phase280_dom_browser.py`：5 例回归测试（默认 Chromium、合法值/大小写、非法值回退并告警、空值回退、CI 三引擎矩阵锁定）。
+
+**验证**：
+- `tests/test_phase280_dom_browser.py + test_ci_release_gate.py + test_cli_contract.py + test_packaging_hygiene.py`：16 passed；`ruff check .` 全绿。
+- Firefox 实机（Windows，`XSSENTINEL_DOM_BROWSER=firefox`，`XSS_DOM_LIVE=1`）：`test_dom_engine_probe_urls.py + test_phase251_htmlunsafe_sinks.py + test_async_dom_live.py + test_cli_contract.py` 共 45 passed。
+- WebKit 实机（Windows，`XSSENTINEL_DOM_BROWSER=webkit`，`XSS_DOM_LIVE=1`）：`test_dom_engine_probe_urls.py` 34 passed；`test_phase251_htmlunsafe_sinks.py + test_async_dom_live.py` 8 passed。
+- 真实 SPA 外部靶场复测（OWASP Juice Shop v20.2.0 本地实例，`dev/juiceshop_external.py scan oneshot discover api-surface dom-route`）：四路均正常完成、`requests_failed=0`，分别 2815 / 16669 / 65 / 46 请求；未认证面向量 0 findings（该应用 XSS 面在认证后持久化与 DOM 层，结果符合既有 Phase 239/248 归因，不是回归）。

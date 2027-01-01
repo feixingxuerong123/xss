@@ -32,6 +32,7 @@ from __future__ import annotations
 import atexit
 import json
 import logging
+import os
 import re
 import secrets
 import threading
@@ -730,17 +731,44 @@ def interaction_dispatch_js(needle: str) -> str:
 _TLS = threading.local()
 _ALL_BROWSERS: list[tuple] = []
 _BROWSER_LOCK = threading.Lock()
+_DOM_BROWSERS = ("chromium", "firefox", "webkit")
+
+
+def dom_browser_name() -> str:
+    """Playwright engine for DOM confirmation (``XSSENTINEL_DOM_BROWSER``).
+
+    Defaults to Chromium (the historical behaviour and the engine most
+    DOM-execution measurements in this repo were taken on).  Firefox /
+    WebKit can be selected explicitly for cross-browser verification.
+    Unknown values fall back to Chromium with a warning.
+    """
+    raw = os.environ.get("XSSENTINEL_DOM_BROWSER", "chromium")
+    name = (raw or "chromium").strip().lower()
+    if name not in _DOM_BROWSERS:
+        _log.warning("Unknown XSSENTINEL_DOM_BROWSER=%r; using chromium",
+                     raw)
+        return "chromium"
+    return name
 
 
 def get_shared_browser():
-    """Return a thread-bound, reused headless Chromium instance."""
+    """Return a thread-bound, reused headless browser instance.
+
+    Engine follows :func:`dom_browser_name` (chromium/firefox/webkit).  The
+    cached browser is relaunched if the selected engine changes.
+    """
+    browser_name = dom_browser_name()
     b = getattr(_TLS, "browser", None)
     if b is not None:
-        try:
-            if b.is_connected():
-                return b
-        except Exception:
-            pass
+        if getattr(_TLS, "browser_name", "chromium") != browser_name:
+            shutdown_thread_browser()
+            b = None
+        else:
+            try:
+                if b.is_connected():
+                    return b
+            except Exception:
+                pass
         # Phase 224: a DEAD thread-local browser (Chromium crashed / was
         # OOM-killed / died with host pressure) used to be a one-way door.
         # Its playwright instance left a greenlet loop parked in THIS
@@ -767,9 +795,14 @@ def get_shared_browser():
             "use dom_engine='static' or run from a loop-free thread")
     from playwright.sync_api import sync_playwright
     pw = sync_playwright().start()
-    b = pw.chromium.launch(args=["--no-sandbox"])
+    browser_type = getattr(pw, browser_name)
+    if browser_name == "chromium":
+        b = browser_type.launch(args=["--no-sandbox"])
+    else:
+        b = browser_type.launch()
     _TLS.pw = pw
     _TLS.browser = b
+    _TLS.browser_name = browser_name
     with _BROWSER_LOCK:
         _ALL_BROWSERS.append((pw, b))
     return b
@@ -804,6 +837,7 @@ def shutdown_thread_browser() -> None:
             (p, br) for (p, br) in _ALL_BROWSERS if p is not pw]
     _TLS.pw = None
     _TLS.browser = None
+    _TLS.browser_name = None
     if b is not None:
         try:
             b.close()

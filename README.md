@@ -120,7 +120,7 @@ pip install -e .
 | REST API | `pip install -e ".[api]"` | Flask API 服务 |
 | 无头浏览器 | `pip install -e ".[headless]"` + `playwright install chromium` | L6 真浏览器确认 / `--discover` |
 
-也可以一次装齐：`pip install -e ".[async,ast,api,headless]"`。未安装 Playwright 时，DOM 层自动退化为静态启发式，其余检测层不受影响；`--mcp` 随核心安装即可使用。
+也可以一次装齐：`pip install -e ".[async,ast,api,headless]"`。未安装 Playwright 时，DOM 层自动退化为静态启发式，其余检测层不受影响；`--mcp` 随核心安装即可使用。DOM 引擎默认使用 Chromium；设置 `XSSENTINEL_DOM_BROWSER=firefox` 或 `webkit` 可切换 Firefox / WebKit（分别 `playwright install firefox` / `playwright install webkit`，三种引擎均已纳入 Windows CI 冒烟）。
 
 ## 快速开始
 

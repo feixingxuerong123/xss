@@ -98,7 +98,7 @@ python range4/runner.py --engine both    # React/Vue 真实框架 SPA 靶场(FN/
 | tests | push / PR | ruff + 全量 pytest（opt-in 验收门全开，xdist 4 worker 按文件分片）；上传 `coverage.xml`，全仓覆盖率底线 75%（Phase 271 本机基线 80%） |
 | acceptance | push / PR | 64 例快速精度矩阵（sync/async 双引擎 `--strict-gate`）+ Range #2 / #4 / #5 / #6 |
 | windows-smoke | push / PR | Windows 端口/并发/CLI/打包卫生轻量回归 |
-| windows-dom-smoke | push / PR | Windows + Chromium：async DOM 确认、HTML-unsafe sink、CLI 契约 |
+| windows-dom-smoke | push / PR | Windows + 真实 Chromium / Firefox / WebKit 三引擎：async DOM 确认、HTML-unsafe sink、CLI 契约（`XSSENTINEL_DOM_BROWSER=chromium\|firefox\|webkit`） |
 | python-matrix | push / PR | Python 3.9 / 3.12 smoke（CLI 契约、打包/NoQA 卫生、核心单测） |
 | nuclei-replay | push / PR | 固定 nuclei v3.11.1（SHA-256 校验）+ 3 个 live 回放测试（header / cookie / path 模板必须真实命中本地靶场） |
 | benchmark-full | 手动 / 定时 / `v*` 标签 | 完整 193 例双引擎矩阵（sync/async 均 `--strict-gate`） |

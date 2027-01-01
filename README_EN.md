@@ -120,7 +120,7 @@ Optional extras:
 | REST API | `pip install -e ".[api]"` | Flask API service |
 | Headless browser | `pip install -e ".[headless]"` + `playwright install chromium` | L6 real-browser confirmation / `--discover` |
 
-Or install them together: `pip install -e ".[async,ast,api,headless]"`. Without Playwright, the DOM layer falls back to static heuristics and the other layers keep working; `--mcp` works with the core install.
+Or install them together: `pip install -e ".[async,ast,api,headless]"`. Without Playwright, the DOM layer falls back to static heuristics and the other layers keep working; `--mcp` works with the core install. The DOM engine defaults to Chromium; set `XSSENTINEL_DOM_BROWSER=firefox` or `webkit` to switch engines (`playwright install firefox` / `playwright install webkit`; all three engines are covered by the Windows CI smoke matrix).
 
 ## Quick start
 

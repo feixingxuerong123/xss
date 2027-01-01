@@ -34,8 +34,8 @@ name: CI
 #        fixture port hygiene, CLI contract, packaging hygiene, pure DOM
 #        probe-URL tests.
 #   7. windows-dom-smoke (push / pull_request / workflow_dispatch)
-#      - Windows + real Chromium: async DOM confirmation and HTML-unsafe sink
-#        execution, so browser paths are not Linux-only.
+#      - Windows + real Chromium, Firefox and WebKit: async DOM confirmation,
+#        HTML-unsafe sink execution and CLI contract in all three engines.
 #   8. python-matrix (push / pull_request / workflow_dispatch)
 #      - Python 3.9 and 3.12 smoke (project supports >=3.9; main suite is 3.11).
 #   9. nuclei-replay (push / pull_request / workflow_dispatch)
@@ -357,22 +357,32 @@ jobs:
         run: python -m xssentinel --version
 
   windows-dom-smoke:
+    name: windows-dom-smoke (${{ matrix.browser }})
     runs-on: windows-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install (with Chromium)
+      - name: Install (with ${{ matrix.browser }})
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev,async,ast,api,headless]"
-          python -m playwright install chromium
+          python -m playwright install ${{ matrix.browser }}
       - name: Preflight browser
+        env:
+          XSSENTINEL_DOM_BROWSER: ${{ matrix.browser }}
         run: |
-          python -c "from xssentinel.core.dom_engine import DynamicDomAnalyzer; assert DynamicDomAnalyzer.available(), 'playwright missing'; from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); b.close(); p.stop(); print('Windows Chromium OK')"
+          python -c "from xssentinel.core.dom_engine import DynamicDomAnalyzer, dom_browser_name, get_shared_browser, shutdown_thread_browser; assert DynamicDomAnalyzer.available(), 'playwright missing'; name=dom_browser_name(); assert name == '${{ matrix.browser }}', name; b=get_shared_browser(); assert b.is_connected(); assert b.browser_type.name == name, b.browser_type.name; shutdown_thread_browser(); print('Windows browser OK:', name)"
       - name: Windows browser regression slice
+        env:
+          XSSENTINEL_DOM_BROWSER: ${{ matrix.browser }}
+          XSS_DOM_LIVE: "1"
         run: >-
           pytest
           tests/test_async_dom_live.py
